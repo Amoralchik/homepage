@@ -8,6 +8,55 @@ const CONFIG = {
   forcePhase: new URLSearchParams(location.search).get('phase'),
 };
 
+/* ================= style ================= */
+/* The page's shapes and type, independent of the color theme:
+   'amochi' (default — square, solid, hard shadows, Archivo + JetBrains Mono,
+   after amochi.dev), 'cloud' (the original rounded glass + Silkscreen),
+   'pixel' (pixel-art UI: notched pixel borders, stepped motion, pixel fonts),
+   'terminal' (a TUI, after opencode), 'editorial' (serif, newspaper rules)
+   or 'paper' (the first editorial: serif in boxed hairline panels).
+   Applied here, before anything renders, so the first paint has the right look. */
+
+const STYLES = ['amochi', 'cloud', 'pixel', 'terminal', 'editorial', 'paper'];
+const DEFAULT_STYLE = 'amochi';
+function activeStyle() {
+  let v = null;
+  try {
+    v = localStorage.getItem('home:style');
+    // v1 called the rounded glass look 'pixel'; it's 'cloud' now and 'pixel'
+    // is the new pixel-art style, so carry an old choice over once
+    if (localStorage.getItem('home:styleV') !== '2') {
+      if (v === 'pixel') { v = 'cloud'; localStorage.setItem('home:style', v); }
+      localStorage.setItem('home:styleV', '2');
+    }
+  } catch (e) { }
+  return STYLES.includes(v) ? v : DEFAULT_STYLE;
+}
+document.body.dataset.style = activeStyle();
+// Frame color, in every style: one color for the borders, rules, bars or
+// pixel frames the style draws (auto = each style's own colors)
+const FRAMES = ['auto', 'white', 'black', 'accent'];
+function activeFrame() {
+  let v = null;
+  try {
+    v = localStorage.getItem('home:frame');
+    // it started as a Pixel-only setting under its own key: carry it over
+    if (v === null && (v = localStorage.getItem('home:pxFrame')) !== null) {
+      localStorage.setItem('home:frame', v);
+      localStorage.removeItem('home:pxFrame');
+    }
+  } catch (e) { }
+  return FRAMES.includes(v) ? v : 'auto';
+}
+function applyFrame() {
+  const f = activeFrame();
+  if (f === 'auto') document.body.removeAttribute('data-frame');
+  else document.body.dataset.frame = f;
+}
+applyFrame();
+// Bold text (Settings → Look → Font), in any style and font
+try { document.body.classList.toggle('bold-text', localStorage.getItem('home:fontBold') === '1'); } catch (e) { }
+
 const PROVIDERS = [
   { id: 'google',     name: 'Google',     letter: 'G', suggest: 'google', url: 'https://www.google.com/search?q=' },
   { id: 'ddg',        name: 'DuckDuckGo', letter: 'D', suggest: 'ddg',    url: 'https://duckduckgo.com/?q=' },
@@ -190,6 +239,16 @@ const THEMES = {
     sunRamp: ['#6b1a3a', '#d14a7e', '#ff8ab0', '#ffe4ee'],
     glow: [240, 111, 168],
   },
+  /* amochi: the amochi.dev look — near-neutral ink sky (low sat), with the
+     acid lime (#c8ec2c, ~72°) saved for the moon/sun and the UI accents */
+  amochi: {
+    hue: 217, sat: 0.3, lum: 0.82,
+    // light phases lift toward white paper, like the site's light scheme
+    liftByPhase: { morning: 0.6, day: 0.66, evening: 0, night: 0 },
+    moonRamp: ['#1b1f08', '#5c7410', '#c8ec2c', '#f0ffc0'],
+    sunRamp: ['#3a4a0c', '#8fb21a', '#c8ec2c', '#f4ffd0'],
+    glow: [200, 236, 44],
+  },
   /* image: rebuilt from the wallpaper's own colors by setImageTheme(); these
      classic-like values only show until a wallpaper has been sampled */
   image: {
@@ -311,6 +370,78 @@ function setImageTheme(built) {
   if (sw) sw.style.setProperty('--sw', `linear-gradient(135deg, ${built.accent} 50%, ${built.accent2} 50%)`);
 }
 
+/* ---------- custom themes: colors the user picks ----------
+   Stored as a list in home:customThemes; each becomes THEMES['c-<id>'] for
+   the canvas, and while active its colors go to body as --cu-* variables
+   (style.css derives every UI token from them). */
+
+const CUSTOM_BASE = {
+  name: 'My theme', accent: '#ff7a59', accent2: '#ffd166', sky: '#22305e',
+  surface: '#15151b', text: '#f2f2ee', own: false,
+};
+
+function loadCustomThemes() {
+  try {
+    const v = JSON.parse(localStorage.getItem('home:customThemes'));
+    return Array.isArray(v) ? v.filter(t => t && t.id) : [];
+  } catch (e) { return []; }
+}
+function saveCustomThemes(list) {
+  try { localStorage.setItem('home:customThemes', JSON.stringify(list.slice(0, 24))); } catch (e) { }
+}
+
+function hexToRgb(h) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(h || '');
+  const n = m ? parseInt(m[1], 16) : 0x808080;
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+// a picked palette → a THEMES entry: the sky color decides the world's hue,
+// how vivid it gets and how bright (phases still darken night and evening);
+// the accents build the moon and the sun the same way the Image theme does
+function buildCustomTheme(c) {
+  const hex = v => '#' + v.map(x => Math.round(x).toString(16).padStart(2, '0')).join('');
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const [h1, s1] = rgbToHsl(...hexToRgb(c.accent));
+  const [h2, s2] = rgbToHsl(...hexToRgb(c.accent2));
+  const [hs, ss, ls] = rgbToHsl(...hexToRgb(c.sky));
+  const ramp = (h, s, lift) => [14, 32, 54, 84].map((l, i) =>
+    hex(hslToRgb(h, clamp(s - i * 6, 0, 95), Math.min(96, l + lift))));
+  return {
+    hue: ((hs - HUE_REF) % 360 + 360) % 360 || 360, // 0 would mean pass-through
+    sat: ss < 6 ? 0.05 : clamp(ss / 55, 0.2, 1.6),
+    lum: clamp(0.55 + ls / 100, 0.6, 1.4),
+    lift: clamp((ls - 60) / 80, 0, 0.5), // pale skies pull every phase toward white
+    moonRamp: ramp(h1, s1, 0),
+    sunRamp: ramp(h2, s2, 6),
+    glow: hexToRgb(c.accent),
+  };
+}
+
+function installCustomThemes() {
+  for (const k of Object.keys(THEMES)) if (k.startsWith('c-')) delete THEMES[k];
+  for (const t of loadCustomThemes()) THEMES['c-' + t.id] = buildCustomTheme({ ...CUSTOM_BASE, ...t });
+}
+
+// puts the active custom theme's colors on body (or clears them)
+function applyCustomVars(themeKey) {
+  const b = document.body;
+  const t = themeKey && themeKey.startsWith('c-')
+    ? loadCustomThemes().find(x => 'c-' + x.id === themeKey) : null;
+  if (!t) {
+    b.removeAttribute('data-custom');
+    b.removeAttribute('data-custom-own');
+    return;
+  }
+  const c = { ...CUSTOM_BASE, ...t };
+  b.style.setProperty('--cu-accent', c.accent);
+  b.style.setProperty('--cu-accent2', c.accent2);
+  b.style.setProperty('--cu-surface', c.surface);
+  b.style.setProperty('--cu-text', c.text);
+  b.setAttribute('data-custom', '');
+  b.toggleAttribute('data-custom-own', !!c.own);
+}
+
 function rgbToHsl(r, g, b) {
   r /= 255; g /= 255; b /= 255;
   const max = Math.max(r, g, b), min = Math.min(r, g, b);
@@ -381,9 +512,42 @@ const bgApi = (function background() {
   const ctx = canvas.getContext('2d');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  const PITCH = 12;   // distance between squares
-  const SIZE = 6;     // square side
   const LEVELS = 32;  // opacity quantization for cached colors
+
+  /* ---- per-UI-style rendering (Settings → Look → Style) ----
+     Every background mode and the weather draw their small marks, the moon
+     and sun, their lines and rain through the helpers below, so each style
+     gets its own world:
+       square — crisp squares (Amochi; Pixel uses chunky cells on a 1/3-res,
+                pixelated canvas, so every mode turns into pixel art)
+       blob   — soft round glows (Cloud)
+       glyph  — ASCII characters, with scanlines (Terminal)
+       ink    — halftone circles, with paper grain (Editorial)
+       dash   — engraved hairline dashes, with paper grain (Paper) */
+  const BG_STYLES = {
+    amochi:    { mark: 'square', pitch: 12, size: 6 },
+    cloud:     { mark: 'blob', pitch: 14, size: 8 },
+    pixel:     { mark: 'square', pitch: 18, size: 15, scale: 1 / 3, hair: 3 },
+    terminal:  { mark: 'glyph', pitch: 12, size: 12, post: 'scan' },
+    editorial: { mark: 'ink', pitch: 12, size: 10, post: 'grain', grain: 0.07 },
+    paper:     { mark: 'dash', pitch: 12, size: 10, post: 'grain', grain: 0.1 },
+  };
+  // Settings → Background → Look can pin one of these regardless of the UI
+  // style ('home:bgLook'); unset / 'auto' follows the style
+  const bgLook = style => {
+    let l = null;
+    try { l = localStorage.getItem('home:bgLook'); } catch (e) { }
+    return BG_STYLES[l] ? l : style;
+  };
+  let ST = BG_STYLES[bgLook(activeStyle())] || BG_STYLES.amochi;
+  let PITCH = ST.pitch;   // distance between grid cells
+  let SIZE = ST.size;     // mark size inside a cell
+  let HAIR = ST.hair || 1; // line / streak width multiplier
+  const GLYPHS = ' .·:-=+*#%@';
+  const MONO = '"JetBrains Mono", ui-monospace, "Cascadia Mono", monospace';
+  const MOON_SIZE = 264, SUN_SIZE = 240;
+  // canvas pixels per CSS pixel: Pixel renders at a third and scales up crisp
+  const renderScale = () => ST.scale || Math.min(devicePixelRatio || 1, 2);
 
   let pal = DayCycle.palette(new Date());
   let sunAt = DayCycle.sunPos(new Date());
@@ -437,13 +601,99 @@ const bgApi = (function background() {
 
   const rgba = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 
+  // one mark as a little canvas the size of a grid cell (PITCH CSS px) at
+  // render resolution; t = strength 0..1 (picks the shape), a = opacity
+  function markSprite(col, a, t, glyph) {
+    const rs = renderScale();
+    const c = document.createElement('canvas');
+    c.width = c.height = Math.max(1, Math.ceil(PITCH * rs));
+    const m = c.getContext('2d');
+    m.scale(rs, rs);
+    const P = PITCH, mid = P / 2;
+    switch (ST.mark) {
+      case 'blob': {
+        // a crisp round dot with a faint halo — soft, not blurry
+        const g = m.createRadialGradient(mid, mid, SIZE * 0.45, mid, mid, SIZE * 0.85);
+        g.addColorStop(0, rgba(col, a * 0.22));
+        g.addColorStop(1, rgba(col, 0));
+        m.fillStyle = g;
+        m.fillRect(0, 0, P, P);
+        m.fillStyle = rgba(col, a);
+        m.beginPath();
+        m.arc(mid, mid, SIZE / 2, 0, Math.PI * 2);
+        m.fill();
+        break;
+      }
+      case 'glyph': {
+        const ch = glyph || GLYPHS[Math.min(GLYPHS.length - 1, 1 + Math.floor(t * (GLYPHS.length - 1)))];
+        m.fillStyle = rgba(col, glyph ? a : Math.pow(a, 0.7));
+        m.font = `700 ${P}px ${MONO}`;
+        m.textAlign = 'center';
+        m.textBaseline = 'middle';
+        m.fillText(ch, mid, mid + 0.5);
+        break;
+      }
+      case 'ink': {
+        m.fillStyle = rgba(col, glyph ? a : Math.pow(a, 0.6));
+        m.beginPath();
+        m.arc(mid, mid, (SIZE / 2) * (0.2 + 0.8 * Math.sqrt(t)), 0, Math.PI * 2);
+        m.fill();
+        break;
+      }
+      case 'dash': {
+        const len = SIZE * (0.15 + 0.85 * t);
+        m.fillStyle = rgba(col, glyph ? a : Math.pow(a, 0.6));
+        m.fillRect(mid - len / 2, mid - 0.5, len, 1);
+        break;
+      }
+      default:
+        m.fillStyle = rgba(col, a);
+        m.fillRect(mid - SIZE / 2, mid - SIZE / 2, SIZE, SIZE);
+    }
+    return c;
+  }
+
+  // free-floating marks (particles, snow, motes) reuse one sprite per color
+  let spriteMemo = new Map();
+  function spriteFor(col, glyph) {
+    const key = col.join(',') + '|' + (glyph || '');
+    let spr = spriteMemo.get(key);
+    if (!spr) { spr = markSprite(col, 1, 1, glyph); spriteMemo.set(key, spr); }
+    return spr;
+  }
+  // a small mark of nominal size s with its top-left near (x, y)
+  function blot(x, y, s, col, a, glyph = '*') {
+    if (ST.mark === 'square') {
+      const q = Math.max(s, HAIR);
+      ctx.fillStyle = rgba(col, a);
+      ctx.fillRect(x, y, q, q);
+      return;
+    }
+    const d = ST.mark === 'glyph' ? Math.max(10, s * 4) : ST.mark === 'blob' ? s * 4.2 : s * 2.6;
+    ctx.globalAlpha = Math.min(1, a);
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(spriteFor(col, glyph), x + s / 2 - d / 2, y + s / 2 - d / 2, d, d);
+    ctx.globalAlpha = 1;
+  }
+
+  let gridSprites = [], starSpr = null;
   function buildColorCache() {
     colorCache = [];
+    gridSprites = [];
+    spriteMemo = new Map();
+    const SQ = ST.mark === 'square';
     for (let i = 0; i < LEVELS; i++) {
       const t = i / (LEVELS - 1);
       const c = [0, 1, 2].map(j => Math.round(pal.gridDim[j] + (pal.gridBright[j] - pal.gridDim[j]) * t));
       colorCache.push(`rgba(${c[0]},${c[1]},${c[2]},${t.toFixed(3)})`);
+      if (!SQ) gridSprites.push(markSprite(c, t, t));
     }
+    // plus-stars: a center, arms and dots (characters in Terminal), the water sparkle
+    starSpr = SQ ? null : {
+      c: markSprite(pal.star, 1, 1, '+'), h: markSprite(pal.star, 1, 1, '-'),
+      v: markSprite(pal.star, 1, 1, '|'), dot: markSprite(pal.star, 1, 1, '*'),
+      sparkle: markSprite(pal.sparkle, 1, 1, '~'),
+    };
   }
 
   let W = 0, H = 0, cols = 0, rows = 0;
@@ -498,12 +748,12 @@ const bgApi = (function background() {
     }
   }
 
-  // builds a pixel circle (like the moon) with a color ramp and optional craters
+  // builds a pixel circle (like the moon) with a color ramp and optional
+  // craters, then draws it in the style's own marks (see renderDisc)
+  const DISC_RES = 30;
   function pixelDisc(ramp, craters) {
-    const RES = 30, R = 13, C = RES / 2;
-    const off = document.createElement('canvas');
-    off.width = off.height = RES;
-    const octx = off.getContext('2d');
+    const RES = DISC_RES, R = 13, C = RES / 2;
+    const lv = new Int8Array(RES * RES).fill(-1);
 
     for (let y = 0; y < RES; y++) {
       for (let x = 0; x < RES; x++) {
@@ -524,23 +774,69 @@ const bgApi = (function background() {
           lvl = dist < R * 0.62 ? 3 : dist < R - 1.6 ? 2 : 1;
         }
         if (Math.random() < 0.08) lvl += Math.random() < 0.5 ? -1 : 0; // light dither
-        octx.fillStyle = ramp[Math.max(0, Math.min(ramp.length - 1, lvl))];
-        octx.fillRect(x, y, 1, 1);
+        lv[y * RES + x] = Math.max(0, Math.min(ramp.length - 1, lvl));
       }
     }
-    return off;
+    return renderDisc(lv, ramp);
+  }
+
+  // the disc's levels as an image: 1 px per cell (scaled up crisp) for the
+  // square styles; a blurred soft ball for Cloud; characters, halftone dots
+  // or engraved dashes on a finer canvas for Terminal / Editorial / Paper
+  function renderDisc(lv, ramp) {
+    const RES = DISC_RES;
+    if (ST.mark === 'square') {
+      const off = document.createElement('canvas');
+      off.width = off.height = RES;
+      const o = off.getContext('2d');
+      for (let i = 0; i < lv.length; i++) {
+        if (lv[i] < 0) continue;
+        o.fillStyle = ramp[lv[i]];
+        o.fillRect(i % RES, (i / RES) | 0, 1, 1);
+      }
+      return { img: off, smooth: false };
+    }
+    const CELL = 10;
+    const off = document.createElement('canvas');
+    off.width = off.height = RES * CELL;
+    const o = off.getContext('2d');
+    o.textAlign = 'center';
+    o.textBaseline = 'middle';
+    o.font = `700 ${CELL + 1}px ${MONO}`;
+    const DISC_GLYPHS = ['.', '+', '#', '@'];
+    for (let i = 0; i < lv.length; i++) {
+      const l = lv[i];
+      if (l < 0) continue;
+      const x = (i % RES) * CELL, y = ((i / RES) | 0) * CELL;
+      o.fillStyle = ramp[l];
+      switch (ST.mark) {
+        case 'blob': // round pixels, just touching
+          o.beginPath();
+          o.arc(x + CELL / 2, y + CELL / 2, CELL * 0.5, 0, Math.PI * 2);
+          o.fill();
+          break;
+        case 'glyph': o.fillText(DISC_GLYPHS[l], x + CELL / 2, y + CELL / 2 + 0.5); break;
+        case 'ink':
+          o.beginPath();
+          o.arc(x + CELL / 2, y + CELL / 2, CELL * (0.24 + 0.1 * l), 0, Math.PI * 2);
+          o.fill();
+          break;
+        case 'dash': {
+          const len = CELL * (0.45 + 0.18 * l);
+          o.fillRect(x + (CELL - len) / 2, y + CELL / 2 - 1, len, 2);
+          break;
+        }
+      }
+    }
+    return { img: off, smooth: true };
   }
 
   function buildCelestial() {
     const th = THEMES[themeKey] || THEMES.classic;
-    moon = {
-      img: pixelDisc(th.moonRamp, [[10, 9, 2.6], [20, 12, 2.2], [14, 19, 1.8], [22, 20, 1.4], [9, 15, 1.5], [18, 6, 1.3]]),
-      size: 22 * PITCH,
-    };
-    sun = {
-      img: pixelDisc(th.sunRamp, null),
-      size: 20 * PITCH,
-    };
+    const m = pixelDisc(th.moonRamp, [[10, 9, 2.6], [20, 12, 2.2], [14, 19, 1.8], [22, 20, 1.4], [9, 15, 1.5], [18, 6, 1.3]]);
+    const s = pixelDisc(th.sunRamp, null);
+    moon = { img: m.img, smooth: m.smooth, size: MOON_SIZE };
+    sun = { img: s.img, smooth: s.smooth, size: SUN_SIZE };
   }
 
   function drawGlow(x, y, size, color, alpha) {
@@ -583,11 +879,47 @@ const bgApi = (function background() {
     else if (bgMode === 'photo' && !modeState.photo) drawScene(t); // no wallpaper yet
     else drawAltMode(t, dt);
     drawWeather(t, dt);
+    drawFinish();
+  }
+
+  // the style's finish over everything: CRT scanlines + vignette for
+  // Terminal, a fixed paper grain for Editorial and Paper
+  let grainTex = null;
+  function drawFinish() {
+    if (ST.post === 'scan') {
+      ctx.fillStyle = 'rgba(0,0,0,0.16)';
+      for (let y = 0; y < H; y += 3) ctx.fillRect(0, y, W, 1);
+      const v = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.78);
+      v.addColorStop(0, 'rgba(0,0,0,0)');
+      v.addColorStop(1, 'rgba(0,0,0,0.32)');
+      ctx.fillStyle = v;
+      ctx.fillRect(0, 0, W, H);
+    } else if (ST.post === 'grain') {
+      if (!grainTex) {
+        grainTex = document.createElement('canvas');
+        grainTex.width = grainTex.height = 180;
+        const gc = grainTex.getContext('2d');
+        const img = gc.createImageData(180, 180);
+        for (let i = 0; i < img.data.length; i += 4) {
+          const v = 128 + (Math.random() - 0.5) * 110;
+          img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+          img.data[i + 3] = 255;
+        }
+        gc.putImageData(img, 0, 0);
+      }
+      ctx.globalCompositeOperation = 'overlay';
+      ctx.globalAlpha = ST.grain || 0.07;
+      for (let x = 0; x < W; x += 180) for (let y = 0; y < H; y += 180) ctx.drawImage(grainTex, x, y);
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
+    }
   }
 
   function drawScene(t) {
     // grid squares — cells near the cursor or a ripple ring glow brighter
     const half = (PITCH - SIZE) / 2;
+    const SQ = ST.mark === 'square';
+    if (!SQ) ctx.imageSmoothingEnabled = true;
     const live = pointer.k > 0.01 || ripples.length > 0;
     const pr0 = Math.floor((pointer.y - POINTER_R) / PITCH), pr1 = Math.ceil((pointer.y + POINTER_R) / PITCH);
     const pc0 = Math.floor((pointer.x - POINTER_R) / PITCH), pc1 = Math.ceil((pointer.x + POINTER_R) / PITCH);
@@ -600,8 +932,10 @@ const bgApi = (function background() {
           v = Math.min(1, v + boostAt(c * PITCH + PITCH / 2, y + PITCH / 2, t));
         }
         if (v < 0.02) continue;
-        ctx.fillStyle = colorCache[Math.round(v * (LEVELS - 1))];
-        ctx.fillRect(c * PITCH + half, y + half, SIZE, SIZE);
+        if (SQ) {
+          ctx.fillStyle = colorCache[Math.round(v * (LEVELS - 1))];
+          ctx.fillRect(c * PITCH + half, y + half, SIZE, SIZE);
+        } else ctx.drawImage(gridSprites[Math.round(v * (LEVELS - 1))], c * PITCH, y, PITCH, PITCH);
       }
     }
 
@@ -609,6 +943,18 @@ const bgApi = (function background() {
     if (pal.starA > 0.01) {
       for (const s of stars) {
         const a = (s.base + (1 - s.base) * Math.pow(Math.max(0, Math.sin(t / 1000 * s.w + s.ph)), 3)) * pal.starA;
+        if (!SQ) {
+          // sprite marks: center + arms (`+`, `-`, `|` in Terminal)
+          ctx.globalAlpha = +a.toFixed(3);
+          if (s.plus) {
+            for (let k = -s.s; k <= s.s; k++) {
+              ctx.drawImage(k === 0 ? starSpr.c : starSpr.v, s.x, s.y + k * PITCH, PITCH, PITCH);
+              if (k !== 0) ctx.drawImage(starSpr.h, s.x + k * PITCH, s.y, PITCH, PITCH);
+            }
+          } else ctx.drawImage(starSpr.dot, s.x, s.y, PITCH, PITCH);
+          ctx.globalAlpha = 1;
+          continue;
+        }
         ctx.fillStyle = rgba(pal.star, +a.toFixed(3));
         if (s.plus) {
           for (let k = -s.s; k <= s.s; k++) {
@@ -625,6 +971,12 @@ const bgApi = (function background() {
     if (pal.sparklesOn !== false) {
       for (const s of sparkles) {
         const a = s.base + (1 - s.base) * Math.pow(Math.max(0, Math.sin(t / 1000 * s.w + s.ph)), 4);
+        if (!SQ) {
+          ctx.globalAlpha = a;
+          ctx.drawImage(starSpr.sparkle, s.x, s.y, PITCH, PITCH);
+          ctx.globalAlpha = 1;
+          continue;
+        }
         ctx.fillStyle = rgba(pal.sparkle, a);
         ctx.fillRect(s.x + half, s.y + half, SIZE, SIZE);
       }
@@ -635,13 +987,13 @@ const bgApi = (function background() {
       const sx = Math.round(sunAt.x * W / PITCH) * PITCH;
       const sy = Math.round(sunAt.y * H / PITCH) * PITCH;
       drawGlow(sx, sy, sun.size, pal.sunGlow, 0.24);
-      ctx.imageSmoothingEnabled = false;
+      ctx.imageSmoothingEnabled = !!sun.smooth;
       ctx.drawImage(sun.img, sx - sun.size / 2, sy - sun.size / 2, sun.size, sun.size);
     } else if (pal.moon && moon) {
       const mx = Math.round(moonAt.x * W / PITCH) * PITCH;
       const my = Math.round(moonAt.y * H / PITCH) * PITCH;
-      drawGlow(mx, my, moon.size, (THEMES[themeKey] || THEMES.classic).glow, 0.12);
-      ctx.imageSmoothingEnabled = false;
+      drawGlow(mx, my, moon.size, (THEMES[themeKey] || THEMES.classic).glow, ST.mark === 'blob' ? 0.2 : 0.12);
+      ctx.imageSmoothingEnabled = !!moon.smooth;
       ctx.drawImage(moon.img, mx - moon.size / 2, my - moon.size / 2, moon.size, moon.size);
     }
   }
@@ -658,7 +1010,8 @@ const bgApi = (function background() {
       case 'retro': return drawRetro(t);
       case 'shooting': return drawShooting(t, dt);
       case 'grain': return drawGrain(t, dt);
-      case 'halftone': return drawHalftone(t);
+      case 'halftone':
+      case 'halftone-color': return drawHalftone(t);
       case 'dither': return drawDither();
       case 'photo': return drawPhoto(t);
       case 'solid': return drawSolid(t);
@@ -755,8 +1108,15 @@ const bgApi = (function background() {
   function drawStarsFaint(t, factor) {
     if (pal.starA <= 0.01) return;
     const half = (PITCH - SIZE) / 2;
+    const SQ = ST.mark === 'square';
     for (const s of stars) {
       const a = (s.base + (1 - s.base) * Math.pow(Math.max(0, Math.sin(t / 1000 * s.w + s.ph)), 3)) * pal.starA * factor;
+      if (!SQ) {
+        ctx.globalAlpha = +a.toFixed(3);
+        ctx.drawImage(starSpr.dot, s.x, s.y, PITCH, PITCH);
+        ctx.globalAlpha = 1;
+        continue;
+      }
       ctx.fillStyle = rgba(pal.star, +a.toFixed(3));
       ctx.fillRect(s.x + half, s.y + half, SIZE, SIZE);
     }
@@ -791,20 +1151,38 @@ const bgApi = (function background() {
   /* grid — graph paper that drifts very slowly, with brighter intersection
      ticks and a soft spotlight that follows the cursor */
   function drawGridPattern(t) {
-    const step = 44;
+    const k = ST.mark;
+    // Paper: ruled notebook lines with a margin; Editorial: newspaper columns
+    const step = k === 'dash' ? 30 : k === 'ink' ? 64 : 44;
     const shift = reduced ? 0 : (t / 1000 * 3) % step; // ~3px/s diagonal drift
     const path = new Path2D();
-    for (let x = step - shift; x < W; x += step) { path.moveTo(x + 0.5, 0); path.lineTo(x + 0.5, H); }
-    for (let y = step - shift; y < H; y += step) { path.moveTo(0, y + 0.5); path.lineTo(W, y + 0.5); }
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = rgba(pal.gridBright, 0.13);
+    if (k !== 'dash') for (let x = step - shift; x < W; x += step) { path.moveTo(x + 0.5, 0); path.lineTo(x + 0.5, H); }
+    if (k !== 'ink') for (let y = step - shift; y < H; y += step) { path.moveTo(0, y + 0.5); path.lineTo(W, y + 0.5); }
+    ctx.lineWidth = k === 'ink' || k === 'dash' ? 0.75 : HAIR;
+    ctx.strokeStyle = rgba(pal.gridBright, k === 'blob' ? 0.05 : k === 'dash' ? 0.16 : 0.13);
+    if (k === 'glyph') ctx.setLineDash([2, 6]);
     ctx.stroke(path);
+    ctx.setLineDash([]);
+    if (k === 'dash') {
+      // the red margin rule, in the sun's glow color
+      ctx.strokeStyle = rgba(pal.sunGlow, 0.32);
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(Math.round(W * 0.09) + 0.5, 0); ctx.lineTo(Math.round(W * 0.09) + 0.5, H);
+      ctx.stroke();
+    }
 
     // intersection ticks, fading toward the top like the scene's water glow
-    for (let y = step - shift; y < H; y += step) {
-      const a = 0.12 + 0.22 * (y / H);
-      ctx.fillStyle = rgba(pal.gridBright, +a.toFixed(3));
-      for (let x = step - shift; x < W; x += step) ctx.fillRect(x - 1, y - 1, 3, 3);
+    if (k !== 'ink' && k !== 'dash') {
+      for (let y = step - shift; y < H; y += step) {
+        const a = 0.12 + 0.22 * (y / H);
+        for (let x = step - shift; x < W; x += step) {
+          if (k === 'square') {
+            ctx.fillStyle = rgba(pal.gridBright, +a.toFixed(3));
+            ctx.fillRect(x - HAIR, y - HAIR, HAIR * 3, HAIR * 3);
+          } else blot(x - 2, y - 2, 4, pal.gridBright, a * (k === 'blob' ? 1.6 : 1.4), '+');
+        }
+      }
     }
 
     if (pointer.k > 0.01) {
@@ -813,7 +1191,7 @@ const bgApi = (function background() {
       g.addColorStop(0, rgba(pal.gridBright, 0.55 * pointer.k));
       g.addColorStop(1, rgba(pal.gridBright, 0));
       ctx.strokeStyle = g;
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 1.5 * HAIR;
       ctx.stroke(path);
     }
     for (const r of ripples) {
@@ -902,8 +1280,7 @@ const bgApi = (function background() {
         const x = W / 2 + (m.fx + 0.06 * Math.sin(t / 1000 * m.sw + m.ph)) * half;
         const y = m.fy * H;
         const tw = 0.55 + 0.45 * Math.sin(t / 1000 * m.w + m.ph);
-        ctx.fillStyle = rgba(LAMP_CORE, +(m.a * tw * a).toFixed(3));
-        ctx.fillRect(x, y, m.s, m.s);
+        blot(x, y, m.s, LAMP_CORE, +(m.a * tw * a).toFixed(3), '·');
       }
     }
 
@@ -952,7 +1329,8 @@ const bgApi = (function background() {
       if (p.x > W + 6) p.x = -6;
     }
     const LINK = 96;
-    ctx.lineWidth = 1;
+    ctx.lineWidth = ST.mark === 'ink' || ST.mark === 'dash' ? 0.6 : HAIR;
+    if (ST.mark === 'glyph') ctx.setLineDash([1, 3]);
     for (let i = 0; i < parts.length; i++) {
       const a = parts[i];
       for (let j = i + 1; j < parts.length; j++) {
@@ -972,10 +1350,8 @@ const bgApi = (function background() {
         }
       }
     }
-    for (const p of parts) {
-      ctx.fillStyle = rgba(pal.sparkle, p.a);
-      ctx.fillRect(p.x, p.y, p.r * 2, p.r * 2);
-    }
+    ctx.setLineDash([]);
+    for (const p of parts) blot(p.x, p.y, p.r * 2, pal.sparkle, p.a, '*');
   }
 
   function drawRetro(t) {
@@ -1027,10 +1403,12 @@ const bgApi = (function background() {
     ctx.fillStyle = g;
     ctx.fillRect(0, hz - 70, W, 72);
     ctx.strokeStyle = rgba(c, 0.55);
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = 1.5 * HAIR;
     ctx.beginPath();
     ctx.moveTo(0, hz); ctx.lineTo(W, hz);
     ctx.stroke();
+    ctx.lineWidth = ST.mark === 'ink' || ST.mark === 'dash' ? 0.7 : HAIR;
+    if (ST.mark === 'glyph') ctx.setLineDash([2, 5]);
     ctx.strokeStyle = rgba(c, 0.22);
     ctx.beginPath();
     const vp = W / 2;
@@ -1048,14 +1426,14 @@ const bgApi = (function background() {
       ctx.moveTo(0, y); ctx.lineTo(W, y);
     }
     ctx.stroke();
+    ctx.setLineDash([]);
   }
 
   function drawShooting(t, dt) {
     // dense starfield backdrop
     for (const s of modeState.shootStars) {
       const tw = 0.35 + 0.65 * Math.abs(Math.sin(t / 1000 * s.w + s.ph));
-      ctx.fillStyle = rgba(pal.star, +(s.a * tw).toFixed(3));
-      ctx.fillRect(s.x, s.y, s.r, s.r);
+      blot(s.x, s.y, s.r, pal.star, +(s.a * tw).toFixed(3), s.r > 2 ? '*' : '.');
     }
     if (!modeState.meteor && Math.random() < (dt / 1000) * 0.3) {
       const fromLeft = Math.random() < 0.5;
@@ -1078,10 +1456,14 @@ const bgApi = (function background() {
     g.addColorStop(0, rgba(pal.sparkle, 0.9 * fade));
     g.addColorStop(1, rgba(pal.sparkle, 0));
     ctx.strokeStyle = g;
-    ctx.lineWidth = 1.6;
+    ctx.lineWidth = 1.6 * HAIR;
+    ctx.lineCap = ST.mark === 'blob' ? 'round' : 'butt';
+    if (ST.mark === 'glyph') ctx.setLineDash([4, 4]);
     ctx.beginPath();
     ctx.moveTo(m.x, m.y); ctx.lineTo(tailX, tailY);
     ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.lineCap = 'butt';
     if (m.life <= 0 || m.y > H + 40 || m.x < -60 || m.x > W + 60) modeState.meteor = null;
   }
 
@@ -1123,6 +1505,75 @@ const bgApi = (function background() {
     ctx.globalAlpha = 1;
   }
 
+  // Terminal halftone: one character per brightness step, cached per cell size
+  function htGlyphs(col) {
+    const key = dotSize + '|' + col.join(',') + '|' + renderScale();
+    if (modeState.htGlyphKey === key) return modeState.htGlyphs;
+    const rs = renderScale(), set = [];
+    for (const ch of '.:-=+*#%@') {
+      const c = document.createElement('canvas');
+      c.width = c.height = Math.ceil(dotSize * rs);
+      const m = c.getContext('2d');
+      m.scale(rs, rs);
+      m.fillStyle = rgba(col, 1);
+      m.font = `700 ${dotSize}px ${MONO}`;
+      m.textAlign = 'center';
+      m.textBaseline = 'middle';
+      m.fillText(ch, dotSize / 2, dotSize / 2 + 0.5);
+      set.push(c);
+    }
+    modeState.htGlyphKey = key;
+    modeState.htGlyphs = set;
+    return set;
+  }
+
+  // one halftone cell in the style's own mark: square / character / dash / circle
+  function htCell(c, gx, gy, lum, base, warm, sample, glyphs) {
+    const cell = dotSize;
+    const cx = gx * cell + cell / 2, cy = gy * cell + cell / 2;
+    const r = cell * 0.46 * (0.25 + lum * 0.75);
+    let col;
+    if (sample.rgb) {
+      const j = (gy * sample.cols + gx) * 3;
+      col = [sample.rgb[j], sample.rgb[j + 1], sample.rgb[j + 2]];
+    } else {
+      const mixX = gx / sample.cols;
+      col = [0, 1, 2].map(i => Math.round(base[i] + (warm[i] - base[i]) * mixX));
+    }
+    const alpha = 0.35 + lum * 0.55;
+    switch (ST.mark) {
+      case 'square':
+        c.fillStyle = rgba(col, alpha);
+        c.fillRect(cx - r, cy - r, r * 2, r * 2);
+        break;
+      case 'dash':
+        c.fillStyle = rgba(col, alpha);
+        c.fillRect(cx - r * 1.25, cy - 0.75, r * 2.5, 1.5);
+        break;
+      case 'glyph':
+        if (sample.rgb) { // per-cell colour: draw the character itself
+          c.fillStyle = rgba(col, alpha);
+          c.font = `700 ${cell}px ${MONO}`;
+          c.textAlign = 'center';
+          c.textBaseline = 'middle';
+          c.fillText('.:-=+*#%@'[Math.min(8, Math.floor(lum * 9))], cx, cy + 0.5);
+          break;
+        }
+        c.globalAlpha = alpha;
+        c.drawImage(glyphs[Math.min(glyphs.length - 1, Math.floor(lum * glyphs.length))], cx - cell / 2, cy - cell / 2, cell, cell);
+        c.globalAlpha = 1;
+        break;
+      default:
+        c.fillStyle = rgba(col, alpha);
+        c.beginPath();
+        c.arc(cx, cy, r, 0, Math.PI * 2);
+        c.fill();
+    }
+  }
+
+  // the dots only change with the wallpaper, the palette, the dot size or the
+  // style, so they are baked into one image and blitted each frame; the
+  // cursor glow and ripples redraw just the cells they touch on top
   function drawHalftone(t) {
     const sample = modeState.halftone;
     if (!sample) return;
@@ -1130,22 +1581,46 @@ const bgApi = (function background() {
     // bright dots mixed with the theme accent so they read on any sky
     const base = [0, 1, 2].map(i => Math.round(pal.star[i] * 0.45 + 255 * 0.55));
     const warm = pal.sunGlow;
-    const live = pointer.k > 0.01 || ripples.length > 0;
+    const glyphs = ST.mark === 'glyph' && !sample.rgb ? htGlyphs(base) : null;
+    const key = base.join() + '|' + warm.join() + '|' + cell + '|' + ST.mark + '|' + W + 'x' + H;
+    if (!modeState.htBake || modeState.htBakeKey !== key || modeState.htBakeFor !== sample) {
+      const rs = renderScale();
+      const bake = modeState.htBake || document.createElement('canvas');
+      bake.width = Math.ceil(W * rs);
+      bake.height = Math.ceil(H * rs);
+      const bc = bake.getContext('2d');
+      bc.setTransform(rs, 0, 0, rs, 0, 0);
+      bc.clearRect(0, 0, W, H);
+      for (let gy = 0; gy < sample.rows; gy++) {
+        for (let gx = 0; gx < sample.cols; gx++) {
+          const lum = sample.data[gy * sample.cols + gx];
+          if (lum >= 0.03) htCell(bc, gx, gy, lum, base, warm, sample, glyphs);
+        }
+      }
+      modeState.htBake = bake;
+      modeState.htBakeKey = key;
+      modeState.htBakeFor = sample;
+    }
+    ctx.drawImage(modeState.htBake, 0, 0, W, H);
+
+    // dots swell around the cursor — the image "lights up" under it
+    if (!(pointer.k > 0.01 || ripples.length > 0)) return;
+    let sky = null;
     for (let gy = 0; gy < sample.rows; gy++) {
       for (let gx = 0; gx < sample.cols; gx++) {
-        const cx = gx * cell + cell / 2;
-        const cy = gy * cell + cell / 2;
-        let lum = sample.data[gy * sample.cols + gx];
-        // dots swell around the cursor — the image "lights up" under it
-        if (live) lum = Math.min(1, lum + boostAt(cx, cy, t) * 0.8);
+        const boost = boostAt(gx * cell + cell / 2, gy * cell + cell / 2, t);
+        if (boost < 0.02) continue;
+        const lum = Math.min(1, sample.data[gy * sample.cols + gx] + boost * 0.8);
         if (lum < 0.03) continue;
-        const r = cell * 0.46 * (0.25 + lum * 0.75);
-        const mixX = gx / sample.cols;
-        const col = [0, 1, 2].map(i => Math.round(base[i] + (warm[i] - base[i]) * mixX));
-        ctx.fillStyle = rgba(col, +(0.35 + lum * 0.55).toFixed(3));
-        ctx.beginPath();
-        ctx.arc(cx, cy, r, 0, Math.PI * 2);
-        ctx.fill();
+        // repaint the sky under the cell so the swollen mark replaces the baked one
+        if (!sky) {
+          sky = ctx.createLinearGradient(0, 0, 0, H);
+          sky.addColorStop(0, rgba(pal.skyTop));
+          sky.addColorStop(1, rgba(pal.skyBot));
+        }
+        ctx.fillStyle = sky;
+        ctx.fillRect(gx * cell, gy * cell, cell, cell);
+        htCell(ctx, gx, gy, lum, base, warm, sample, glyphs);
       }
     }
   }
@@ -1332,7 +1807,11 @@ const bgApi = (function background() {
     }
   }
 
+  // plain halftone tints dots with the theme; the colour one keeps the photo's
+  const isHalftone = () => bgMode === 'halftone' || bgMode === 'halftone-color';
+
   function buildHalftoneSample() {
+    const colored = bgMode === 'halftone-color';
     const src = wallpaperImg;
     const cols = Math.ceil(W / dotSize) + 1;
     const rows = Math.ceil(H / dotSize) + 1;
@@ -1346,6 +1825,10 @@ const bgApi = (function background() {
       const dw = src.width * scale;
       const dh = src.height * scale;
       oc.drawImage(src, (cols - dw) / 2, (rows - dh) / 2, dw, dh);
+    } else if (colored) {
+      // no wallpaper yet: the dither's cloudy mountain range, in colour
+      const fb = ditherFallback(cols, rows);
+      oc.putImageData(new ImageData(fb, cols, rows), 0, 0);
     } else {
       // no wallpaper yet: a dark procedural scene so the dots glow sparsely
       oc.fillStyle = '#04070f';
@@ -1368,18 +1851,28 @@ const bgApi = (function background() {
       d = null;
     }
     const data = new Float32Array(cols * rows);
+    const rgb = colored ? new Uint8ClampedArray(cols * rows * 3) : null;
     if (d) {
       for (let i = 0; i < cols * rows; i++) {
-        const lum = (0.2126 * d[i * 4] + 0.7152 * d[i * 4 + 1] + 0.0722 * d[i * 4 + 2]) / 255;
+        const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2];
+        const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
         data[i] = Math.max(0, Math.min(1, (lum - 0.02) / 0.95));
+        if (rgb) {
+          // a bright version of the pixel's own hue, so dark areas still
+          // read as coloured dots rather than mud (same lift as Dither)
+          const k = (150 + 105 * data[i]) / Math.max(r, g, b, 1);
+          rgb[i * 3] = r * k * 0.85 + 38;
+          rgb[i * 3 + 1] = g * k * 0.85 + 38;
+          rgb[i * 3 + 2] = b * k * 0.85 + 38;
+        }
       }
     }
-    modeState.halftone = { data, cols, rows };
+    modeState.halftone = { data, cols, rows, rgb };
   }
 
   function buildModeExtras() {
     modeState = { meteor: null };
-    if (bgMode === 'halftone') buildHalftoneSample();
+    if (isHalftone()) buildHalftoneSample();
     if (bgMode === 'dither') buildDither();
     if (bgMode === 'photo') buildPhoto();
     if (bgMode === 'lamp') {
@@ -1443,9 +1936,12 @@ const bgApi = (function background() {
   let wxParts = [], wxClouds = [], wxFogs = [];
   let wxFlash = 0, wxNextFlash = 0;
 
-  // crisp pixel-cloud sprite: rows of squares, narrow on top, ragged edges
+  // a cloud sprite in the style's own hand: pixel rows (square styles),
+  // a blurred puff (Cloud), shaded characters (Terminal), a line-art outline
+  // (Editorial) or a hatched shape (Paper)
   function buildCloudSprite() {
-    const cell = 5;
+    if (ST.mark !== 'square') return buildStyledCloud();
+    const cell = 5 * (HAIR > 1 ? 1.8 : 1);
     const cw = 10 + Math.floor(Math.random() * 9);
     const ch = 4 + Math.floor(Math.random() * 3);
     const off = document.createElement('canvas');
@@ -1463,6 +1959,68 @@ const bgApi = (function background() {
       }
     }
     return off;
+  }
+
+  function buildStyledCloud() {
+    const k = ST.mark;
+    const w = 150 + Math.random() * 70, h = 80;
+    const c = document.createElement('canvas');
+    const PAD = 52; // room for the edge puffs, so nothing is clipped flat
+    c.width = Math.ceil(w) + PAD * 2; c.height = h + PAD;
+    const o = c.getContext('2d');
+    if (k === 'glyph') {
+      // rows of shade characters, narrow on top like the pixel cloud
+      o.fillStyle = '#ffffff';
+      o.font = `700 12px ${MONO}`;
+      o.textBaseline = 'top';
+      const cols = Math.floor(w / 7.5), rowsN = 4 + Math.floor(Math.random() * 2);
+      for (let y = 0; y < rowsN; y++) {
+        const inset = Math.round((1 - y / (rowsN - 1)) * cols * 0.3);
+        let line = '';
+        for (let x = 0; x < cols; x++) {
+          if (x < inset || x >= cols - inset) { line += ' '; continue; }
+          line += Math.random() < 0.15 ? ' ' : y === 0 ? '░' : y === rowsN - 1 ? '▒' : '▓';
+        }
+        o.fillText(line, 0, y * 12);
+      }
+      return c;
+    }
+    // the cloud's outline: a row of overlapping circles, taller mid-way
+    const n = 4 + Math.floor(Math.random() * 3), circles = [];
+    for (let i = 0; i < n; i++) {
+      const f = i / (n - 1);
+      const y = h * 0.7 - Math.sin(Math.PI * f) * h * 0.2;
+      // neighbours overlap, so the outline reads as one puff, not beads
+      const r = Math.min(y - 2, (w - 36) / (n - 1) * 0.62 + Math.sin(Math.PI * f) * 8 + Math.random() * 4);
+      circles.push([PAD + 18 + (w - 36) * f, y, Math.max(12, r)]);
+    }
+    const blob = document.createElement('canvas');
+    blob.width = c.width; blob.height = c.height;
+    const bo = blob.getContext('2d');
+    bo.fillStyle = '#ffffff';
+    for (const [x, y, r] of circles) { bo.beginPath(); bo.arc(x, y, r, 0, Math.PI * 2); bo.fill(); }
+    const baseY = h * 0.7, baseH = Math.min(circles[0][2], circles[n - 1][2]);
+    bo.fillRect(circles[0][0], baseY, circles[n - 1][0] - circles[0][0], baseH);
+    if (k === 'blob') {
+      o.drawImage(blob, 0, 0);
+      return c;
+    }
+    if (k === 'ink') {
+      // outline only: the shape minus a slightly shrunken copy
+      o.drawImage(blob, 0, 0);
+      o.globalCompositeOperation = 'destination-out';
+      for (const [x, y, r] of circles) { o.beginPath(); o.arc(x, y, Math.max(2, r - 1.6), 0, Math.PI * 2); o.fill(); }
+      o.fillRect(circles[0][0], baseY - 1, circles[n - 1][0] - circles[0][0], baseH - 1.6);
+      o.globalCompositeOperation = 'source-over';
+      return c;
+    }
+    // dash: horizontal engraving hatch inside the shape
+    o.fillStyle = '#ffffff';
+    for (let y = 1; y < c.height; y += 4) o.fillRect(0, y, c.width, 1);
+    o.globalCompositeOperation = 'destination-in';
+    o.drawImage(blob, 0, 0);
+    o.globalCompositeOperation = 'source-over';
+    return c;
   }
 
   function buildWeather() {
@@ -1495,7 +2053,8 @@ const bgApi = (function background() {
         x: Math.random() * W,
         y: Math.random() * H * 0.45,
         sp: 4 + Math.random() * 9,
-        a: 0.05 + Math.random() * 0.05,
+        // line-art and characters need more ink than a filled pixel cloud
+        a: (0.05 + Math.random() * 0.05) * ({ blob: 1.5, glyph: 2.2, ink: 4, dash: 3.2 }[ST.mark] || 1),
       });
     } else if (wxFx === 'fog') {
       for (let i = 0; i < 10; i++) wxFogs.push({
@@ -1515,21 +2074,42 @@ const bgApi = (function background() {
     ctx.imageSmoothingEnabled = false;
     if (wxFx === 'rain' || wxFx === 'storm' || wxFx === 'drizzle') {
       const wind = wxFx === 'storm' ? 90 : 45;
+      const k = ST.mark;
+      const drop = k === 'glyph' ? spriteFor(pal.star, wxFx === 'storm' ? '/' : wxFx === 'drizzle' ? "'" : '|') : null;
+      if (k === 'blob') { ctx.lineCap = 'round'; ctx.lineWidth = 2; }
+      if (k === 'ink' || k === 'dash') ctx.lineWidth = 0.7;
       for (const p of wxParts) {
         p.y += (p.sp * dt) / 1000;
         p.x += (wind * dt) / 1000;
         if (p.y > H + 12) { p.y = -12 - Math.random() * 60; p.x = Math.random() * (W + 100) - 50; }
         if (p.x > W + 12) p.x -= W + 24;
-        ctx.fillStyle = rgba(pal.star, p.a);
-        ctx.fillRect(p.x, p.y, 1, p.len);
+        switch (k) {
+          case 'glyph': // falling | / ' characters
+            ctx.globalAlpha = Math.min(1, p.a * 2.2);
+            ctx.imageSmoothingEnabled = true;
+            ctx.drawImage(drop, p.x, p.y, 12, 12);
+            ctx.globalAlpha = 1;
+            break;
+          case 'blob': // soft round-capped drops, leaning with the wind
+            ctx.strokeStyle = rgba(pal.star, p.a);
+            ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - wind * 0.03, p.y - p.len * 1.4); ctx.stroke();
+            break;
+          case 'ink':
+          case 'dash': // long slanted engraving hairlines
+            ctx.strokeStyle = rgba(pal.star, Math.min(1, p.a * 1.5));
+            ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.len * 0.7, p.y - p.len * 2.6); ctx.stroke();
+            break;
+          default: // square: 1px streaks, 3px blocky dashes in Pixel
+            ctx.fillStyle = rgba(pal.star, p.a);
+            ctx.fillRect(p.x, p.y, HAIR, HAIR > 1 ? Math.round(p.len / HAIR + 1) * HAIR : p.len);
+        }
       }
     } else if (wxFx === 'snow') {
       for (const p of wxParts) {
         p.y += (p.sp * dt) / 1000;
         if (p.y > H + 4) { p.y = -4; p.x = Math.random() * W; }
         const sway = Math.sin(t / 1000 * p.w + p.ph) * p.sw;
-        ctx.fillStyle = rgba(pal.star, p.a);
-        ctx.fillRect(p.x + sway, p.y, p.s, p.s);
+        blot(p.x + sway, p.y, p.s * (ST.mark === 'glyph' ? 1.4 : 1), pal.star, p.a, '*');
       }
     } else if (wxFx === 'clouds') {
       for (const c of wxClouds) {
@@ -1541,8 +2121,34 @@ const bgApi = (function background() {
       ctx.globalAlpha = 1;
     } else if (wxFx === 'fog') {
       const span = W + 400;
+      const k = ST.mark;
       for (const b of wxFogs) {
         const x = (((b.x0 + (t / 1000) * b.sp) % span) + span) % span - 200;
+        if (k === 'glyph') {
+          // drifting rows of ~ characters
+          ctx.font = `700 13px ${MONO}`;
+          ctx.fillStyle = rgba(pal.star, Math.min(1, b.a * 2.4));
+          const str = '~  '.repeat(Math.ceil((b.r * 2) / 24));
+          ctx.fillText(str, x - b.r, b.y);
+          ctx.fillText(str, x - b.r + 12, b.y + 15);
+          continue;
+        }
+        if (k === 'ink' || k === 'dash') {
+          // a band of hatched hairlines fading out at both ends
+          const g = ctx.createLinearGradient(x - b.r, 0, x + b.r, 0);
+          g.addColorStop(0, rgba(pal.star, 0));
+          g.addColorStop(0.5, rgba(pal.star, Math.min(1, b.a * 3)));
+          g.addColorStop(1, rgba(pal.star, 0));
+          ctx.strokeStyle = g;
+          ctx.lineWidth = 0.8;
+          ctx.beginPath();
+          for (let j = -3; j <= 3; j++) {
+            const y = b.y + j * 7 + 0.5, f = 1 - Math.abs(j) / 4;
+            ctx.moveTo(x - b.r * f, y); ctx.lineTo(x + b.r * f, y);
+          }
+          ctx.stroke();
+          continue;
+        }
         const g = ctx.createRadialGradient(x, b.y, 20, x, b.y, b.r);
         g.addColorStop(0, rgba(pal.star, b.a));
         g.addColorStop(1, rgba(pal.star, 0));
@@ -1593,12 +2199,14 @@ const bgApi = (function background() {
   });
 
   function resize() {
-    const dpr = Math.min(devicePixelRatio || 1, 2);
+    const dpr = renderScale();
     W = innerWidth; H = innerHeight;
-    canvas.width = W * dpr;
-    canvas.height = H * dpr;
+    canvas.width = Math.ceil(W * dpr);
+    canvas.height = Math.ceil(H * dpr);
     canvas.style.width = W + 'px';
     canvas.style.height = H + 'px';
+    // Pixel draws at a third of the resolution and scales up with hard edges
+    canvas.style.imageRendering = ST.scale ? 'pixelated' : '';
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     buildGrid();
     buildStars();
@@ -1610,8 +2218,22 @@ const bgApi = (function background() {
   }
 
   resize();
+  // Terminal's characters need the mono font; redraw them once it's in
+  if (document.fonts) document.fonts.ready.then(() => {
+    if (ST.mark === 'glyph') { buildColorCache(); buildCelestial(); buildWeather(); modeState.htGlyphKey = null; }
+  });
 
   return {
+    // the UI style (Settings → Look → Style) re-skins the whole canvas
+    setStyle(style) {
+      const next = BG_STYLES[bgLook(style)] || BG_STYLES.amochi;
+      if (next === ST) return;
+      ST = next;
+      PITCH = ST.pitch;
+      SIZE = ST.size;
+      HAIR = ST.hair || 1;
+      resize();
+    },
     setPalette(nextPal, nextSun, nextMoon) {
       pal = nextPal;
       sunAt = nextSun;
@@ -1654,7 +2276,7 @@ const bgApi = (function background() {
             c.height = Math.max(1, Math.round(320 * wallpaperVideo.videoHeight / wallpaperVideo.videoWidth));
             c.getContext('2d').drawImage(wallpaperVideo, 0, 0, c.width, c.height);
             wallpaperImg = c;
-            if (bgMode === 'halftone') buildHalftoneSample();
+            if (isHalftone()) buildHalftoneSample();
             if (bgMode === 'dither') buildDither();
             if (reduced) draw(0);
           }
@@ -1662,7 +2284,7 @@ const bgApi = (function background() {
         wallpaperVideo.addEventListener('loadeddata', snap, { once: true });
         snap();
       }
-      if (bgMode === 'halftone') buildHalftoneSample();
+      if (isHalftone()) buildHalftoneSample();
       if (bgMode === 'dither') buildDither();
       if (bgMode === 'photo') buildPhoto();
       if (reduced) draw(0);
@@ -1671,7 +2293,7 @@ const bgApi = (function background() {
     setFilters(blur, bright) {
       filters = { blur: Math.max(0, Math.min(24, +blur || 0)), bright: Math.max(0.5, Math.min(1.5, +bright || 1)) };
       if (bgMode === 'photo') buildPhoto();
-      if (bgMode === 'halftone') buildHalftoneSample();
+      if (isHalftone()) buildHalftoneSample();
       if (bgMode === 'dither') buildDither();
       if (reduced) draw(0);
     },
@@ -1693,7 +2315,7 @@ const bgApi = (function background() {
       const n = Math.max(8, Math.min(26, Math.round(v) || 14));
       if (n === dotSize) return;
       dotSize = n;
-      if (bgMode === 'halftone') buildHalftoneSample();
+      if (isHalftone()) buildHalftoneSample();
       if (reduced) draw(0);
     },
     setWeather(fx) {
@@ -1752,9 +2374,10 @@ const bgApi = (function background() {
     if (cached && cached.theme && cached.accent) setImageTheme(cached);
   } catch (e) { }
 
+  installCustomThemes();
   function activeTheme() {
     const t = loadStored('home:theme');
-    return THEMES[t] ? t : 'classic';
+    return THEMES[t] ? t : 'amochi';
   }
 
   function applyDayCycle() {
@@ -1766,6 +2389,7 @@ const bgApi = (function background() {
       document.body.dataset.phase = info.name;
     }
     if (document.body.dataset.theme !== theme) {
+      applyCustomVars(theme);
       document.body.dataset.theme = theme;
       bgApi.setTheme(theme);
     }
@@ -1833,6 +2457,147 @@ const bgApi = (function background() {
   });
   renderThemeOpts();
 
+  // style (shapes + type), independent of the colors above
+  const styleOpts = document.getElementById('style-opts');
+  function renderStyleOpts() {
+    const cur = activeStyle();
+    for (const b of styleOpts.children) b.classList.toggle('active', b.dataset.style === cur);
+  }
+  styleOpts.addEventListener('click', e => {
+    const b = e.target.closest('button[data-style]');
+    if (!b) return;
+    store('home:style', b.dataset.style);
+    document.body.dataset.style = b.dataset.style;
+    bgApi.setStyle(b.dataset.style); // the canvas background re-skins too
+    renderStyleOpts();
+  });
+  renderStyleOpts();
+
+  // frame color, for whichever style is on
+  const frameOpts = document.getElementById('frame-opts');
+  function renderFrameOpts() {
+    const cur = activeFrame();
+    for (const b of frameOpts.children) b.classList.toggle('active', b.dataset.frame === cur);
+  }
+  frameOpts.addEventListener('click', e => {
+    const b = e.target.closest('button[data-frame]');
+    if (!b) return;
+    store('home:frame', b.dataset.frame);
+    applyFrame();
+    renderFrameOpts();
+  });
+  renderFrameOpts();
+
+  // custom themes: a button per saved theme in the theme row, "+ New" to make
+  // one, and an editor that shows while one of them is active
+  const customEditor = document.getElementById('custom-editor');
+  const cuName = document.getElementById('cu-name');
+  const cuOwn = document.getElementById('cu-own');
+  const cuInputs = [...customEditor.querySelectorAll('input[data-cu]')];
+  const activeCustom = () => {
+    const key = activeTheme();
+    return key.startsWith('c-') ? loadCustomThemes().find(t => 'c-' + t.id === key) : null;
+  };
+  const swatchOf = c => `linear-gradient(135deg, ${c.accent} 50%, ${c.accent2} 50%)`;
+  function renderCustomButtons() {
+    for (const b of themeOpts.querySelectorAll('.cu-btn')) b.remove();
+    const before = themeOpts.querySelector('[data-theme="image"]');
+    for (const t of loadCustomThemes()) {
+      const c = { ...CUSTOM_BASE, ...t };
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'cu-btn';
+      b.dataset.theme = 'c-' + t.id;
+      b.title = 'Your theme';
+      const sw = document.createElement('i');
+      sw.className = 'sw';
+      sw.style.setProperty('--sw', swatchOf(c));
+      b.append(sw, document.createTextNode(c.name || 'Untitled'));
+      themeOpts.insertBefore(b, before);
+    }
+    renderThemeOpts();
+  }
+  function renderCustomEditor() {
+    const t = activeCustom();
+    customEditor.hidden = !t;
+    if (!t) return;
+    const c = { ...CUSTOM_BASE, ...t };
+    if (document.activeElement !== cuName) cuName.value = c.name;
+    for (const inp of cuInputs) inp.value = c[inp.dataset.cu];
+    cuOwn.checked = !!c.own;
+    customEditor.classList.toggle('own', !!c.own);
+  }
+  // saves a change to the active custom theme and repaints page + canvas;
+  // color pickers fire continuously while dragging, so repaint once a frame
+  let cuFrame = 0;
+  function updateCustom(patch, rebuildButtons) {
+    const key = activeTheme();
+    const list = loadCustomThemes();
+    const t = list.find(x => 'c-' + x.id === key);
+    if (!t) return;
+    Object.assign(t, patch);
+    saveCustomThemes(list);
+    if (rebuildButtons) renderCustomButtons();
+    else {
+      const sw = themeOpts.querySelector(`.cu-btn[data-theme="${key}"] .sw`);
+      if (sw) sw.style.setProperty('--sw', swatchOf({ ...CUSTOM_BASE, ...t }));
+    }
+    customEditor.classList.toggle('own', !!t.own);
+    cancelAnimationFrame(cuFrame);
+    cuFrame = requestAnimationFrame(() => {
+      THEMES[key] = buildCustomTheme({ ...CUSTOM_BASE, ...t });
+      applyCustomVars(key);
+      bgApi.setTheme(key);
+      applyDayCycle();
+    });
+  }
+  function addCustom(from) {
+    const list = loadCustomThemes();
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+    const t = { ...CUSTOM_BASE, ...(from || {}), id };
+    t.name = from && from.id ? `${from.name} copy`.slice(0, 20) : `Theme ${list.length + 1}`;
+    list.push(t);
+    saveCustomThemes(list);
+    installCustomThemes();
+    store('home:theme', 'c-' + id);
+    renderCustomButtons();
+    applyDayCycle();
+    renderCustomEditor();
+    cuName.focus();
+    cuName.select();
+  }
+  // "+ New" starts from the accent that's on screen, so it feels like a fork
+  document.getElementById('custom-new').addEventListener('click', () => {
+    const cur = activeCustom();
+    if (cur) return addCustom(cur);
+    const probe = document.createElement('i');
+    probe.style.color = 'var(--accent)';
+    document.body.appendChild(probe);
+    const m = /rgba?\(([^)]+)\)/.exec(getComputedStyle(probe).color);
+    probe.remove();
+    const accent = m
+      ? '#' + m[1].split(/[ ,/]+/).slice(0, 3).map(x => Math.round(+x).toString(16).padStart(2, '0')).join('')
+      : CUSTOM_BASE.accent;
+    addCustom({ accent });
+  });
+  document.getElementById('cu-dup').addEventListener('click', () => { const t = activeCustom(); if (t) addCustom(t); });
+  document.getElementById('cu-del').addEventListener('click', () => {
+    const t = activeCustom();
+    if (!t || !confirm(`Delete the theme “${t.name}”?`)) return;
+    saveCustomThemes(loadCustomThemes().filter(x => x.id !== t.id));
+    installCustomThemes();
+    store('home:theme', 'amochi');
+    renderCustomButtons();
+    applyDayCycle();
+    renderCustomEditor();
+  });
+  cuName.addEventListener('input', () => updateCustom({ name: cuName.value.trim().slice(0, 20) || 'Untitled' }, true));
+  for (const inp of cuInputs) inp.addEventListener('input', () => updateCustom({ [inp.dataset.cu]: inp.value }));
+  cuOwn.addEventListener('change', () => updateCustom({ own: cuOwn.checked }));
+  themeOpts.addEventListener('click', e => { if (e.target.closest('button[data-theme]')) renderCustomEditor(); });
+  renderCustomButtons();
+  renderCustomEditor();
+
   // show/hide toggles: planet, stars, input, time, help
   const showOpts = document.getElementById('show-opts');
 
@@ -1875,8 +2640,8 @@ const bgApi = (function background() {
 
   // background style
   const bgSelect = document.getElementById('bg-select');
-  const VALID_BGS = ['scene', 'aurora', 'grid', 'lamp', 'noise', 'particles', 'retro', 'shooting', 'grain', 'halftone', 'dither', 'photo', 'solid'];
-  const WALL_BGS = ['halftone', 'dither', 'photo']; // modes that draw the wallpaper
+  const VALID_BGS = ['scene', 'aurora', 'grid', 'lamp', 'noise', 'particles', 'retro', 'shooting', 'grain', 'halftone', 'halftone-color', 'dither', 'photo', 'solid'];
+  const WALL_BGS = ['halftone', 'halftone-color', 'dither', 'photo']; // modes that draw the wallpaper
   function currentBg() {
     const b = loadStored('home:bg');
     return VALID_BGS.includes(b) ? b : 'scene';
@@ -1886,7 +2651,7 @@ const bgApi = (function background() {
     bgSelect.value = cur;
     // only show the knobs that do something in the current mode
     document.getElementById('wall-row').hidden = !WALL_BGS.includes(cur);
-    document.getElementById('dots-row').hidden = cur !== 'halftone';
+    document.getElementById('dots-row').hidden = !cur.startsWith('halftone');
     document.getElementById('solid-row').hidden = cur !== 'solid';
     const wallKnobs = WALL_BGS.includes(cur);
     document.getElementById('bg-blur-row').hidden = !wallKnobs;
@@ -1899,6 +2664,15 @@ const bgApi = (function background() {
   }
   bgSelect.addEventListener('change', () => setBg(bgSelect.value));
   renderBgOpts();
+
+  // background look: follow the UI style, or pin one style's rendering
+  const bgLookSel = document.getElementById('bg-look');
+  bgLookSel.value = loadStored('home:bgLook') || 'auto';
+  if (!bgLookSel.value) bgLookSel.value = 'auto';
+  bgLookSel.addEventListener('change', () => {
+    store('home:bgLook', bgLookSel.value);
+    bgApi.setStyle(activeStyle());
+  });
   bgApi.setMode(currentBg());
 
   // pointer glow / click ripples
@@ -4975,7 +5749,14 @@ const bgApi = (function background() {
           else if (!seenMin) main += p.value;
         }
         bigDigits.innerHTML = '';
-        bigDigits.append(main.trim());
+        // hours and minutes in their own spans, so a style can two-tone them
+        const hm = /^(\D*\d+)(\D+)(\d+)(.*)$/.exec(main.trim());
+        if (hm) {
+          for (const [cls, txt] of [['bd-h', hm[1]], ['bd-sep', hm[2]], ['bd-m', hm[3]]]) {
+            const sp = document.createElement('span'); sp.className = cls; sp.textContent = txt; bigDigits.append(sp);
+          }
+          if (hm[4]) bigDigits.append(hm[4]);
+        } else bigDigits.append(main.trim());
         if (sec) { const s = document.createElement('span'); s.className = 'sec'; s.textContent = sec; bigDigits.append(s); }
         if (ampm) { const s = document.createElement('span'); s.className = 'ampm'; s.textContent = ampm; bigDigits.append(s); }
       }
@@ -5514,7 +6295,7 @@ const bgApi = (function background() {
   wxCityInput.addEventListener('input', () => {
     clearTimeout(wxDebounce);
     const q = wxCityInput.value.trim();
-    if (q.length < 3) { wxCityResults.hidden = true; wxCityResults.innerHTML = ''; return; }
+    if (q.length < 2) { wxCityResults.hidden = true; wxCityResults.innerHTML = ''; return; }
     wxDebounce = setTimeout(() => wxSearchCities(q), 300);
   });
   wxCityInput.addEventListener('keydown', e => {
@@ -5525,20 +6306,50 @@ const bgApi = (function background() {
     }
   });
 
+  // Open-Meteo matches only the place name, so "Lo West Flanders" or
+  // "Lo, Belgium" finds nothing. Try the whole query first; failing that,
+  // treat the leading word(s) as the name and the rest as a region /
+  // country filter (the comma, if any, marks the split).
+  async function wxGeocode(name, count, signal) {
+    const url = 'https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(name) + '&count=' + count + '&language=en&format=json';
+    const res = await fetch(url, { signal });
+    return (await res.json()).results || [];
+  }
+  function wxRegionMatch(r, qual) {
+    const hay = [r.admin1, r.admin2, r.admin3, r.admin4, r.country, r.country_code]
+      .filter(Boolean).join(' ').toLowerCase();
+    return qual.toLowerCase().split(/[\s,]+/).filter(Boolean).every(t => hay.includes(t));
+  }
+  async function wxFindCities(q, signal) {
+    const comma = q.indexOf(',');
+    if (comma > 0) {
+      const name = q.slice(0, comma).trim(), qual = q.slice(comma + 1).trim();
+      if (!qual) return wxGeocode(name, 5, signal);
+      return (await wxGeocode(name, 100, signal)).filter(r => wxRegionMatch(r, qual)).slice(0, 5);
+    }
+    const direct = await wxGeocode(q, 5, signal);
+    const words = q.split(/\s+/);
+    if (direct.length || words.length < 2) return direct;
+    for (let i = words.length - 1; i >= 1; i--) {
+      const name = words.slice(0, i).join(' '), qual = words.slice(i).join(' ');
+      const hits = (await wxGeocode(name, 100, signal)).filter(r => wxRegionMatch(r, qual));
+      if (hits.length) return hits.slice(0, 5);
+    }
+    return [];
+  }
+
   async function wxSearchCities(q) {
     const id = ++wxSearchId;
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 5000);
     try {
-      const url = 'https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(q) + '&count=5&language=en&format=json';
-      const res = await fetch(url, { signal: ctrl.signal });
-      const j = await res.json();
+      const results = await wxFindCities(q, ctrl.signal);
       if (id !== wxSearchId) return; // a newer keystroke superseded this search
       wxCityResults.innerHTML = '';
-      for (const r of (j.results || [])) {
+      for (const r of results) {
         const b = document.createElement('button');
         b.type = 'button';
-        b.textContent = [r.name, r.admin1, r.country].filter(Boolean).join(' · ');
+        b.textContent = [r.name, r.admin2, r.admin1, r.country].filter(Boolean).join(' · ');
         b.addEventListener('click', () => {
           store('home:wxLoc', JSON.stringify({
             name: r.name,
@@ -5731,7 +6542,23 @@ const bgApi = (function background() {
   // stored as a family name ('' = the default Inter + Silkscreen pair). Named
   // fonts come from Google Fonts (same host the page already loads Inter from);
   // anything else is treated as an installed font, with a Google fallback try.
+  // heavy display faces, each pinned to the weight it looks best at; the page
+  // renders all text in that weight while one of these is the font (single-
+  // weight faces are heavy by design and stay at 400 so nothing gets faux-bolded)
+  const BOLD_FONTS = {
+    'Archivo Black': 400,
+    'Unbounded': 700,
+    'Bricolage Grotesque': 800,
+    'Syne': 800,
+    'Epilogue': 800,
+    'Big Shoulders Display': 800,
+    'Anton': 400,
+    'Dela Gothic One': 400,
+    'Martian Mono': 700,
+    'Abril Fatface': 400,
+  };
   const FONT_GROUPS = {
+    'Bold': Object.keys(BOLD_FONTS),
     'Pixel': ['Silkscreen', 'Pixelify Sans', 'Press Start 2P', 'VT323', 'Tiny5', 'Jersey 10'],
     'Sans': ['Inter', 'Space Grotesk', 'Outfit', 'Nunito', 'Rubik', 'Manrope'],
     'Mono': ['JetBrains Mono', 'IBM Plex Mono', 'Space Mono', 'Fira Code'],
@@ -5752,15 +6579,79 @@ const bgApi = (function background() {
     const l = document.createElement('link');
     l.id = id;
     l.rel = 'stylesheet';
+    const w = BOLD_FONTS[family];
     l.href = 'https://fonts.googleapis.com/css2?family=' + encodeURIComponent(family).replace(/%20/g, '+') +
-      ':wght@400;500;600&display=swap';
+      (w === 400 ? '' : w ? ':wght@' + w : ':wght@400;500;600') + '&display=swap';
     // fonts that only ship one weight reject the weight axis — retry plain
     l.onerror = () => { l.onerror = null; l.href = 'https://fonts.googleapis.com/css2?family=' + encodeURIComponent(family).replace(/%20/g, '+') + '&display=swap'; };
     document.head.appendChild(l);
   }
+  /* wide faces (Syne, Unbounded, Dela Gothic…) set at the page's px sizes
+     run out of room and get cut. Measure the chosen face against Inter at its
+     own weight, and when it is wider, register a "<name> Fit" copy of it with
+     @font-face size-adjust so it takes about Inter's width everywhere — every
+     rule keeps its size, the glyphs just come out smaller. */
+  const FIT_SAMPLE = 'Wednesday 12:45 — Search the web, Bus tracker 0123456789';
+  const fitCache = new Map();
+  function fitFont(family) {
+    if (!family || family === 'Inter' || SYSTEM_FONTS.includes(family)) return Promise.resolve({ fit: null, wide: false });
+    if (fitCache.has(family)) return fitCache.get(family);
+    const job = (async () => {
+      const w = BOLD_FONTS[family] || 500;
+      const id = family.replace(/\W+/g, '-').toLowerCase();
+      const link = document.getElementById('gf-' + id);
+      // fonts.load() resolves empty until the Google stylesheet has declared
+      // the face, and check() is true for unknown faces — wait for the sheet
+      if (link && !link.sheet) {
+        await new Promise(r => { link.addEventListener('load', r, { once: true }); link.addEventListener('error', r, { once: true }); setTimeout(r, 8000); });
+      }
+      const [faces] = await Promise.all([document.fonts.load(`${w} 100px "${family}"`), document.fonts.load('500 100px Inter')]);
+      if (!faces.length) return { fit: null, wide: false };
+      const m = document.createElement('canvas').getContext('2d');
+      m.font = `${w} 100px "${family}"`;
+      const fw = m.measureText(FIT_SAMPLE).width;
+      m.font = '500 100px Inter';
+      const iw = m.measureText(FIT_SAMPLE).width;
+      const k = (iw * 1.06) / fw;
+      if (!(k < 0.97)) return { fit: null, wide: false }; // narrow enough as it is
+      // meet halfway: shrinking all the way to Inter's width makes the
+      // letters tiny, so take most of it and let the layout absorb the rest
+      const pct = (Math.max(0.8, Math.pow(k, 0.55)) * 100).toFixed(1);
+      const fit = family + ' Fit';
+      const safe = family.replace(/["\\]/g, '');
+      let css = null;
+      if (link) {
+        try {
+          const text = await (await fetch(link.href)).text();
+          if (/@font-face/.test(text)) {
+            css = text
+              .replace(/font-family:\s*['"][^'"]+['"]/g, `font-family: "${fit}"`)
+              .replace(/src:/g, `size-adjust: ${pct}%; src:`);
+          }
+        } catch (e) { /* offline: fall back to the installed copy, if any */ }
+      }
+      if (!css) css = `@font-face { font-family: "${fit}"; src: local("${safe}"); size-adjust: ${pct}%; }`;
+      const st = document.createElement('style');
+      st.id = 'fit-' + id;
+      st.textContent = css;
+      document.head.appendChild(st);
+      await document.fonts.load(`${w} 16px "${fit}"`);
+      // still wider than Inter after the fit → the layout loosens up too
+      const wide = fw * (pct / 100) > iw * 1.12;
+      return { fit: document.fonts.check(`${w} 16px "${fit}"`) ? fit : null, wide };
+    })().catch(() => ({ fit: null, wide: false }));
+    fitCache.set(family, job);
+    return job;
+  }
+
   function applyFont() {
     const f = currentFont();
     const root = document.documentElement.style;
+    // a Bold-group font sets every text weight to its own best weight
+    const heavy = BOLD_FONTS[f];
+    document.body.classList.toggle('heavy-font', !!heavy);
+    document.body.classList.remove('wide-font'); // fitFont() re-adds it if needed
+    if (heavy) root.setProperty('--font-w', heavy); else root.removeProperty('--font-w');
     if (!f) {
       root.removeProperty('--font-text');
       root.removeProperty('--font-pixel');
@@ -5769,10 +6660,19 @@ const bgApi = (function background() {
       const stack = f === 'system-ui'
         ? 'system-ui, -apple-system, "Segoe UI", sans-serif'
         : `"${f.replace(/["\\]/g, '')}", system-ui, sans-serif`;
-      root.setProperty('--font-text', stack);
-      // small labels follow too, unless asked to keep the pixel look
-      if (loadStored('home:fontPixel') === '1') root.removeProperty('--font-pixel');
-      else root.setProperty('--font-pixel', stack);
+      const setStack = st => {
+        root.setProperty('--font-text', st);
+        // small labels follow too, unless asked to keep the pixel look
+        if (loadStored('home:fontPixel') === '1') root.removeProperty('--font-pixel');
+        else root.setProperty('--font-pixel', st);
+      };
+      setStack(stack);
+      // swap in the width-fitted copy once it is measured (still the same font)
+      fitFont(f).then(({ fit, wide }) => {
+        if (currentFont() !== f) return;
+        if (fit) setStack(`"${fit}", ${stack}`);
+        document.body.classList.toggle('wide-font', wide);
+      });
     }
     const sel = document.getElementById('set-font');
     const custom = document.getElementById('set-font-custom');
@@ -5791,7 +6691,7 @@ const bgApi = (function background() {
       o.textContent = label;
       parent.appendChild(o);
     };
-    add(sel, '', 'Default — Inter + pixel labels');
+    add(sel, '', 'Default — the style’s own fonts');
     add(sel, 'system-ui', 'System font');
     for (const [g, list] of Object.entries(FONT_GROUPS)) {
       const og = document.createElement('optgroup');
@@ -5816,6 +6716,12 @@ const bgApi = (function background() {
     custom.addEventListener('input', () => {
       clearTimeout(deb);
       deb = setTimeout(() => { store('home:font', custom.value.trim()); applyFont(); }, 400);
+    });
+    const boldIn = document.getElementById('set-font-bold');
+    boldIn.checked = loadStored('home:fontBold') === '1';
+    boldIn.addEventListener('change', () => {
+      store('home:fontBold', boldIn.checked ? '1' : '0');
+      document.body.classList.toggle('bold-text', boldIn.checked);
     });
     document.getElementById('set-font-pixel').addEventListener('change', e => {
       store('home:fontPixel', e.target.checked ? '1' : '0');
@@ -6537,6 +7443,7 @@ const bgApi = (function background() {
     const PRESET_SKIP = new Set([
       'home:presets', 'home:notes', 'home:links', 'home:quotesCustom', 'home:pomo', 'home:searches',
       'home:tabCounts', 'home:wallLast', 'home:wx', 'home:imgtheme', 'home:setTab', 'home:layerOpen',
+      'home:customThemes', // your own themes are content: a preset never deletes them
     ]);
     const loadPresets = () => {
       try { const v = JSON.parse(loadStored('home:presets')); return Array.isArray(v) ? v.filter(p => p && p.name && p.data) : []; }

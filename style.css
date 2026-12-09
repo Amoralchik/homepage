@@ -2470,3 +2470,878 @@ body.pos-locked .mod-alerts .mod-alert { cursor: default; }
 @media (prefers-reduced-motion: reduce) {
   .greeting, .analog-clock, .wc-row, .wx-pop, .ctx-menu, .help-overlay { animation: none; }
 }
+
+/* ================= Amochi colors — the amochi.dev palette =================
+   A color theme like the others: ink/paper surfaces and one acid-lime accent.
+   Night/evening use the site's dark scheme, morning/day its light one.
+   Specificity (0,2,1) + source order beat the themed-surfaces derivation, so
+   the glass tint doesn't apply. Works with either Style (below). */
+
+body[data-theme="amochi"][data-phase="night"],
+body[data-theme="amochi"][data-phase="evening"] {
+  --ink: #f0f0ea;
+  --paper: #0d0d10;
+  --panel: rgba(13, 13, 16, 0.94);
+  --suggest-bg: rgba(22, 22, 26, 0.98);
+  --border: #2a2a31;
+  --border-strong: #f0f0ea;
+  --edge: rgba(0, 0, 0, 0.6);
+  --text: #f0f0ea;
+  --text-2: #b9b9c0;
+  --text-3: #85858e;
+  --accent: #c8ec2c;
+  --hover: rgba(240, 240, 234, 0.07);
+  --chip-bg: rgba(200, 236, 44, 0.14);
+  --chip-fg: #c8ec2c;
+  --submit-bg: #c8ec2c;
+  --submit-bg-hover: #d6f55a;
+  --submit-fg: #0c0c0e;
+  --pill-bg: rgba(13, 13, 16, 0.9);
+  --pill-border: #2a2a31;
+  --pill-text: #b9b9c0;
+  --pill-dim: #85858e;
+  --hint: #9a9aa3;
+  --key-border: #2a2a31;
+  --key-bg: #16161a;
+  --key-fg: #cfcfd6;
+  --glow: transparent;
+  --glow-strong: transparent;
+  --sel: rgba(200, 236, 44, 0.5);
+  --hit: #c8ec2c;
+}
+
+body[data-theme="amochi"][data-phase="morning"],
+body[data-theme="amochi"][data-phase="day"] {
+  --ink: #0c0c0e;
+  --paper: #ffffff;
+  --panel: rgba(255, 255, 255, 0.95);
+  --suggest-bg: rgba(255, 255, 255, 0.98);
+  --border: #d9d9d4;
+  --border-strong: #0c0c0e;
+  --edge: rgba(12, 12, 14, 0.18);
+  --text: #0c0c0e;
+  --text-2: #3a3a40;
+  --text-3: #75757d;
+  --accent: #0c0c0e;
+  --hover: rgba(12, 12, 14, 0.06);
+  --chip-bg: #c8ec2c;
+  --chip-fg: #0c0c0e;
+  --submit-bg: #c8ec2c;
+  --submit-bg-hover: #d6f55a;
+  --submit-fg: #0c0c0e;
+  --pill-bg: rgba(255, 255, 255, 0.92);
+  --pill-border: #d9d9d4;
+  --pill-text: #3a3a40;
+  --pill-dim: #75757d;
+  --hint: #3a3a40;
+  --key-border: #d9d9d4;
+  --key-bg: #efefec;
+  --key-fg: #3a3a40;
+  --glow: transparent;
+  --glow-strong: transparent;
+  --sel: rgba(200, 236, 44, 0.7);
+  --hit: #c8ec2c;
+}
+
+/* ================= Amochi style — the amochi.dev shapes =================
+   Settings → Look → Style. Independent of the color theme: square corners,
+   solid panels, hard offset shadows, Archivo + JetBrains Mono. Strong rules
+   use --text (ink in every phase); the hard shadow uses --hit, which is the
+   theme's accent, or acid lime under the Amochi colors. */
+
+body[data-style="amochi"] { --hit: var(--accent); }
+
+/* type: Archivo for text, JetBrains Mono where the pixel font sat — unless
+   the user picked a font in Settings → Look (that sets --font-text on <html>) */
+html:not([style*="--font-text"]) body[data-style="amochi"] {
+  --font-text: "Archivo", "Arial Narrow", system-ui, sans-serif;
+  --font-pixel: "JetBrains Mono", ui-monospace, "Cascadia Mono", monospace;
+}
+
+/* square everything: the site has no rounded corners at all */
+body[data-style="amochi"] *,
+body[data-style="amochi"] *::before,
+body[data-style="amochi"] *::after { border-radius: 0 !important; }
+
+body[data-style="amochi"] ::selection { background: var(--hit); color: var(--on-hit); }
+
+/* glass → solid: no blur, no breathing glow, hard offset shadows */
+body[data-style="amochi"] .search,
+body[data-style="amochi"] .settings,
+body[data-style="amochi"] .menu,
+body[data-style="amochi"] .suggest,
+body[data-style="amochi"] .tab-menu,
+body[data-style="amochi"] .mod-layer,
+body[data-style="amochi"] .mod-add-menu,
+body[data-style="amochi"] .mod-card.mod-float,
+body[data-style="amochi"] .mod-alert,
+body[data-style="amochi"] .pill {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+/* without blur the light-phase glass (66% white) lets the canvas through */
+body[data-style="amochi"] .search,
+body[data-style="amochi"] .menu { background: rgb(from var(--panel) r g b / 0.96); }
+body[data-style="amochi"] .pill { background: rgb(from var(--pill-bg) r g b / 0.94); }
+
+body[data-style="amochi"] .settings,
+body[data-style="amochi"] .menu,
+body[data-style="amochi"] .suggest,
+body[data-style="amochi"] .tab-menu,
+body[data-style="amochi"] .mod-layer,
+body[data-style="amochi"] .mod-add-menu,
+body[data-style="amochi"] .mod-card.mod-float,
+body[data-style="amochi"] .mod-alert {
+  border: 1px solid var(--border);
+  box-shadow: 6px 6px 0 var(--edge);
+}
+
+body[data-style="amochi"] .search {
+  border: 2px solid var(--text);
+  box-shadow: 6px 6px 0 var(--hit);
+  animation: rise 0.7s 0.08s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  transition: box-shadow 0.15s ease, transform 0.15s ease;
+}
+body[data-style="amochi"] .search:focus-within {
+  border-color: var(--text);
+  box-shadow: 9px 9px 0 var(--hit);
+  transform: translate(-3px, -3px);
+}
+
+body[data-style="amochi"] #query {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* buttons: the site's .btn — hard shadow lift on hover */
+body[data-style="amochi"] .submit {
+  border: 2px solid var(--text);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s;
+}
+body[data-style="amochi"] .submit:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 2px 2px 0 var(--text);
+}
+body[data-style="amochi"] .submit:active { transform: none; box-shadow: none; }
+
+body[data-style="amochi"] .settings-btn,
+body[data-style="amochi"] .mod-tab {
+  border: 2px solid var(--text);
+  background: rgb(from var(--suggest-bg) r g b / 1);
+  color: var(--text);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+body[data-style="amochi"] .settings-btn:hover,
+body[data-style="amochi"] .mod-tab:hover {
+  transform: translate(-3px, -3px);
+  box-shadow: 3px 3px 0 var(--hit);
+}
+
+/* labels: uppercase mono, like the site's nav and kickers */
+body[data-style="amochi"] .pill,
+body[data-style="amochi"] .mod-title,
+body[data-style="amochi"] .set-tabs button,
+body[data-style="amochi"] .hint .key {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+body[data-style="amochi"] .pill { font-weight: 500; }
+body[data-style="amochi"] .mod-title { font-weight: 700; }
+
+body[data-style="amochi"] .set-tabs button.active { border-bottom-width: 2px; border-bottom-color: var(--hit); }
+
+/* the Amochi colors fill the active option with acid, like the site's .btn-acid */
+body[data-theme="amochi"] .phase-opts button.active {
+  background: #c8ec2c;
+  border-color: #c8ec2c;
+  color: #0c0c0e;
+}
+
+/* big clock + greeting: heavy Archivo display, tight tracking */
+body[data-style="amochi"] .big-digits {
+  font-family: var(--font-text);
+  font-weight: 900;
+  letter-spacing: -0.045em;
+}
+body[data-style="amochi"] .greeting {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+body[data-style="amochi"] :focus-visible { outline-color: var(--hit); }
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-style="amochi"] .search:focus-within,
+  body[data-style="amochi"] .settings-btn:hover,
+  body[data-style="amochi"] .mod-tab:hover,
+  body[data-style="amochi"] .submit:hover { transform: none; }
+}
+
+/* ================= Terminal style — a TUI, after opencode =================
+   Flat blocks, no frames: each surface is a slab a shade off the background
+   with one bar of accent down its left edge. Monospace everywhere, a block
+   cursor sitting on the placeholder, the provider as a colored word, bold
+   keys with dim labels, and a blocky two-tone big clock (hours dim, minutes
+   bright) like a TUI wordmark. */
+
+body[data-style="terminal"] { --hit: var(--accent); }
+html:not([style*="--font-text"]) body[data-style="terminal"] {
+  --font-text: "JetBrains Mono", ui-monospace, "Cascadia Mono", monospace;
+  --font-pixel: "JetBrains Mono", ui-monospace, "Cascadia Mono", monospace;
+}
+body[data-style="terminal"] *,
+body[data-style="terminal"] *::before,
+body[data-style="terminal"] *::after { border-radius: 0 !important; }
+
+/* slabs: opaque, frameless, an accent-ish bar on the left */
+body[data-style="terminal"] .search,
+body[data-style="terminal"] .settings,
+body[data-style="terminal"] .menu,
+body[data-style="terminal"] .suggest,
+body[data-style="terminal"] .tab-menu,
+body[data-style="terminal"] .mod-layer,
+body[data-style="terminal"] .mod-add-menu,
+body[data-style="terminal"] .mod-card.mod-float,
+body[data-style="terminal"] .mod-alert {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+  border: 0;
+  border-left: 2px solid var(--border-strong);
+  background: rgb(from var(--suggest-bg) r g b / 0.97);
+}
+body[data-style="terminal"] .mod-card { border: 0; }
+body[data-style="terminal"] .mod-head { border-bottom: 0; }
+
+body[data-style="terminal"] .search {
+  border-left-color: var(--accent);
+  animation: rise 0.5s 0.05s steps(5) both;
+  transition: none;
+}
+body[data-style="terminal"] .search:focus-within { border-left-color: var(--accent); box-shadow: none; }
+body[data-style="terminal"] #query {
+  padding: 22px 22px 10px;
+  font-size: 15px;
+  font-weight: 400;
+  caret-color: var(--text);
+  caret-shape: block;
+}
+body[data-style="terminal"] .vanish-ph { top: 22px; font-size: 15px; font-weight: 400; }
+/* empty box: hide the thin caret and park a block cursor on the placeholder */
+body[data-style="terminal"] #query:placeholder-shown { caret-color: transparent; }
+body[data-style="terminal"] #query:placeholder-shown ~ .vanish-ph::first-letter {
+  background: var(--text);
+  color: rgb(from var(--suggest-bg) r g b / 1);
+}
+
+/* the provider is just a word in the accent; the chevron and icon go dim */
+body[data-style="terminal"] .search-row { padding-bottom: 6px; }
+body[data-style="terminal"] .provider-btn { color: var(--accent); font-weight: 500; padding-left: 22px; }
+body[data-style="terminal"] .provider-btn:hover { background: none; color: var(--text); }
+body[data-style="terminal"] .provider-ico { display: none; }
+body[data-style="terminal"] .chev { color: var(--text-3); }
+body[data-style="terminal"] .submit {
+  border: 0;
+  background: none;
+  color: var(--text-3);
+}
+body[data-style="terminal"] .submit:hover { background: none; color: var(--accent); }
+
+/* pill: no chip, plain text right-aligned under the box, bold time */
+body[data-style="terminal"] .pill {
+  left: auto;
+  right: 0;
+  top: calc(100% + 14px);
+  transform: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+  font: 400 12px/1 var(--font-text);
+  letter-spacing: 0;
+  text-transform: lowercase;
+  color: var(--text-3);
+  text-shadow: 0 1px 8px var(--edge);
+}
+body[data-style="terminal"] .pill #clock { color: var(--text); font-weight: 700; }
+
+/* hints: bold key, dim label, no key boxes */
+body[data-style="terminal"] .hint { color: var(--text-3); font-size: 12px; text-transform: lowercase; }
+body[data-style="terminal"] .hint .key {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: 700 12px/1 var(--font-text);
+  text-transform: lowercase;
+}
+
+/* round buttons: flat squares */
+body[data-style="terminal"] .settings-btn,
+body[data-style="terminal"] .mod-tab {
+  border: 0;
+  border-left: 2px solid var(--border-strong);
+  background: rgb(from var(--suggest-bg) r g b / 0.97);
+  color: var(--text-2);
+}
+body[data-style="terminal"] .settings-btn:hover,
+body[data-style="terminal"] .mod-tab:hover { transform: none; border-left-color: var(--accent); color: var(--text); }
+
+/* options: words, not buttons — the chosen one in the accent, bold */
+body[data-style="terminal"] .phase-opts button,
+body[data-style="terminal"] .wall-btn {
+  border: 0;
+  background: none;
+  color: var(--text-3);
+  padding: 5px 7px;
+}
+body[data-style="terminal"] .phase-opts button:hover,
+body[data-style="terminal"] .wall-btn:hover { background: var(--hover); color: var(--text); }
+body[data-style="terminal"] .phase-opts button.active {
+  background: none;
+  color: var(--accent);
+  font-weight: 700;
+}
+body[data-style="terminal"] .set-input,
+body[data-style="terminal"] .color-in { border: 0; border-left: 2px solid var(--border-strong); }
+body[data-style="terminal"] .set-tabs button,
+body[data-style="terminal"] .set-name,
+body[data-style="terminal"] .set-sec,
+body[data-style="terminal"] .mod-title { text-transform: lowercase; letter-spacing: 0; }
+body[data-style="terminal"] .set-tabs button.active { border-bottom-color: transparent; color: var(--accent); font-weight: 700; }
+
+/* big clock: blocky two-tone wordmark */
+body[data-style="terminal"] .big-digits {
+  font-family: "Silkscreen", var(--font-pixel), monospace;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-shadow: none;
+}
+body[data-style="terminal"] .big-digits .bd-h,
+body[data-style="terminal"] .big-digits .bd-sep { opacity: 0.5; }
+body[data-style="terminal"] .greeting { text-transform: lowercase; letter-spacing: 0; font-family: var(--font-text); }
+body[data-style="terminal"] .greeting::before { content: "# "; opacity: 0.6; }
+body[data-style="terminal"] :focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; }
+
+/* ================= Editorial + Paper styles =================
+   Paper is the first Editorial, kept as its own option: these shared rules
+   are all it has. Editorial adds the newspaper signature further down
+   (rules around the search box, dateline pill, ruled greeting, italic clock).
+   Fraunces serif for text and display, small tracked Inter caps for labels,
+   hairline rules, near-square corners and soft long paper shadows. */
+
+body:is([data-style="editorial"], [data-style="paper"]) { --hit: var(--accent); }
+html:not([style*="--font-text"]) body:is([data-style="editorial"], [data-style="paper"]) {
+  --font-text: "Fraunces", Georgia, "Times New Roman", serif;
+  --font-pixel: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+body:is([data-style="editorial"], [data-style="paper"]) *,
+body:is([data-style="editorial"], [data-style="paper"]) *::before,
+body:is([data-style="editorial"], [data-style="paper"]) *::after { border-radius: 2px !important; }
+
+body:is([data-style="editorial"], [data-style="paper"]) .search,
+body:is([data-style="editorial"], [data-style="paper"]) .settings,
+body:is([data-style="editorial"], [data-style="paper"]) .menu,
+body:is([data-style="editorial"], [data-style="paper"]) .suggest,
+body:is([data-style="editorial"], [data-style="paper"]) .tab-menu,
+body:is([data-style="editorial"], [data-style="paper"]) .mod-layer,
+body:is([data-style="editorial"], [data-style="paper"]) .mod-add-menu,
+body:is([data-style="editorial"], [data-style="paper"]) .mod-card.mod-float,
+body:is([data-style="editorial"], [data-style="paper"]) .mod-alert,
+body:is([data-style="editorial"], [data-style="paper"]) .pill {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+body:is([data-style="editorial"], [data-style="paper"]) .search,
+body:is([data-style="editorial"], [data-style="paper"]) .menu { background: rgb(from var(--panel) r g b / 0.97); }
+body:is([data-style="editorial"], [data-style="paper"]) .pill { background: rgb(from var(--pill-bg) r g b / 0.95); }
+body:is([data-style="editorial"], [data-style="paper"]) .settings,
+body:is([data-style="editorial"], [data-style="paper"]) .menu,
+body:is([data-style="editorial"], [data-style="paper"]) .suggest,
+body:is([data-style="editorial"], [data-style="paper"]) .tab-menu,
+body:is([data-style="editorial"], [data-style="paper"]) .mod-layer,
+body:is([data-style="editorial"], [data-style="paper"]) .mod-add-menu,
+body:is([data-style="editorial"], [data-style="paper"]) .mod-card.mod-float,
+body:is([data-style="editorial"], [data-style="paper"]) .mod-alert {
+  border: 1px solid var(--border);
+  box-shadow: 0 1px 0 var(--edge), 0 30px 60px -30px var(--edge);
+}
+
+body:is([data-style="editorial"], [data-style="paper"]) .search {
+  border: 1px solid var(--border);
+  box-shadow: 0 1px 0 var(--edge), 0 40px 80px -36px var(--edge);
+  animation: rise 0.7s 0.08s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  transition: border-color 0.2s ease;
+}
+/* focus: a soft halo in the frame color (or the text color under Auto) and a
+   deeper paper lift — the border alone can't show it once a Frame color is set */
+body:is([data-style="editorial"], [data-style="paper"]) .search:focus-within {
+  border-color: var(--text-2);
+  box-shadow:
+    0 1px 0 var(--edge),
+    0 48px 90px -34px var(--edge),
+    0 0 0 4px rgb(from var(--frame, var(--text-2)) r g b / 0.16),
+    0 0 26px rgb(from var(--frame, var(--text-2)) r g b / 0.2);
+}
+body:is([data-style="editorial"], [data-style="paper"]) #query {
+  font-size: 21px;
+  font-style: italic;
+  font-weight: 400;
+  font-variation-settings: "opsz" 72;
+}
+
+body:is([data-style="editorial"], [data-style="paper"]) .submit {
+  border: 1px solid var(--text);
+  background: transparent;
+  color: var(--text);
+  transition: background 0.15s, color 0.15s;
+}
+body:is([data-style="editorial"], [data-style="paper"]) .submit:hover { background: var(--text); color: rgb(from var(--panel) r g b / 1); }
+
+body:is([data-style="editorial"], [data-style="paper"]) .settings-btn,
+body:is([data-style="editorial"], [data-style="paper"]) .mod-tab {
+  border: 1px solid var(--border-strong);
+  background: rgb(from var(--suggest-bg) r g b / 1);
+  color: var(--text-2);
+}
+body:is([data-style="editorial"], [data-style="paper"]) .settings-btn:hover,
+body:is([data-style="editorial"], [data-style="paper"]) .mod-tab:hover { color: var(--text); border-color: var(--text-2); }
+
+body:is([data-style="editorial"], [data-style="paper"]) .pill,
+body:is([data-style="editorial"], [data-style="paper"]) .mod-title,
+body:is([data-style="editorial"], [data-style="paper"]) .set-tabs button,
+body:is([data-style="editorial"], [data-style="paper"]) .hint .key {
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-weight: 500;
+}
+body:is([data-style="editorial"], [data-style="paper"]) .pill { font-size: 10.5px; }
+body:is([data-style="editorial"], [data-style="paper"]) .set-tabs button.active { border-bottom-width: 1px; border-bottom-color: var(--text); }
+body:is([data-style="editorial"], [data-style="paper"]) .phase-opts button.active {
+  background: var(--text);
+  border-color: var(--text);
+  color: rgb(from var(--suggest-bg) r g b / 1);
+}
+
+body:is([data-style="editorial"], [data-style="paper"]) .big-digits {
+  font-family: var(--font-text);
+  font-weight: 300;
+  letter-spacing: -0.03em;
+  font-variation-settings: "opsz" 144;
+}
+body:is([data-style="editorial"], [data-style="paper"]) .greeting {
+  font-family: var(--font-text);
+  font-size: calc(19px * var(--greet-scale, 1));
+  font-style: italic;
+  letter-spacing: 0;
+  text-transform: none;
+}
+body:is([data-style="editorial"], [data-style="paper"]) :focus-visible { outline-color: var(--text-2); }
+
+/* ================= Custom themes — colors the user picks =================
+   app.js sets --cu-accent / --cu-accent2 / --cu-surface / --cu-text on body
+   plus data-custom (and data-custom-own when the theme brings its own panel
+   and text colors). Every other token derives from those four. */
+
+body[data-custom] {
+  --accent: var(--cu-accent, #6c8cff);
+  --border: rgb(from var(--accent) r g b / 0.32);
+  --pill-border: rgb(from var(--accent) r g b / 0.28);
+  --border-strong: rgb(from var(--cu-accent2, var(--accent)) r g b / 0.55);
+  --glow: rgb(from var(--accent) r g b / 0.16);
+  --glow-strong: rgb(from var(--cu-accent2, var(--accent)) r g b / 0.30);
+  --sel: rgb(from var(--accent) r g b / 0.35);
+  --chip-fg: color-mix(in srgb, var(--accent) 80%, #fff);
+  --key-fg: color-mix(in srgb, var(--accent) 88%, #fff);
+  --submit-bg: color-mix(in srgb, var(--accent) 45%, #000);
+  --submit-bg-hover: color-mix(in srgb, var(--accent) 55%, #000);
+  --submit-fg: color-mix(in srgb, var(--cu-accent2, var(--accent)) 25%, #fff);
+}
+body[data-custom][data-phase="morning"],
+body[data-custom][data-phase="day"] {
+  --chip-fg: color-mix(in srgb, var(--accent) 70%, #000);
+  --key-fg: color-mix(in srgb, var(--accent) 62%, #10203a);
+}
+
+/* own panel & text colors: fixed in every phase, the theme's own world */
+body[data-custom-own][data-phase] {
+  --panel: rgb(from var(--cu-surface) r g b / 0.88);
+  --suggest-bg: rgb(from var(--cu-surface) r g b / 0.97);
+  --pill-bg: rgb(from var(--cu-surface) r g b / 0.8);
+  --key-bg: color-mix(in srgb, var(--cu-surface) 90%, var(--cu-text));
+  --edge: rgb(from color-mix(in srgb, var(--cu-surface) 55%, #000) r g b / 0.5);
+  --hover: rgb(from var(--cu-text) r g b / 0.08);
+  --chip-bg: rgb(from var(--accent) r g b / 0.18);
+  --chip-fg: color-mix(in srgb, var(--accent) 70%, var(--cu-text));
+  --text: var(--cu-text);
+  --text-2: color-mix(in srgb, var(--cu-text) 74%, var(--cu-surface));
+  --text-3: color-mix(in srgb, var(--cu-text) 56%, var(--cu-surface));
+  --pill-text: var(--text-2);
+  --pill-dim: var(--text-3);
+  --hint: var(--text-2);
+  --key-border: rgb(from var(--cu-text) r g b / 0.18);
+  --key-fg: var(--text-2);
+  --submit-bg: var(--accent);
+  --submit-bg-hover: color-mix(in srgb, var(--accent) 85%, #fff);
+  --submit-fg: var(--cu-surface);
+}
+
+/* settings: "+ New" theme button and the editor */
+.theme-opts .opt-new { border-style: dashed; }
+.custom-editor { margin-top: 12px; padding: 12px 0 2px; border-top: 1px dashed var(--border); }
+.custom-editor[hidden] { display: none; }
+.cu-grid { display: flex; flex-wrap: wrap; gap: 10px; }
+.cu-cell { display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; }
+.cu-cell span { font: 500 10px/1 var(--font-text); color: var(--text-3); letter-spacing: 0.04em; }
+.custom-editor:not(.own) .cu-own-only { opacity: 0.35; pointer-events: none; }
+.custom-editor + .set-row { margin-top: 12px; }
+
+/* own text colors are fixed, but the canvas behind the footer hint still
+   darkens with the phase: give the hint the pill's backing so it stays legible */
+body[data-custom-own] .hint {
+  width: fit-content;
+  max-width: calc(100vw - 140px);
+  margin-inline: auto;
+  padding: 6px 12px;
+  border: 1px solid var(--pill-border);
+  border-radius: 10px;
+  background: rgb(from var(--pill-bg) r g b / 0.94);
+}
+
+/* ================= Pixel style — a pixel-art UI =================
+   Matches the pixel world on the canvas: notched "pixel" borders drawn with
+   four offset box-shadows (outer shadows paint only outside the box, so the
+   corners stay open and translucent colors don't double up), a hard blocky
+   drop shadow, Pixelify Sans for text and Silkscreen for labels, crisp
+   rendering and stepped motion instead of easing. */
+
+body[data-style="pixel"] {
+  --hit: var(--accent);
+  --px: 3px;
+}
+/* Settings → Look → Frame: --frame (set for every style at the end of this
+   file) recolors every pixel frame; unset (Auto) keeps each element's own
+   default below. */
+body[data-style="pixel"] { --pxf: var(--frame); }
+html:not([style*="--font-text"]) body[data-style="pixel"] {
+  --font-text: "Pixelify Sans", "Silkscreen", "Courier New", monospace;
+  --font-pixel: "Silkscreen", "Courier New", monospace;
+}
+body[data-style="pixel"] *,
+body[data-style="pixel"] *::before,
+body[data-style="pixel"] *::after { border-radius: 0 !important; }
+body[data-style="pixel"] img,
+body[data-style="pixel"] svg { image-rendering: pixelated; shape-rendering: crispEdges; }
+body[data-style="pixel"] { -webkit-font-smoothing: none; }
+
+/* solid panels, no blur */
+body[data-style="pixel"] .search,
+body[data-style="pixel"] .settings,
+body[data-style="pixel"] .menu,
+body[data-style="pixel"] .suggest,
+body[data-style="pixel"] .tab-menu,
+body[data-style="pixel"] .mod-layer,
+body[data-style="pixel"] .mod-add-menu,
+body[data-style="pixel"] .mod-card.mod-float,
+body[data-style="pixel"] .mod-alert,
+body[data-style="pixel"] .pill {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 0;
+  --pxc: var(--pxf, var(--border-strong));
+  box-shadow:
+    0 calc(-1 * var(--px)) 0 0 var(--pxc),
+    0 var(--px) 0 0 var(--pxc),
+    calc(-1 * var(--px)) 0 0 0 var(--pxc),
+    var(--px) 0 0 0 var(--pxc),
+    calc(2 * var(--px)) calc(3 * var(--px)) 0 0 var(--edge);
+}
+body[data-style="pixel"] .search,
+body[data-style="pixel"] .menu { background: rgb(from var(--panel) r g b / 0.97); }
+body[data-style="pixel"] .pill { background: rgb(from var(--pill-bg) r g b / 0.96); }
+
+/* the search box: thicker frame in the text color, the accent while focused */
+body[data-style="pixel"] .search {
+  --px: 4px;
+  --pxc: var(--pxf, var(--text));
+  animation: rise 0.6s steps(6) 0.08s both;
+  transition: none;
+}
+body[data-style="pixel"] .search:focus-within { --pxc: var(--accent); }
+/* an accent frame can't light up in the accent: focus flips it to the text color */
+body[data-style="pixel"][data-frame="accent"] .search:focus-within { --pxc: var(--text); }
+body[data-style="pixel"] #query { font-size: 19px; font-weight: 500; }
+body[data-style="pixel"] .vanish-ph { font-size: 19px; }
+
+/* small buttons: 2px notched frames, pressed = shifted down, no easing */
+body[data-style="pixel"] .submit,
+body[data-style="pixel"] .settings-btn,
+body[data-style="pixel"] .mod-tab {
+  --pxc: var(--pxf, var(--text));
+  border: 0;
+  box-shadow:
+    0 -2px 0 0 var(--pxc), 0 2px 0 0 var(--pxc),
+    -2px 0 0 0 var(--pxc), 2px 0 0 0 var(--pxc),
+    2px 4px 0 0 var(--edge);
+  transition: none;
+}
+body[data-style="pixel"] .settings-btn,
+body[data-style="pixel"] .mod-tab { background: rgb(from var(--suggest-bg) r g b / 1); color: var(--text); }
+body[data-style="pixel"] .submit { background: var(--accent); color: var(--on-accent); }
+body[data-style="pixel"] .settings-btn:hover,
+body[data-style="pixel"] .mod-tab:hover,
+body[data-style="pixel"] .submit:hover { transform: translateY(-2px); --pxc: var(--accent); }
+body[data-style="pixel"] .settings-btn:active,
+body[data-style="pixel"] .mod-tab:active,
+body[data-style="pixel"] .submit:active {
+  transform: translateY(2px);
+  box-shadow:
+    0 -2px 0 0 var(--pxc), 0 2px 0 0 var(--pxc),
+    -2px 0 0 0 var(--pxc), 2px 0 0 0 var(--pxc);
+}
+
+/* option chips: flat blocks, the active one filled with the accent */
+body[data-style="pixel"] .phase-opts button,
+body[data-style="pixel"] .wall-btn,
+body[data-style="pixel"] .set-input,
+body[data-style="pixel"] .color-in {
+  border-width: 2px;
+  transition: none;
+}
+body[data-style="pixel"] .phase-opts button.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+body[data-style="pixel"] .set-tabs button.active { border-bottom-width: 3px; border-bottom-color: var(--accent); }
+
+/* type: pixel labels uppercase, the pill and big clock in Silkscreen */
+body[data-style="pixel"] .pill,
+body[data-style="pixel"] .mod-title,
+body[data-style="pixel"] .set-tabs button,
+body[data-style="pixel"] .set-name,
+body[data-style="pixel"] .set-sec {
+  font-family: var(--font-pixel);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+body[data-style="pixel"] .big-digits {
+  font-family: var(--font-pixel);
+  text-shadow: 3px 3px 0 var(--edge);
+}
+body[data-style="pixel"] .greeting { font-family: var(--font-pixel); }
+body[data-style="pixel"] .greeting::after {
+  content: "_";
+  margin-left: 0.2em;
+  animation: px-blink 1s steps(1) infinite;
+}
+@keyframes px-blink { 50% { opacity: 0; } }
+
+body[data-style="pixel"] ::selection { background: var(--accent); color: var(--on-accent); }
+body[data-style="pixel"] :focus-visible { outline: 2px dashed var(--accent); outline-offset: 3px; }
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-style="pixel"] .greeting::after { animation: none; }
+  body[data-style="pixel"] .settings-btn:hover,
+  body[data-style="pixel"] .mod-tab:hover,
+  body[data-style="pixel"] .submit:hover { transform: none; }
+}
+
+/* ================= signature details — what sets each style apart =================
+   --on-hit is readable text on the --hit color: oklch lightness flips to
+   white on a dark accent and to black on a bright one. */
+
+body { --on-hit: oklch(from var(--hit, var(--accent)) clamp(0, (0.68 - l) * 1000, 1) 0 0); }
+/* same flip for anything filled with the plain --accent (under the Amochi
+   colors --hit stays lime while --accent turns ink on light phases) */
+body { --on-accent: oklch(from var(--accent) clamp(0, (0.68 - l) * 1000, 1) 0 0); }
+
+/* ---- Amochi: a spec sheet. Ink tab on the search box, acid key caps,
+   condensed giant clock, the pill as a tag, an acid widget header ---- */
+body[data-style="amochi"] .search::before {
+  content: "SEARCH // 001";
+  position: absolute;
+  right: -2px;
+  bottom: calc(100% + 2px);
+  padding: 4px 8px;
+  background: var(--text);
+  color: rgb(from var(--suggest-bg) r g b / 1);
+  font: 700 10px/1 var(--font-pixel);
+  letter-spacing: 0.08em;
+}
+body[data-style="amochi"] .hint { font-family: var(--font-pixel); text-transform: uppercase; font-size: 10.5px; letter-spacing: 0.04em; }
+body[data-style="amochi"] .hint .key {
+  border: 0;
+  padding: 3px 6px;
+  background: var(--hit);
+  color: var(--on-hit);
+  font-weight: 700;
+}
+body[data-style="amochi"] .pill {
+  border: 2px solid var(--text);
+  box-shadow: 4px 4px 0 var(--hit);
+  background: rgb(from var(--suggest-bg) r g b / 1);
+  color: var(--text);
+}
+body[data-style="amochi"] .big-digits {
+  font-size: calc(clamp(56px, 11vw, 112px) * var(--clock-scale, 1));
+  font-variation-settings: "wdth" 72;
+  line-height: 0.9;
+}
+body[data-style="amochi"] .big-digits .bd-sep { color: var(--hit); }
+body[data-style="amochi"] .greeting::before { content: "// "; color: var(--hit); }
+body[data-style="amochi"] .mod-layer .mod-head { background: var(--hit); border-bottom: 2px solid var(--text); }
+body[data-style="amochi"] .mod-layer .mod-head,
+body[data-style="amochi"] .mod-layer .mod-head .mod-title,
+body[data-style="amochi"] .mod-layer .mod-head button { color: var(--on-hit); }
+/* header buttons sit on the acid bar: drop their dark key fill (glyphs went
+   black on black) — an outline in the bar's ink, filled with it on hover */
+body[data-style="amochi"] .mod-layer .mod-head .mod-icon-btn {
+  border: 2px solid var(--on-hit);
+  background: transparent;
+  color: var(--on-hit);
+  font-weight: 700;
+  transition: none;
+}
+body[data-style="amochi"] .mod-layer .mod-head .mod-icon-btn:hover,
+body[data-style="amochi"] .mod-layer .mod-head .mod-icon-btn[aria-expanded="true"] {
+  background: var(--on-hit);
+  color: var(--hit);
+}
+body[data-style="amochi"] .mod-layer .mod-head .mod-icon-btn:focus-visible { outline: 2px solid var(--on-hit); outline-offset: 2px; }
+
+/* ---- Editorial: a newspaper page. Rules instead of boxes, a dateline
+   pill, italic serif everywhere it speaks, a ruled greeting ---- */
+body[data-style="editorial"] .search {
+  border: 0;
+  border-top: 1px solid var(--text);
+  border-bottom: 3px double var(--text);
+}
+body[data-style="editorial"] .search:focus-within { border-color: var(--text); }
+body[data-style="editorial"] .pill {
+  border: 0;
+  border-top: 1px solid var(--text-3);
+  border-bottom: 1px solid var(--text-3);
+  box-shadow: none;
+  padding: 7px 14px;
+  font-family: var(--font-text);
+  font-style: italic;
+  font-size: 13px;
+  text-transform: none;
+  letter-spacing: 0.01em;
+}
+body[data-style="editorial"] .hint { font-family: var(--font-text); font-style: italic; font-size: 12.5px; }
+body[data-style="editorial"] .hint .key {
+  padding: 0 1px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: 500 10px/1 var(--font-pixel);
+  font-style: normal;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--text-3);
+}
+body[data-style="editorial"] .greeting:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+body[data-style="editorial"] .greeting::before,
+body[data-style="editorial"] .greeting::after {
+  content: "";
+  flex: 0 0 48px;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.5;
+}
+body[data-style="editorial"] .big-digits { font-style: italic; }
+body[data-style="editorial"] .mod-title,
+body[data-style="editorial"] .set-sec { font-family: var(--font-text); font-style: italic; text-transform: none; letter-spacing: 0; font-size: 13px; }
+body[data-style="editorial"] .mod-head { border-bottom: 3px double var(--border-strong); }
+
+/* ---- Cloud: softer and rounder than the rest — pill-shaped controls,
+   big radii, heavier frosted blur, floating shadows ---- */
+body[data-style="cloud"] .search { border-radius: 30px; backdrop-filter: blur(22px) saturate(1.2); -webkit-backdrop-filter: blur(22px) saturate(1.2); }
+body[data-style="cloud"] .settings,
+body[data-style="cloud"] .mod-layer,
+body[data-style="cloud"] .mod-card.mod-float,
+body[data-style="cloud"] .menu,
+body[data-style="cloud"] .suggest,
+body[data-style="cloud"] .tab-menu { border-radius: 22px; backdrop-filter: blur(22px) saturate(1.2); -webkit-backdrop-filter: blur(22px) saturate(1.2); }
+body[data-style="cloud"] .pill,
+body[data-style="cloud"] .phase-opts button,
+body[data-style="cloud"] .wall-btn,
+body[data-style="cloud"] .set-input,
+body[data-style="cloud"] .provider-btn,
+body[data-style="cloud"] .hint .key { border-radius: 999px; }
+body[data-style="cloud"] .provider-ico { border-radius: 50%; }
+body[data-style="cloud"] .mod-card { border-radius: 16px; }
+body[data-style="cloud"] .big-digits { font-weight: 400; text-shadow: 0 6px 40px var(--glow-strong), 0 2px 18px var(--edge); }
+
+/* ---- Pixel: chunky — key caps as raised pixel blocks, a stepped clock ---- */
+body[data-style="pixel"] .hint .key {
+  border: 0;
+  padding: 2px 5px;
+  background: rgb(from var(--suggest-bg) r g b / 1);
+  color: var(--text);
+  box-shadow: 0 -2px 0 0 var(--text-3), 0 2px 0 0 var(--text-3), -2px 0 0 0 var(--text-3), 2px 0 0 0 var(--text-3), 0 4px 0 0 var(--edge);
+}
+body[data-style="pixel"] .big-digits .bd-sep { animation: px-blink 1s steps(1) infinite; }
+@media (prefers-reduced-motion: reduce) {
+  body[data-style="pixel"] .big-digits .bd-sep { animation: none; }
+}
+
+/* ================= Bold text (Settings → Look → Font) =================
+   Every text weight goes to 700 in any style and font; all the fonts the page
+   loads ship a 700 (Inter, Archivo, JetBrains Mono, Fraunces, Pixelify Sans,
+   Silkscreen). The one heavier weight, the Amochi 900 clock, stays 900. */
+body.bold-text,
+body.bold-text *:not(svg, svg *) { font-weight: 700 !important; }
+body.bold-text[data-style="amochi"] .big-digits { font-weight: 900 !important; }
+
+/* Bold-group fonts (Settings → Look → Font → Bold): app.js puts the face's
+   best weight in --font-w and adds .heavy-font; it wins over Bold text, so a
+   single-weight face like Anton never gets faux-bolded */
+body.heavy-font,
+body.heavy-font *:not(svg, svg *) { font-weight: var(--font-w, 700) !important; }
+body.heavy-font[data-style] .big-digits { font-weight: var(--font-w, 700) !important; }
+
+/* ================= Frame color (Settings → Look → Frame) =================
+   One color for whatever a style draws its edges with: Amochi's 2px ink
+   borders, Cloud's glass rims, Terminal's left bars, Editorial's rules,
+   Paper's hairlines (Pixel reads it through --pxf above). Only borders take
+   it — shadows, fills and text keep their own colors. !important so it also
+   wins over Cloud's breathing border animation and per-style hover/focus
+   border changes: the chosen frame stays put. */
+body[data-frame="white"] { --frame: #f4f4f0; }
+body[data-frame="black"] { --frame: #0c0c0e; }
+body[data-frame="accent"] { --frame: var(--accent); }
+
+body[data-frame]:not([data-style="pixel"]) :is(
+  .search, .settings, .menu, .suggest, .tab-menu, .mod-layer, .mod-add-menu,
+  .mod-card.mod-float, .mod-alert, .pill, .settings-btn, .mod-tab, .submit
+) { border-color: var(--frame) !important; }
+body[data-frame]:not([data-style="pixel"]) .mod-head { border-bottom-color: var(--frame) !important; }
+
+/* ---- Wide fonts (Syne, Unbounded, Dela Gothic, Press Start 2P…) ----
+   app.js shrinks a wide face with @font-face size-adjust ("<name> Fit") and,
+   when it is still >12% wider than Inter, adds .wide-font: tracking goes to
+   zero, labels size to their text, the settings tabs wrap to two rows and
+   single-line text ends in an ellipsis instead of being cut. */
+body.wide-font *:not(svg, svg *) { letter-spacing: 0 !important; }
+body.wide-font .set-name { width: auto; min-width: 48px; white-space: nowrap; }
+body.wide-font .set-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 0; }
+body.wide-font .set-tabs button { text-overflow: ellipsis; }
+body.wide-font :is(.mod-title, .wl-name, .p-name, .set-tabs button) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* the key-hint footer keeps clear of the corner buttons and wraps instead
+   (narrow windows or wide fonts) */
+.hint { padding: 0 64px; line-height: 2; }
