@@ -19,7 +19,8 @@
 ## Highlights
 
 - **A sky that keeps time** — morning, day, evening and night palettes blend with the local clock; the pixel sun and moon arc across the screen.
-- **13 backgrounds × 12 themes** — Scene, Aurora, Retro, Lamp, Dither, Halftone, Particles, Solid and more, every one theme- and phase-aware — plus your own **photos and videos** with blur / brightness controls.
+- **6 UI styles** — Amochi (the default, after [amochi.dev](https://amochi.dev)), Cloud, Pixel, Terminal, Editorial and Paper. Each one restyles the page and redraws the sky in its own look: squares, round dots, chunky pixels, ASCII, halftone or engraved lines.
+- **14 backgrounds × 13 themes** — Scene, Aurora, Retro, Lamp, Dither, Halftone (mono or colour), Particles, Solid and more, every one theme- and phase-aware — plus **your own colour themes** and your own **photos and videos** with blur / brightness controls.
 - **An omnibox, not just a box** — autocomplete, bangs (`!yt`, `!gh`, …), recent searches, URL detection, an instant calculator, and your open tabs and bookmarks — bring your own engine with a `{q}` URL template.
 - **Live weather** — temperature in the pill (click it for feels-like, humidity, wind, sun times and the next hours) and rain, snow, fog or storms drawn into the scenery, via [Open-Meteo](https://open-meteo.com) with no API key.
 - **Widgets that work** — a greeting that knows your name, a quote of the day, Markdown-lite notes and to-dos, a pomodoro timer with focus mode and a tab-title countdown — pin any widget to the page and drag it wherever you like, snapping to a grid and to guide lines for the page centre and other widgets.
@@ -182,7 +183,28 @@ The sun (06–21) and moon (21–06) travel left → right, arcing high at mid-p
 </details>
 
 <details>
-<summary><b>Backgrounds</b> — 12 styles</summary>
+<summary><b>UI styles</b> — Amochi, Cloud, Pixel, Terminal, Editorial, Paper</summary>
+
+<br>
+
+Pick one in **Settings → Look → Style**. Every theme works with every style.
+
+| Style | Look |
+|---|---|
+| **Amochi** *(default)* | Ink-black panels with hard offset shadows, acid-lime highlights, a `SEARCH // 001` tab and a condensed big clock |
+| **Cloud** | The original soft look: rounded glass panels, big radii, heavy blur |
+| **Pixel** | Notched pixel-art borders, key-cap buttons, Silkscreen labels and a blinking clock colon |
+| **Terminal** | A TUI: left-bar slabs, a block cursor, mono type and a two-tone pixel clock |
+| **Editorial** | Newspaper rules, a dateline pill and a ruled greeting in Fraunces |
+| **Paper** | The first Editorial, kept: hairline borders on paper, with a soft halo on focus |
+
+- **Frame:** *Auto*, *White*, *Black* or *Accent* recolours the borders of the search box, panels, widgets and buttons in any style.
+- **Background look:** the canvas follows the style by default: crisp squares (Amochi), round dots (Cloud), chunky pixels at ⅓ resolution (Pixel), ASCII characters with CRT scanlines (Terminal), halftone circles with paper grain (Editorial) or engraved lines with grain (Paper). Weather follows it too. You get falling `| / '` rain in Terminal, line-art clouds in Editorial and hatched fog in Paper. To keep one look whatever the style, set **Background → Look**.
+
+</details>
+
+<details>
+<summary><b>Backgrounds</b> — 14 styles</summary>
 
 <br>
 
@@ -197,7 +219,8 @@ The sun (06–21) and moon (21–06) travel left → right, arcing high at mid-p
 | **Retro** | Synthwave floor with a striped sun sinking into the horizon |
 | **Shooting** | Dense starfield with occasional meteors |
 | **Grain** | Vivid gradient with film grain |
-| **Halftone** | Your wallpaper as glowing dot-matrix art |
+| **Halftone** | Your wallpaper as glowing dot-matrix art, tinted by the theme |
+| **Halftone — colour** | The same, with every dot in its own wallpaper colour |
 | **Dither** | Bayer-dithered pixel art of your wallpaper, fading out behind the search |
 | **Photo** | Your wallpaper as-is — image or muted looping video — with a slow drift and a phase-tinted veil |
 | **Solid** | A two-color gradient of your choosing, stars still twinkle |
@@ -212,7 +235,8 @@ Every background is theme- and phase-aware — except the Lamp, which ignores th
 
 <br>
 
-- **Themes:** Classic, Dark, Bright, Cyberpunk, Violet, Red, Amber, Green, Teal, Blue, Rose — each recolours the planet, glow, sky, grid, stars and UI accents while the day cycle keeps running.
+- **Themes:** Amochi (the default), Classic, Dark, Bright, Cyberpunk, Violet, Red, Amber, Green, Teal, Blue, Rose — each recolours the planet, glow, sky, grid, stars and UI accents while the day cycle keeps running.
+- **Custom themes:** **+ New** opens a colour editor with accent, second accent, sky, surface and text. Changes show live. You can name, copy or delete each theme, and save as many as you like. Tick *Use my surface & text colours* to override the phase colours for the panels too.
 - **Image theme:** samples your wallpaper's dominant colour (accent, planet) and a second distinct hue (sun, borders); mostly-gray pictures give a neutral monochrome theme.
 - **Wallpapers:** save up to 5 — pick files (images **and videos**), drag & drop or paste a URL — stored locally in IndexedDB, never synced. Used by **Photo**, **Halftone** and **Dither**; the Look tab adds **blur** and **brightness** sliders.
   - **Shuffle:** a random one shows on every new tab (never the same twice in a row), or set it to change every 1 / 5 / 15 / 60 minutes with a crossfade.
@@ -272,7 +296,7 @@ Open the panel with <kbd>W</kbd> (or switch widgets on in **Settings → Widgets
 <br>
 
 - **Right-click the page** — add/manage links, next wallpaper, next quote, toggle widgets, settings, help. Right-clicking one of *your* links edits or removes it.
-- **Fonts & custom CSS** — a font picker for the whole page (pixel, sans, mono, serif and handwritten families from Google Fonts, your system font, or **any installed font** — Chrome can list them for you), with an option to keep the pixel font for small labels; plus a **Custom CSS** box under **More**.
+- **Fonts & custom CSS** — a font picker for the whole page: a curated **Bold** set (Archivo Black, Unbounded, Syne, Anton, Dela Gothic One, Abril Fatface and more, each at its best weight), plus pixel, sans, mono, serif and handwritten families from Google Fonts, your system font, or **any installed font** (Chrome can list them for you). Wide faces are shrunk automatically so labels never get cut. There's also a **Bold text everywhere** switch, an option to keep the pixel font for small labels, and a **Custom CSS** box under **More**.
 - **Custom search engine** (**Search → +Engine**) — any site with a `{q}` URL template joins Google / DuckDuckGo / Perplexity everywhere: the dropdown, <kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd> and providers.
 - **Presets & backup** (**More** tab) — **save your current setup as a named preset** and switch back to it any time (presets leave your notes, links and quotes alone), three starter presets (Midnight, Sunrise, Paper), and a full backup: download / copy every `home:*` key as JSON and import it from a file or pasted text.
 - **Help overlay** — <kbd>?</kbd> lists every shortcut.
@@ -284,7 +308,7 @@ Open the panel with <kbd>W</kbd> (or switch widgets on in **Settings → Widgets
 
 <br>
 
-The gear in the bottom-right opens a tabbed panel — **Look** (theme, phase, a background dropdown with only the knobs that matter for it — wallpaper, dot size, blur / brightness, solid colors — motion and font), **Layout** (clock size / face / format / time zone, greeting name, show/hide toggles, quick bar), **Links** (your own quick links with folders and drag-reorder), **Search** (default engine, your own engine, where results open, suggestions, history, bang cheat sheet), **Widgets** (switch each widget on or off, pin it to the page, its settings, and weather) and **More** (presets, backup, browser-tab title & icon, custom CSS, reset).
+The gear in the bottom-right opens a tabbed panel — **Look** (UI style, frame colour, theme and custom themes, phase, a background dropdown with its look with only the knobs that matter for it — wallpaper, dot size, blur / brightness, solid colors — motion and font), **Layout** (clock size / face / format / time zone, greeting name, show/hide toggles, quick bar), **Links** (your own quick links with folders and drag-reorder), **Search** (default engine, your own engine, where results open, suggestions, history, bang cheat sheet), **Widgets** (switch each widget on or off, pin it to the page, its settings, and weather) and **More** (presets, backup, browser-tab title & icon, custom CSS, reset).
 
 **Show/hide** toggles the clock, greeting, search box, info bar, widgets, planet, stars, hints and the pulsing search border — for a completely minimal (or maximal) layout. **Reset all settings…** (under **More**) wipes everything.
 
@@ -341,6 +365,8 @@ As an installed extension, suggestions load via `fetch` using the manifest's `ho
 | Widgets | `WIDGETS` registry in `app.js` — `name`, `blurb`, `mount(body)` returning an optional cleanup |
 | Grid look | `PITCH` / `SIZE` (spacing), `DIM` / `BRIGHT` (colours) in `app.js` |
 | Theme palettes | `THEMES` in `app.js` (design notes in [THEME.md](THEME.md)) |
+| UI styles | `STYLES` in `app.js` and `body[data-style="…"]` blocks in `style.css` |
+| How each style draws the canvas | `BG_STYLES` in `app.js` (mark shape, pitch, size, scanlines / grain) |
 
 ### Personal mods (local only)
 
@@ -377,7 +403,7 @@ The default example tracks a specific stop with **real-time arrivals** from the 
 ├── background.js    # service worker — counts tab/site usage for "Most used"
 ├── manifest.json    # Manifest V3 — makes the folder a load-unpacked extension
 ├── serve.py         # optional dev server with no-cache headers
-├── THEME.md         # design notes for the background themes
+├── THEME.md         # design notes for themes, styles and backgrounds
 └── docs/screenshots # images used in this README
 ```
 
@@ -391,5 +417,5 @@ Released under the [MIT License](LICENSE).
 
 <div align="center">
 <br>
-<sub>Built with plain HTML, CSS & JavaScript · inspired by the opencode launcher and Velora UI</sub>
+<sub>Built with plain HTML, CSS & JavaScript · inspired by the opencode launcher, Velora UI and amochi.dev</sub>
 </div>

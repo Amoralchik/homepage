@@ -260,3 +260,270 @@ relative-color/`color-mix`, and surface accord (§2) applies as for any theme.
 the last result is cached in `home:imgtheme` so the first frame is already
 themed. Clearing the wallpaper resets to classic-like defaults. Cross-origin
 images without CORS can't be sampled and keep the previous palette.
+
+---
+
+# 8. Amochi — style + colors, the amochi.dev look (2026-12-09)
+
+**Ask:** bring the start page closer to amochi.dev, keeping every existing
+theme. The look is split in two independent choices (Settings → Look):
+
+- **Style** (`home:style`, `body[data-style]`): **Amochi** (default) or
+  **Cloud** (the original rounded glass + Silkscreen; called Pixel in v1).
+  Shapes and type only. See §9–10 for Terminal, Editorial and Pixel.
+- **Theme**: the existing color themes plus a new **Amochi** palette, now the
+  default for anyone who never picked one (`activeTheme()` fallback).
+
+Any style works with any theme: 2 styles × 13 themes.
+
+**Amochi style:** square corners everywhere, no glass blur and no breathing
+glow, solid (96% opaque) panels with a hard `6px 6px 0` shadow; the search box
+gets a 2px `--text` border and a hard shadow in `--hit` that lifts on focus;
+round buttons get the site's `.btn` hover (translate −3px + hard shadow).
+Archivo for text, JetBrains Mono for labels (uppercase) — skipped when the user
+chose a font (`html[style*="--font-text"]`); big clock in Archivo 900.
+`--hit` is the theme's `--accent`, overridden to acid lime by the Amochi colors
+(on light phases its accent is ink, but the shadow should stay lime).
+The style is applied at the top of `app.js` so the first paint has it.
+
+**Amochi colors (from amochi.dev's `site.css`):** acid `#c8ec2c` on ink
+`#0c0c0e`; dark scheme paper `#0d0d10` / ink `#f0f0ea` / line `#2a2a31` (night,
+evening), light scheme paper `#fff` / line `#d9d9d4` (morning, day).
+`THEMES.amochi` anchors the canvas hue on lime (`hue 217` → 72°) with low `sat`
+(0.3), so the grid reads as near-neutral ink and only the moon/sun carry the
+acid; `liftByPhase` pulls morning/day toward white paper.
+
+**Files:** `style.css` (Amochi colors + Amochi style blocks at the end),
+`app.js` (`STYLES`/`activeStyle`, style switcher, `THEMES.amochi`, default
+theme), `index.html` (Style row, theme button, Archivo + JetBrains Mono fonts).
+
+---
+
+# 9. More styles + Custom themes (2026-12-09)
+
+**Styles** (Settings → Look → Style) — now four, each works with every theme:
+
+- **Terminal** — JetBrains Mono everywhere, hairline rules in `--border-strong`,
+  no shadows; a `>` prompt in the search box (`.search::before`, query and
+  `.vanish-ph` shifted to 42px), bracketed pill, lowercase labels, `# ` before
+  the greeting, inverted accent fill on hover, a faint accent glow on focus.
+- **Editorial** — Fraunces serif for text (italic search, light 300 clock,
+  italic greeting), tracked Inter caps for labels, 2px corners, hairline
+  borders and long soft "paper" shadows; active options fill with `--text`.
+
+All styles but Cloud turn off the backdrop blur and make the search box/menu/
+pill ~96% opaque, since without blur the light-phase glass shows the canvas.
+
+**Custom themes** — "+ New" in the theme row creates a theme (forked from the
+accent on screen, or a copy of the active custom theme) and opens the editor:
+name, Copy, Delete, and five pickers — Accent, Second, Sky, Panels, Text.
+
+- Storage: `home:customThemes` (list, max 24); key `c-<id>` in `home:theme`.
+  Kept out of presets (`PRESET_SKIP`): a preset must never delete them.
+- Canvas: `buildCustomTheme` → the Sky color sets hue (anchored via
+  `HUE_REF`), `sat` (s/55), `lum` (0.55 + l/100) and a uniform `lift` for pale
+  skies; moon/sun ramps come from Accent/Second like the Image theme.
+- UI: `applyCustomVars` sets `--cu-accent/-accent2/-surface/-text` and
+  `data-custom` on body; style.css derives every accent token from them.
+  With **My own panel & text colors** on (`data-custom-own`), panels, text,
+  keys and pill use the picked colors in every phase; off, they follow the
+  phase like any theme. Pickers repaint once per frame while dragging.
+
+**Footer hint:** it sits on the bare canvas, so with own text colors (fixed)
+over a phase-darkened sky it could vanish; under `data-custom-own` it gets the
+pill's backing (fit-content, border, 94% `--pill-bg`).
+
+---
+
+# 10. Cloud + a real Pixel style (2026-12-09)
+
+**Rename:** the original rounded-glass look is now the **Cloud** style. A
+saved `home:style = 'pixel'` from before is migrated once to `'cloud'`
+(guarded by `home:styleV = '2'`), since `'pixel'` now names a new style.
+
+**Pixel style** — a pixel-art UI that matches the canvas world:
+
+- **Notched pixel borders:** four box-shadows offset by `--px` (3px; 4px on
+  the search box) in `--pxc`. Outer shadows paint only outside the border box,
+  so the corners stay open and translucent colors don't double up. A fifth
+  hard shadow (`2px × 3px` steps of `--px`) gives the blocky drop.
+- **Search box:** text-colored frame, accent while focused.
+- **Buttons:** 2px notched frames; hover hops up 2px, press drops 2px and
+  loses the drop shadow; no easing anywhere (`transition: none`, the rise
+  animation runs in `steps(6)`).
+- **Type:** Pixelify Sans for text, Silkscreen for labels, pill, settings
+  names and the big clock (with a hard pixel text-shadow); the greeting ends
+  in a blinking `_` cursor (static under reduced motion).
+- Active options fill with the accent; focus rings are 2px dashed accent;
+  font smoothing off and pixelated image rendering.
+
+---
+
+# 11. Terminal → TUI, and each style gets a signature (2026-12-09)
+
+**Ask:** Terminal "more like opencode", and more difference between styles.
+
+**Terminal, rebuilt as a TUI:** frameless opaque slabs with a 2px bar down
+the left edge (accent on the search box, `--border-strong` elsewhere), no
+shadows; a block cursor parked on the placeholder's first letter
+(`#query:placeholder-shown ~ .vanish-ph::first-letter`, native caret hidden
+while empty, `caret-shape: block` when typing); provider as a plain accent
+word (icon hidden); the pill drops its chip and sits right-aligned under the
+box as plain text with a bold time; hints are bold keys + dim labels with no
+key boxes; options are words (active = bold accent); big clock in Silkscreen
+700, two-tone like a TUI wordmark (hours + colon dimmed).
+
+**Big clock markup:** `tick()` now wraps the digits as `.bd-h`, `.bd-sep`,
+`.bd-m` spans so styles can treat hours, colon and minutes separately.
+
+**Signatures** (`--on-hit` = black or white text for the `--hit` color via an
+oklch lightness flip, for anything filled with the accent):
+
+| Style | Signature |
+|---|---|
+| Amochi | ink "SEARCH // 001" tab on the search box, acid key caps in the hint, pill as a bordered tag with a hard shadow, condensed (wdth 72) giant clock with an acid colon, `// ` greeting, acid widget header |
+| Cloud | 30px search / 22px panel radii, pill-shaped controls and keys, heavier frosted blur (22px + saturate), glowing clock |
+| Pixel | raised notched key caps, blinking clock colon |
+| Terminal | see above |
+| Editorial | search framed by a top rule and a double bottom rule, dateline pill between rules in italic, italic hint with underlined small-caps keys, greeting between two hairlines, italic clock, double-ruled widget header |
+
+---
+
+# 12. Paper — the first Editorial, kept (2026-12-09)
+
+The Editorial style as it was before §11's signatures is its own style again,
+**Paper** (`data-style="paper"`): serif text in boxed hairline panels with
+soft paper shadows, an upright light clock, tracked-caps labels and plain key
+boxes. It shares the Editorial base block — those rules now select
+`body:is([data-style="editorial"], [data-style="paper"])` — and simply doesn't
+get the newspaper signature (rules around the search, dateline pill, ruled
+greeting, italic clock), which stays `editorial`-only.
+
+---
+
+# 13. Pixel frame color (2026-12-09)
+
+Settings → Look → **Frame** (shown only while the Pixel style is on):
+Auto / White / Black / Accent, stored in `home:pxFrame`, applied as
+`body[data-px-frame]` at the top of `app.js` (no attribute = Auto).
+
+The Pixel rules read `--pxc: var(--pxf, <default>)`, so `--pxf` (set per
+choice: `#f4f4f0`, `#0c0c0e`, `var(--accent)`) recolors every notched frame
+at once — panels, pill, search box and the round buttons — and Auto falls
+back to the old per-element defaults (`--border-strong` for panels, `--text`
+for the search box and buttons). The search box still lights up in the
+accent on focus; with an Accent frame it flips to the text color instead.
+Hover on buttons stays accent. Key caps in the hint keep their dim frame.
+
+---
+
+# 14. Bold text (2026-12-09)
+
+Settings → Look → Font → **Bold text everywhere** (`home:fontBold`, body class
+`bold-text`, applied at the top of `app.js`). Sets every text weight to 700
+in any style and font — SVG icons excluded — except the Amochi big clock,
+which stays 900. Inter's 700 was added to the Google Fonts request; the other
+fonts already load a 700.
+
+**Bold font group (same day):** Settings → Look → Font gets a **Bold** group
+of heavy display faces, each pinned to the weight it looks best at
+(`BOLD_FONTS` in `app.js`): Archivo Black, Unbounded 700, Bricolage Grotesque
+800, Syne 800, Epilogue 800, Big Shoulders Display 800, Anton, Dela Gothic
+One, Martian Mono 700, Abril Fatface. Only that weight is requested from
+Google (none for single-weight faces). While one is the font, `.heavy-font`
++ `--font-w` set every text weight — big clock included — to it, winning
+over Bold text so single-weight faces are never faux-bolded. The font list's
+first entry now reads "Default — the style's own fonts" (it was "Inter +
+pixel labels", untrue since styles bring their own fonts).
+
+---
+
+# 15. Frame color in every style (2026-12-09)
+
+§13's Pixel-only Frame setting now works in all six styles and is always
+shown under Style. Storage moved from `home:pxFrame` to `home:frame` (an old
+value is carried over once) and the body attribute from `data-px-frame` to
+`data-frame`.
+
+`body[data-frame]` sets `--frame` (`#f4f4f0` / `#0c0c0e` / `var(--accent)`).
+Pixel reads it through `--pxf: var(--frame)` — undefined under Auto, so its
+per-element fallbacks apply as before. Every other style gets one rule:
+`border-color: var(--frame) !important` on the search box, panels, menus,
+widgets, alerts, pill, round buttons and submit, plus the widget header
+divider. Because it only sets the color, each style keeps its own border
+*shape* — Amochi's 2px ink borders, Cloud's rims, Terminal's left bars,
+Editorial's top rule + double bottom rule, Paper's hairlines. `!important`
+also beats Cloud's breathing border animation and hover/focus border swaps,
+so the chosen frame stays fixed; focus is still shown by each style's
+shadow, caret or outline.
+
+**Focus in Paper/Editorial (same day):** with a fixed frame color the border
+can't change on focus, so the focused search box now gets a soft halo — a
+4px ring at 16% plus a 26px glow at 20%, in `--frame` (or `--text-2` under
+Auto) — and a deeper paper lift. Shared rule, so Editorial gains it too.
+
+---
+
+# 16. Background + weather follow the style (2026-12-09)
+
+The canvas used to be the same pixel world under every style. Now
+`bgApi.setStyle(style)` (called at startup from `activeStyle()` and by the
+style switcher) picks a profile from `BG_STYLES`, and every mode and the
+weather draw their marks in that style's own hand:
+
+| Style | Marks | Moon / sun | Lines & rain | Finish |
+|---|---|---|---|---|
+| Amochi | crisp 6px squares on a 12px pitch (unchanged) | pixel disc | 1px | — |
+| Cloud | crisp round dots with a faint halo, 14px pitch | disc of round pixels | round-capped drops, solid puffy clouds | — |
+| Pixel | chunky 15px cells, canvas rendered at 1/3 res + `image-rendering: pixelated` | big crisp pixel disc | 3px lines, blocky rain | every mode, photo included, turns to pixel art |
+| Terminal | ASCII characters by brightness (` .·:-=+*#%@`), `+ - |` stars, `~` sparkles | the disc in `. + # @` | dotted lines, falling `| / '`, `░▒▓` clouds, `~` fog | CRT scanlines + vignette |
+| Editorial | halftone circles sized by brightness | halftone-dot disc | hairlines, line-art outlined clouds, hatched fog | paper grain (overlay 7%) |
+| Paper | engraved dashes | dash-engraved disc | ruled-notebook grid with a margin rule, slanted hairline rain, hatched clouds | paper grain (overlay 10%) |
+
+How it works: `markSprite()` pre-renders one cell per brightness level
+(`gridSprites`, rebuilt in `buildColorCache`), `blot()` draws a free mark
+(particles, snow, motes, shooting-star field) and `renderDisc()` turns the
+moon/sun level map into the style's disc. Square styles keep the old
+`fillRect` fast path. Halftone draws squares / characters / dashes / circles
+per style; the grid mode is graph paper (Amochi, Pixel), dotted (Terminal),
+soft (Cloud), columns (Editorial) or ruled lines (Paper). Terminal sprites
+rebuild once the mono font has loaded.
+
+**Follow-up (same day):**
+- *Look preset.* Settings → Background → **Look** (`home:bgLook`) pins one
+  rendering regardless of the UI style: Match the UI style (default),
+  Squares, Round dots, Chunky pixels, ASCII + scanlines, Halftone + grain,
+  Engraved lines. `bgApi.setStyle()` resolves the pin before the style.
+- *Halftone speed.* Terminal halftone drew one character sprite per cell
+  per frame and rebuilt a cache key for every cell. The dots are now baked
+  into one image (rebuilt only when the wallpaper sample, palette, dot size,
+  look or viewport changes) and blitted; the cursor glow and ripples repaint
+  just the cells they touch, sky first. Full frame rate in every look.
+- *Cloud de-blurred.* No more blur filters: round dots with a faint halo,
+  a moon of touching round pixels, solid puffs for weather clouds.
+- *Cloud shapes.* Puffs now overlap (radius ≈ 0.62 × spacing) and the sprite
+  canvas is padded, so the edge puffs and the flat base are no longer
+  clipped into straight edges (Cloud, Editorial and Paper clouds).
+
+---
+
+# 17. Colour halftone + fitting wide fonts (2026-12-09)
+
+**Halftone — colour** (`halftone-color`, under "From your wallpaper"): the
+same halftone, but each dot takes its own wallpaper pixel's colour, lifted
+to a bright version of that hue (the same lift Dither uses), instead of the
+theme tint. With no wallpaper it halftones the Dither fallback mountains in
+colour. It uses the Dots slider, follows the Background Look (squares, round
+dots, ASCII in per-cell colours, dashes…) and shares the baked-image path,
+so it costs the same as plain halftone.
+
+**Wide fonts.** Faces like Syne 800, Unbounded or Dela Gothic are far wider
+than Inter at the same px size, so labels, tabs and the hint bar were cut off.
+`fitFont()` waits for the Google stylesheet, measures the face against
+Inter at its own weight and, if it is wider, registers `"<name> Fit"`: the
+same font files with `@font-face size-adjust` (k^0.55, at least 80%, so the
+letters don't get tiny). `--font-text` becomes `"<name> Fit", "<name>", …`.
+If the face is still over 12% wider than Inter after that, the body gets
+`.wide-font`: tracking goes to 0, settings labels size to their text, the
+settings tabs wrap to 3 × 2 and single-line names end in an ellipsis. The key-hint
+footer now keeps 64px clear of the corner buttons and wraps, for every font.

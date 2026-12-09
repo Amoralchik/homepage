@@ -20,7 +20,7 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Pixelify+Sans:wght@400..700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -104,10 +104,31 @@
 
     <!-- ============ LOOK ============ -->
     <div class="set-pane" data-pane="look" role="tabpanel">
-      <div class="set-sec">Colors</div>
+      <div class="set-sec">Style &amp; colors</div>
+      <div class="set-row">
+        <span class="set-name">Style</span>
+        <div class="phase-opts" id="style-opts" role="group" aria-label="Page style">
+          <button type="button" data-style="amochi" title="Square, solid and bold, after amochi.dev">Amochi</button>
+          <button type="button" data-style="cloud" title="The original soft rounded glass">Cloud</button>
+          <button type="button" data-style="pixel" title="Pixel-art panels: notched borders, pixel fonts, chunky motion">Pixel</button>
+          <button type="button" data-style="terminal" title="All monospace, hairline rules and a prompt">Terminal</button>
+          <button type="button" data-style="editorial" title="A newspaper page: serif type, rules, a dateline">Editorial</button>
+          <button type="button" data-style="paper" title="Serif type in boxed hairline panels with soft paper shadows">Paper</button>
+        </div>
+      </div>
+      <div class="set-row">
+        <span class="set-name">Frame</span>
+        <div class="phase-opts" id="frame-opts" role="group" aria-label="Frame color">
+          <button type="button" data-frame="auto" title="Each style's own border colors, from the theme">Auto</button>
+          <button type="button" data-frame="white">White</button>
+          <button type="button" data-frame="black">Black</button>
+          <button type="button" data-frame="accent" title="The theme's accent color">Accent</button>
+        </div>
+      </div>
       <div class="set-row">
         <span class="set-name">Theme</span>
         <div class="phase-opts theme-opts" id="theme-opts" role="group" aria-label="Celestial theme">
+          <button type="button" data-theme="amochi" title="The amochi.dev colors: ink, paper and acid lime"><i class="sw" style="--sw:linear-gradient(135deg,#c8ec2c 50%,#0d0d10 50%)"></i>Amochi</button>
           <button type="button" data-theme="classic"><i class="sw" style="--sw:#6c8cff"></i>Classic</button>
           <button type="button" data-theme="dark"><i class="sw" style="--sw:#3a3a3a"></i>Dark</button>
           <button type="button" data-theme="bright"><i class="sw" style="--sw:#f2f2f2"></i>Bright</button>
@@ -120,7 +141,32 @@
           <button type="button" data-theme="blue"><i class="sw" style="--sw:#3f9af0"></i>Blue</button>
           <button type="button" data-theme="rose"><i class="sw" style="--sw:#e05a94"></i>Rose</button>
           <button type="button" data-theme="image" title="Colors taken from your wallpaper"><i class="sw sw-img" id="img-sw"></i>Image</button>
+          <button type="button" class="opt-new" id="custom-new" title="Make your own theme from colors you pick">+ New</button>
         </div>
+      </div>
+      <!-- custom theme editor: shown while one of your own themes is active -->
+      <div class="custom-editor" id="custom-editor" hidden>
+        <div class="set-row">
+          <span class="set-name">Name</span>
+          <input class="set-input" id="cu-name" type="text" maxlength="20" spellcheck="false" autocomplete="off" aria-label="Theme name" />
+          <button type="button" class="wall-btn" id="cu-dup" title="Copy this theme to start a variation">Copy</button>
+          <button type="button" class="wall-btn" id="cu-del" title="Delete this theme">Delete</button>
+        </div>
+        <div class="set-row">
+          <span class="set-name">Colors</span>
+          <div class="cu-grid">
+            <label class="cu-cell"><input type="color" class="color-in" data-cu="accent" aria-label="Accent color" /><span>Accent</span></label>
+            <label class="cu-cell"><input type="color" class="color-in" data-cu="accent2" aria-label="Second accent color" /><span>Second</span></label>
+            <label class="cu-cell"><input type="color" class="color-in" data-cu="sky" aria-label="Background sky color" /><span>Sky</span></label>
+            <label class="cu-cell cu-own-only"><input type="color" class="color-in" data-cu="surface" aria-label="Panel color" /><span>Panels</span></label>
+            <label class="cu-cell cu-own-only"><input type="color" class="color-in" data-cu="text" aria-label="Text color" /><span>Text</span></label>
+          </div>
+        </div>
+        <div class="set-row">
+          <span class="set-name"></span>
+          <label class="set-check"><input type="checkbox" id="cu-own" /> My own panel &amp; text colors</label>
+        </div>
+        <p class="set-note">Accent colors the chrome and the moon, Second the sun and highlights, Sky the background world. With own panel &amp; text colors off, panels follow the time of day.</p>
       </div>
       <div class="set-row">
         <span class="set-name">Phase</span>
@@ -152,8 +198,21 @@
           <optgroup label="From your wallpaper">
             <option value="photo">Photo / video</option>
             <option value="halftone">Halftone</option>
+            <option value="halftone-color">Halftone — colour</option>
             <option value="dither">Dither</option>
           </optgroup>
+        </select>
+      </label>
+      <label class="set-row">
+        <span class="set-name">Look</span>
+        <select class="set-input" id="bg-look" aria-label="How the background is drawn">
+          <option value="auto">Match the UI style</option>
+          <option value="amochi">Squares — Amochi</option>
+          <option value="cloud">Round dots — Cloud</option>
+          <option value="pixel">Chunky pixels — Pixel</option>
+          <option value="terminal">ASCII + scanlines — Terminal</option>
+          <option value="editorial">Halftone + grain — Editorial</option>
+          <option value="paper">Engraved lines — Paper</option>
         </select>
       </label>
       <div class="set-sub" id="bg-sub">
@@ -210,6 +269,10 @@
       <div class="set-row">
         <span class="set-name"></span>
         <label class="set-check"><input type="checkbox" id="set-font-pixel" /> Keep the pixel font for small labels</label>
+      </div>
+      <div class="set-row">
+        <span class="set-name"></span>
+        <label class="set-check"><input type="checkbox" id="set-font-bold" /> Bold text everywhere</label>
       </div>
     </div>
 
