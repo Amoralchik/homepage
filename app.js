@@ -6420,7 +6420,9 @@ const bgApi = (function background() {
     if (!el) return;
     const words = { morning: 'Good morning', day: 'Good afternoon', evening: 'Good evening', night: 'Good night' };
     const name = (loadStored('home:greet') || '').trim();
-    const phase = DayCycle.current(new Date(), forcedPhase()).name;
+    // always the real time of day: a forced Phase only changes the sky,
+    // it shouldn't make the page say "Good night" at noon
+    const phase = DayCycle.current(new Date()).name;
     const word = words[phase] || 'Hello';
     el.textContent = name ? `${word}, ${name}` : word;
     el.hidden = !loadShow().greeting; // Layout → Show → Greeting
