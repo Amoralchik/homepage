@@ -1966,8 +1966,14 @@ const bgApi = (function background() {
     const w = 150 + Math.random() * 70, h = 80;
     const c = document.createElement('canvas');
     const PAD = 52; // room for the edge puffs, so nothing is clipped flat
-    c.width = Math.ceil(w) + PAD * 2; c.height = h + PAD;
+    // built at device resolution and drawn 1:1, so thin hatch lines aren't
+    // resampled (a 1px line at 125% zoom flickers between 1 and 2 pixels)
+    const dpr = renderScale();
+    const cw = Math.ceil(w) + PAD * 2, chh = h + PAD;
+    c.width = Math.ceil(cw * dpr); c.height = Math.ceil(chh * dpr);
+    c.cssW = c.width / dpr; c.cssH = c.height / dpr;
     const o = c.getContext('2d');
+    o.scale(dpr, dpr);
     if (k === 'glyph') {
       // rows of shade characters, narrow on top like the pixel cloud
       o.fillStyle = '#ffffff';
@@ -1997,17 +2003,18 @@ const bgApi = (function background() {
     const blob = document.createElement('canvas');
     blob.width = c.width; blob.height = c.height;
     const bo = blob.getContext('2d');
+    bo.scale(dpr, dpr);
     bo.fillStyle = '#ffffff';
     for (const [x, y, r] of circles) { bo.beginPath(); bo.arc(x, y, r, 0, Math.PI * 2); bo.fill(); }
     const baseY = h * 0.7, baseH = Math.min(circles[0][2], circles[n - 1][2]);
     bo.fillRect(circles[0][0], baseY, circles[n - 1][0] - circles[0][0], baseH);
     if (k === 'blob') {
-      o.drawImage(blob, 0, 0);
+      o.drawImage(blob, 0, 0, c.cssW, c.cssH);
       return c;
     }
     if (k === 'ink') {
       // outline only: the shape minus a slightly shrunken copy
-      o.drawImage(blob, 0, 0);
+      o.drawImage(blob, 0, 0, c.cssW, c.cssH);
       o.globalCompositeOperation = 'destination-out';
       for (const [x, y, r] of circles) { o.beginPath(); o.arc(x, y, Math.max(2, r - 1.6), 0, Math.PI * 2); o.fill(); }
       o.fillRect(circles[0][0], baseY - 1, circles[n - 1][0] - circles[0][0], baseH - 1.6);
@@ -2015,8 +2022,11 @@ const bgApi = (function background() {
       return c;
     }
     // dash: horizontal engraving hatch inside the shape
+    // rows snapped to whole device pixels so every line has the same weight
+    o.setTransform(1, 0, 0, 1, 0, 0);
     o.fillStyle = '#ffffff';
-    for (let y = 1; y < c.height; y += 4) o.fillRect(0, y, c.width, 1);
+    const lw = Math.max(1, Math.round(dpr));
+    for (let y = 1; y < chh; y += 4) o.fillRect(0, Math.round(y * dpr), c.width, lw);
     o.globalCompositeOperation = 'destination-in';
     o.drawImage(blob, 0, 0);
     o.globalCompositeOperation = 'source-over';
@@ -2114,9 +2124,12 @@ const bgApi = (function background() {
     } else if (wxFx === 'clouds') {
       for (const c of wxClouds) {
         c.x += (c.sp * dt) / 1000;
-        if (c.x > W + 10) c.x = -c.img.width - Math.random() * 80;
+        const iw = c.img.cssW || c.img.width, ih = c.img.cssH || c.img.height;
+        if (c.x > W + 10) c.x = -iw - Math.random() * 80;
         ctx.globalAlpha = c.a;
-        ctx.drawImage(c.img, Math.round(c.x), Math.round(c.y));
+        // snap to device pixels so the sprite maps 1:1 and never resamples
+        const s = renderScale();
+        ctx.drawImage(c.img, Math.round(c.x * s) / s, Math.round(c.y * s) / s, iw, ih);
       }
       ctx.globalAlpha = 1;
     } else if (wxFx === 'fog') {
