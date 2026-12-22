@@ -2573,6 +2573,10 @@ const bgApi = (function background() {
 /* ================= ui ================= */
 
 (function ui() {
+  // index.html notes these in inline scripts, which extensions don't run
+  window.__origTitle = window.__origTitle || document.title;
+  window.__origFav = window.__origFav || document.querySelector('link[rel="icon"]')?.href;
+
   const input = document.getElementById('query');
   const searchEl = document.getElementById('search');
   const wrap = document.getElementById('provider-wrap');
@@ -4213,6 +4217,7 @@ const bgApi = (function background() {
   // wipe every home:* key (and the wallpaper) after a confirm, then reload
   document.getElementById('reset-all').addEventListener('click', async () => {
     if (!confirm('Reset all Home settings, search history and wallpapers?')) return;
+    pomoAlarm(null);
     try {
       Object.keys(localStorage).filter(k => k.startsWith('home:')).forEach(k => localStorage.removeItem(k));
     } catch (e) { }
@@ -4237,6 +4242,82 @@ const bgApi = (function background() {
   });
 
   /* ---------- mod layer (widgets) ---------- */
+
+  // Pomodoro notifications (extension only). While a session runs, a Chrome alarm
+  // is set just after its end; an open Home tab normally gets there first,
+  // cancels it and asks for the notification itself. With no tab open the
+  // alarm fires and background.js shows it.
+  const POMO_ALARM_LAG = 1500;
+  const ext = typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.id ? chrome : null;
+  const pomoNotifyOn = () => loadStored('home:pomoNotify') !== 'off';
+  function pomoAlarm(st) {
+    if (!ext || !ext.alarms) return;
+    const mode = st && st.running && st.endsAt > Date.now() && pomoNotifyOn() ? st.mode : null;
+    for (const m of ['work', 'short', 'long']) if (m !== mode) ext.alarms.clear('home:pomo:' + m);
+    if (mode) ext.alarms.create('home:pomo:' + mode, { when: st.endsAt + POMO_ALARM_LAG });
+  }
+  function pomoNotify(ended) {
+    if (!ext || !ext.notifications || !pomoNotifyOn()) return;
+    try { Promise.resolve(ext.runtime.sendMessage({ type: 'home:pomo-ended', mode: ended })).catch(() => { }); } catch (e) { }
+  }
+
+  // small helpers shared by the list widgets (countdown, clocks, habits)
+  function loadList(key) {
+    try { const v = JSON.parse(loadStored(key)); return Array.isArray(v) ? v.filter(Boolean) : []; } catch (e) { return []; }
+  }
+  // re-render when the key changes in another tab or through sync
+  function onKeyChange(key, fn) {
+    const h = e => { if (e.key === key || e.key === null) fn(); };
+    addEventListener('storage', h);
+    return () => removeEventListener('storage', h);
+  }
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const localDay = d => { const t = new Date(d); return Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()); };
+  const dayKey = ms => new Date(ms).toISOString().slice(0, 10); // for localDay() values
+  function mk(tag, cls, text, props) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    if (props) for (const [k, v] of Object.entries(props)) if (k.includes('-')) n.setAttribute(k, v); else n[k] = v;
+    return n;
+  }
+  // a list plus an "+ add" button that unfolds a small form
+  function listWidget(body, { addLabel, fields, onAdd }) {
+    const list = mk('div', 'wg-list');
+    const form = mk('form', 'wg-form');
+    const err = mk('div', 'wg-err', '', { role: 'status' });
+    const row = mk('div', 'wg-form-btns');
+    const cancel = mk('button', 'wall-btn', 'Cancel', { type: 'button' });
+    row.append(mk('button', 'wall-btn', 'Add', { type: 'submit' }), cancel);
+    form.append(...fields, err, row);
+    form.noValidate = true;
+    const open = mk('button', 'wall-btn wg-add', addLabel, { type: 'button' });
+    body.append(list, form, open);
+    const toggle = on => {
+      form.hidden = !on;
+      open.hidden = on;
+      err.textContent = '';
+      if (on) fields[0].focus();
+    };
+    open.addEventListener('click', () => toggle(true));
+    cancel.addEventListener('click', () => { toggle(false); open.focus(); });
+    form.addEventListener('keydown', e => { if (e.key === 'Escape') { toggle(false); open.focus(); } });
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      const problem = onAdd();
+      if (problem) { err.textContent = problem; return; }
+      form.reset();
+      toggle(false);
+      open.focus();
+    });
+    form.hidden = true;
+    return list;
+  }
+  const removeBtn = (label, fn) => {
+    const b = mk('button', 'wg-x', '×', { type: 'button', title: label, 'aria-label': label });
+    b.addEventListener('click', fn);
+    return b;
+  };
 
   // Add a widget by registering it here: mount(cardBody) draws the content
   // and may return a cleanup function; persistence is handled by the layer.
@@ -4484,6 +4565,30 @@ const bgApi = (function background() {
             });
           });
         }
+        // typing saves itself a moment later, and at once when the page goes away;
+        // `dirty` keeps an editor that changed nothing from writing back old text
+        let dirty = false, saveTimer = 0;
+        function flush() {
+          clearTimeout(saveTimer);
+          if (!dirty) return;
+          dirty = false;
+          store(KEY, ta.value);
+        }
+        function touched() {
+          dirty = true;
+          clearTimeout(saveTimer);
+          saveTimer = setTimeout(flush, 250);
+        }
+        // the notes changed elsewhere (another tab, the command palette)
+        function pull() {
+          if (dirty) return; // what's being typed here wins
+          if (ta.hidden) { render(); return; }
+          const src = loadStored(KEY) || '';
+          if (ta.value === src) return;
+          const a = ta.selectionStart, b = ta.selectionEnd;
+          ta.value = src;
+          ta.setSelectionRange(a, b);
+        }
         function edit() {
           ta.value = loadStored(KEY) || '';
           view.hidden = true;
@@ -4491,7 +4596,7 @@ const bgApi = (function background() {
           ta.focus();
         }
         function done() {
-          store(KEY, ta.value);
+          flush();
           ta.hidden = true;
           view.hidden = false;
           render();
@@ -4500,6 +4605,7 @@ const bgApi = (function background() {
         // load the pre-tick text and save it back over the tick on blur)
         view.addEventListener('click', e => { if (!e.target.closest('.wg-todo')) edit(); });
         ta.addEventListener('blur', done);
+        ta.addEventListener('input', touched);
         ta.addEventListener('keydown', e => {
           // Ctrl/Cmd+Shift+1..5 prefix the current line, like Bonjourr's notes
           if ((e.ctrlKey || e.metaKey) && e.shiftKey) {
@@ -4513,12 +4619,28 @@ const bgApi = (function background() {
               const lineStart = ta.value.lastIndexOf('\n', s - 1) + 1;
               ta.value = ta.value.slice(0, lineStart) + p + ta.value.slice(lineStart);
               ta.selectionStart = ta.selectionEnd = lineStart + p.length;
+              touched(); // setting .value fires no input event
             }
           }
           if (e.key === 'Escape') done();
           if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') done();
         });
+        const onStorage = e => { if (e.key === KEY || e.key === null) pull(); };
+        const onVisible = () => (document.hidden ? flush() : pull());
+        addEventListener('storage', onStorage);
+        addEventListener('pagehide', flush);
+        addEventListener('pageshow', pull); // a page restored by Back missed the events
+        document.addEventListener('visibilitychange', onVisible);
+        document.addEventListener('home:notes-changed', pull);
         render();
+        return () => {
+          flush();
+          removeEventListener('storage', onStorage);
+          removeEventListener('pagehide', flush);
+          removeEventListener('pageshow', pull);
+          document.removeEventListener('visibilitychange', onVisible);
+          document.removeEventListener('home:notes-changed', pull);
+        };
       },
     },
 
@@ -4528,7 +4650,7 @@ const bgApi = (function background() {
       mount(body) {
         const KEY = 'home:pomo';
         const load = () => { try { return JSON.parse(loadStored(KEY)); } catch (e) { return null; } };
-        const save = s => store(KEY, JSON.stringify(s));
+        const save = s => { store(KEY, JSON.stringify(s)); pomoAlarm(s); };
         const cfg = () => loadPomoCfg();
         const fresh = () => ({ mode: 'work', running: false, endsAt: 0, left: cfg().work * 60000, focus: false, done: 0 });
         // localStorage is the single source of truth, so several open new tabs
@@ -4543,6 +4665,7 @@ const bgApi = (function background() {
           sync();
           // another tab may have advanced it already — then just follow along
           if (silent !== 'skip' && !(st.running && st.endsAt <= Date.now())) return false;
+          const ended = st.mode, late = Date.now() - st.endsAt;
           if (st.mode === 'work') { st.done = (st.done || 0) + 1; st.mode = st.done % 4 === 0 ? 'long' : 'short'; }
           else st.mode = 'work';
           st.left = cfg()[st.mode] * 60000;
@@ -4550,6 +4673,8 @@ const bgApi = (function background() {
           st.running = true;
           save(st);
           if (silent !== true) ring();
+          // noticed late (a throttled background tab): the alarm already told you
+          if (silent === false && late < POMO_ALARM_LAG) pomoNotify(ended);
           return true;
         }
         function ring() {
@@ -4605,14 +4730,20 @@ const bgApi = (function background() {
           document.body.classList.toggle('pomo-focus', !!st.focus && st.running);
           renderTabTitle();
         }
-        start.addEventListener('click', () => {
+        const toggleRun = () => {
           sync();
           if (st.running) { st.left = Math.max(0, st.endsAt - Date.now()); st.running = false; st.endsAt = 0; }
           else { st.endsAt = Date.now() + (st.left || cfg()[st.mode] * 60000); st.running = true; }
           save(st); render();
-        });
-        skip.addEventListener('click', () => { advance('skip'); render(); });
-        focus.addEventListener('click', () => { sync(); st.focus = !st.focus; save(st); render(); });
+        };
+        const skipNow = () => { advance('skip'); render(); };
+        const toggleFocus = () => { sync(); st.focus = !st.focus; save(st); render(); };
+        start.addEventListener('click', toggleRun);
+        skip.addEventListener('click', skipNow);
+        focus.addEventListener('click', toggleFocus);
+        // the command palette drives the timer through this event
+        const onCmd = e => ({ toggle: toggleRun, skip: skipNow, focus: toggleFocus }[e.detail]?.());
+        document.addEventListener('home:pomo-cmd', onCmd);
         const timer = setInterval(() => {
           sync();
           // whichever tab notices first advances (and rings); advance() re-reads
@@ -4621,11 +4752,327 @@ const bgApi = (function background() {
           render();
         }, 500);
         render();
+        pomoAlarm(st); // after an import or an update there may be none yet
         return () => {
           clearInterval(timer);
+          pomoAlarm(null);
+          document.removeEventListener('home:pomo-cmd', onCmd);
           document.body.classList.remove('pomo-focus');
           renderTabTitle();
         };
+      },
+    },
+
+    countdown: {
+      name: 'Countdown',
+      blurb: 'days until (or since) your dates',
+      mount(body) {
+        const KEY = 'home:countdowns';
+        const save = l => { store(KEY, JSON.stringify(l.slice(0, 30))); render(); };
+        const name = mk('input', 'set-input', null, { type: 'text', maxLength: 40, placeholder: 'What for?', 'aria-label': 'Countdown name' });
+        const date = mk('input', 'set-input', null, { type: 'date', 'aria-label': 'Date' });
+        const yearly = mk('input', '', null, { type: 'checkbox' });
+        const yl = mk('label', 'set-check');
+        yl.append(yearly, 'Every year');
+        const list = listWidget(body, {
+          addLabel: '+ Add date', fields: [name, date, yl],
+          onAdd() {
+            if (!name.value.trim()) return 'Give it a name.';
+            if (!date.value) return 'Pick a date.';
+            save([...loadList(KEY), { id: newId(), name: name.value.trim(), date: date.value, yearly: yearly.checked }]);
+          },
+        });
+        // days from today; yearly dates roll over to their next occurrence
+        function target(c) {
+          const [y, m, d] = String(c.date).split('-').map(Number);
+          const today = localDay(Date.now());
+          let t = Date.UTC(y, m - 1, d);
+          if (c.yearly) {
+            const now = new Date(today).getUTCFullYear();
+            t = Date.UTC(now, m - 1, d);
+            if (t < today) t = Date.UTC(now + 1, m - 1, d);
+          }
+          return { t, left: Math.round((t - today) / 864e5) };
+        }
+        function render() {
+          const items = loadList(KEY).filter(c => c.name && /^\d{4,}-\d\d-\d\d$/.test(c.date)).map(c => ({ c, ...target(c) }));
+          // what's coming first, then the past, most recent first
+          items.sort((a, b) => (a.left < 0) - (b.left < 0) || Math.abs(a.left) - Math.abs(b.left));
+          list.textContent = '';
+          if (!items.length) list.append(mk('div', 'wg-notes-empty', 'A birthday, a trip, a deadline…'));
+          for (const { c, t, left } of items) {
+            const row = mk('div', 'wg-row' + (left < 0 ? ' past' : ''));
+            const text = mk('div', 'wg-row-text');
+            const day = new Date(t).toLocaleDateString([], { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+            text.append(mk('div', 'wg-row-name', c.name), mk('div', 'wg-row-sub', day + (c.yearly ? ' · yearly' : '')));
+            const n = Math.abs(left);
+            row.append(text, mk('div', 'wg-row-val', left === 0 ? 'today' : `${n} day${n === 1 ? '' : 's'}${left < 0 ? ' ago' : ''}`),
+              removeBtn(`Remove ${c.name}`, () => save(loadList(KEY).filter(x => x.id !== c.id))));
+            list.append(row);
+          }
+        }
+        let shown = localDay(Date.now());
+        const timer = setInterval(() => { const d = localDay(Date.now()); if (d !== shown) { shown = d; render(); } }, 30000);
+        const off = onKeyChange(KEY, render);
+        render();
+        return () => { clearInterval(timer); off(); };
+      },
+    },
+
+    clocks: {
+      name: 'World clocks',
+      blurb: 'the time in other cities',
+      mount(body) {
+        const KEY = 'home:clocks';
+        const load = () => loadList(KEY).filter(z => typeof z === 'string' && HomeLib.findZone(z));
+        const save = l => { store(KEY, JSON.stringify([...new Set(l)].slice(0, 12))); render(); };
+        const city = mk('input', 'set-input', null, { type: 'text', maxLength: 40, placeholder: 'City, e.g. Tokyo', 'aria-label': 'City or time zone' });
+        const list = listWidget(body, {
+          addLabel: '+ Add city', fields: [city],
+          onAdd() {
+            const z = HomeLib.findZone(city.value);
+            if (!z) return 'No time zone found. Try the nearest big city.';
+            save([...load(), z]);
+          },
+        });
+        let rows = [];
+        function render() {
+          list.textContent = '';
+          rows = [];
+          const zones = load();
+          if (!zones.length) list.append(mk('div', 'wg-notes-empty', 'Add the cities you keep looking up.'));
+          for (const z of zones) {
+            const row = mk('div', 'wg-row');
+            const text = mk('div', 'wg-row-text');
+            const sub = mk('div', 'wg-row-sub'), val = mk('div', 'wg-row-val');
+            text.append(mk('div', 'wg-row-name', HomeLib.cityOf(z)), sub);
+            row.append(text, val, removeBtn(`Remove ${HomeLib.cityOf(z)}`, () => save(load().filter(x => x !== z))));
+            list.append(row);
+            rows.push({ z, sub, val });
+          }
+          update();
+        }
+        function update() {
+          const now = Date.now();
+          const here = HomeLib.wallParts(now, '');
+          const h12 = loadStored('home:clock') === '12';
+          for (const { z, sub, val } of rows) {
+            const w = HomeLib.wallParts(now, z);
+            const mm = String(w.mi).padStart(2, '0');
+            const time = h12 ? `${w.h % 12 || 12}:${mm} ${w.h < 12 ? 'AM' : 'PM'}` : `${String(w.h).padStart(2, '0')}:${mm}`;
+            const day = HomeLib.dayDiff(w, here);
+            const diff = day * 1440 + (w.h - here.h) * 60 + (w.mi - here.mi);
+            const a = Math.abs(diff), hrs = `${Math.floor(a / 60)}${a % 60 ? ':' + String(a % 60).padStart(2, '0') : ''}h`;
+            const label = `${day === 0 ? 'Today' : day > 0 ? 'Tomorrow' : 'Yesterday'}, ${diff === 0 ? 'same time' : (diff > 0 ? '+' : '−') + hrs}`;
+            if (val.textContent !== time) val.textContent = time;
+            if (sub.textContent !== label) sub.textContent = label;
+          }
+        }
+        const timer = setInterval(update, 1000);
+        const off = onKeyChange(KEY, render);
+        render();
+        return () => { clearInterval(timer); off(); };
+      },
+    },
+
+    habits: {
+      name: 'Habits',
+      blurb: 'tick off a week at a time, keep the streak',
+      mount(body) {
+        // [{ id, name, days: ['2026-12-22', …] }]
+        const KEY = 'home:habits';
+        const load = () => loadList(KEY).filter(h => h.name && Array.isArray(h.days));
+        const save = l => { store(KEY, JSON.stringify(l.slice(0, 20))); render(); };
+        const name = mk('input', 'set-input', null, { type: 'text', maxLength: 40, placeholder: 'Habit, e.g. Read', 'aria-label': 'Habit name' });
+        const list = listWidget(body, {
+          addLabel: '+ Add habit', fields: [name],
+          onAdd() {
+            if (!name.value.trim()) return 'Give it a name.';
+            save([...load(), { id: newId(), name: name.value.trim(), days: [] }]);
+          },
+        });
+        // consecutive days up to today; an unticked today doesn't break it yet
+        function streak(days, today) {
+          const has = new Set(days);
+          let t = has.has(dayKey(today)) ? today : today - 864e5, n = 0;
+          while (has.has(dayKey(t))) { n++; t -= 864e5; }
+          return n;
+        }
+        function toggle(id, key) {
+          const l = load();
+          const h = l.find(x => x.id === id);
+          if (!h) return;
+          const oldest = dayKey(localDay(Date.now()) - 400 * 864e5);
+          h.days = (h.days.includes(key) ? h.days.filter(d => d !== key) : [...h.days, key]).filter(d => d >= oldest).sort();
+          save(l);
+        }
+        function render() {
+          const focus = list.contains(document.activeElement) ? document.activeElement.dataset.k : null;
+          const today = localDay(Date.now());
+          list.textContent = '';
+          const habits = load();
+          if (!habits.length) list.append(mk('div', 'wg-notes-empty', 'Small things, every day.'));
+          for (const h of habits) {
+            const row = mk('div', 'wg-habit');
+            const head = mk('div', 'wg-habit-head');
+            const n = streak(h.days, today);
+            head.append(mk('span', 'wg-row-name', h.name), mk('span', 'wg-row-sub', n ? `${n}-day streak` : ''),
+              removeBtn(`Remove ${h.name}`, () => {
+                if (!h.days.length || confirm(`Remove “${h.name}” and its history?`)) save(load().filter(x => x.id !== h.id));
+              }));
+            const days = mk('div', 'wg-habit-days');
+            for (let i = 6; i >= 0; i--) {
+              const t = today - i * 864e5, key = dayKey(t), on = h.days.includes(key);
+              const fmt = o => new Date(t).toLocaleDateString([], { timeZone: 'UTC', ...o });
+              const long = i === 0 ? 'Today' : fmt({ weekday: 'long', day: 'numeric', month: 'long' });
+              const b = mk('button', 'wg-day' + (on ? ' on' : '') + (i === 0 ? ' today' : ''), fmt({ weekday: 'narrow' }),
+                { type: 'button', title: long, 'aria-label': `${h.name}, ${long}`, 'aria-pressed': String(on) });
+              b.dataset.k = h.id + key;
+              b.addEventListener('click', () => toggle(h.id, key));
+              days.append(b);
+            }
+            row.append(head, days);
+            list.append(row);
+          }
+          if (focus) [...list.querySelectorAll('[data-k]')].find(b => b.dataset.k === focus)?.focus();
+        }
+        let shown = localDay(Date.now());
+        const timer = setInterval(() => { const d = localDay(Date.now()); if (d !== shown) { shown = d; render(); } }, 30000);
+        const off = onKeyChange(KEY, render);
+        render();
+        return () => { clearInterval(timer); off(); };
+      },
+    },
+
+    calendar: {
+      name: 'Calendar',
+      blurb: 'next events from an ICS link',
+      mount(body) {
+        const KEY = 'home:ics', CACHE = 'home:icsCache';
+        const STALE = 30 * 60 * 1000, SPAN = 30 * 864e5, SHOWN = 8;
+        const getUrl = () => loadStored(KEY) || '';
+        const getCache = () => {
+          try { const c = JSON.parse(loadStored(CACHE)); return c && c.url === getUrl() && Array.isArray(c.events) ? c : null; } catch (e) { return null; }
+        };
+        let busy = false, error = '', editing = false, gone = false;
+
+        const list = mk('div', 'wg-list');
+        const form = mk('form', 'wg-form');
+        form.noValidate = true;
+        const urlIn = mk('input', 'set-input', null, { type: 'text', spellcheck: false, autocomplete: 'off', placeholder: 'https://…/basic.ics', 'aria-label': 'Calendar ICS link' });
+        const btns = mk('div', 'wg-form-btns');
+        const connect = mk('button', 'wall-btn', 'Connect', { type: 'submit' });
+        const cancel = mk('button', 'wall-btn', 'Cancel', { type: 'button' });
+        const disconnect = mk('button', 'wall-btn', 'Disconnect', { type: 'button' });
+        btns.append(connect, cancel, disconnect);
+        form.append(urlIn, mk('div', 'wg-row-sub', 'Google Calendar: Settings → your calendar → “Secret address in iCal format”. The link stays on this computer.'), btns);
+        const status = mk('div', 'wg-err', '', { role: 'status' });
+        const foot = mk('div', 'wg-form-btns');
+        const refresh = mk('button', 'wall-btn', 'Refresh', { type: 'button' });
+        const change = mk('button', 'wall-btn', 'Change link', { type: 'button' });
+        foot.append(refresh, change);
+        body.append(list, form, status, foot);
+
+        function render() {
+          const url = getUrl(), cache = getCache();
+          form.hidden = !!url && !editing;
+          cancel.hidden = disconnect.hidden = !url;
+          foot.hidden = !url || editing;
+          list.hidden = !url || editing;
+          refresh.disabled = busy;
+          refresh.textContent = busy ? 'Loading…' : 'Refresh';
+          status.textContent = error;
+          list.textContent = '';
+          if (!url || !cache) return;
+          const now = Date.now(), today = localDay(now);
+          const h12 = loadStored('home:clock') === '12';
+          const time = ms => new Date(ms).toLocaleTimeString([], h12 ? { hour: 'numeric', minute: '2-digit', hour12: true } : { hour: '2-digit', minute: '2-digit', hour12: false });
+          const next = cache.events.filter(e => e.end > now || (e.start === e.end && e.start >= now)).slice(0, SHOWN);
+          if (!next.length) list.append(mk('div', 'wg-notes-empty', 'Nothing in the next 30 days.'));
+          let head = null;
+          for (const e of next) {
+            const day = Math.max(localDay(e.start), today); // already running → under today
+            if (day !== head) {
+              head = day;
+              const n = Math.round((day - today) / 864e5);
+              list.append(mk('div', 'wg-cal-day', n === 0 ? 'Today' : n === 1 ? 'Tomorrow'
+                : new Date(day).toLocaleDateString([], { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' })));
+            }
+            const row = mk('div', 'wg-cal-row' + (!e.allDay && e.start <= now ? ' now' : ''));
+            const text = mk('div', 'wg-row-text');
+            text.append(mk('div', 'wg-row-name', e.title, { title: e.title }));
+            if (e.place) text.append(mk('div', 'wg-row-sub', e.place, { title: e.place }));
+            row.append(mk('span', 'wg-cal-time', e.allDay ? 'all day' : e.start <= now ? 'now' : time(e.start)), text);
+            if (!e.allDay) row.title = `${time(e.start)} – ${time(e.end)}`;
+            list.append(row);
+          }
+        }
+
+        async function load(force) {
+          const url = getUrl();
+          if (!url || busy) return;
+          const cache = getCache();
+          if (!force && cache && Date.now() - cache.ts < STALE) return;
+          busy = true;
+          render();
+          try {
+            let res;
+            try { res = await fetch(url, { credentials: 'omit', cache: 'no-cache', signal: AbortSignal.timeout(15000) }); }
+            catch (e) {
+              throw new Error(!navigator.onLine ? 'You’re offline. Showing the last copy.'
+                : ext ? 'Couldn’t reach the calendar. Check the link, or press Change link → Connect to allow access again.'
+                  : 'This calendar doesn’t allow websites to read it. It works in the installed extension.');
+            }
+            if (!res.ok) throw new Error(`The calendar answered with error ${res.status}. The link may have been reset.`);
+            let events;
+            try { events = HomeLib.parseIcs(await res.text()); }
+            catch (e) { throw new Error('That link isn’t an ICS calendar.'); }
+            const now = Date.now();
+            const upcoming = HomeLib.expandEvents(events, now, now + SPAN).slice(0, 80);
+            if (getUrl() === url) store(CACHE, JSON.stringify({ url, ts: now, events: upcoming }));
+            error = '';
+          } catch (e) { error = e.message; }
+          busy = false;
+          if (gone) return;
+          render();
+          if (getUrl() !== url) load(true); // changed while loading
+        }
+
+        form.addEventListener('submit', async e => {
+          e.preventDefault();
+          let u = null;
+          try { u = new URL(urlIn.value.trim().replace(/^webcals?:/i, 'https:')); } catch (err) { }
+          if (!u || u.protocol !== 'https:') { status.textContent = 'Paste a link that starts with https:// or webcal://'; return; }
+          status.textContent = '';
+          // reading another site needs your OK, asked for that one site only
+          if (ext && ext.permissions) {
+            let ok = false;
+            try { ok = await ext.permissions.request({ origins: [`${u.protocol}//${u.hostname}/*`] }); } catch (err) { }
+            if (!ok) { status.textContent = `Home needs access to ${u.hostname} to read the calendar.`; return; }
+          }
+          store(KEY, u.href);
+          editing = false;
+          error = '';
+          load(true);
+          render();
+        });
+        change.addEventListener('click', () => { editing = true; error = ''; urlIn.value = getUrl(); render(); urlIn.focus(); });
+        cancel.addEventListener('click', () => { editing = false; render(); });
+        disconnect.addEventListener('click', () => {
+          try { localStorage.removeItem(KEY); localStorage.removeItem(CACHE); } catch (e) { }
+          editing = false;
+          error = '';
+          urlIn.value = '';
+          render();
+        });
+        refresh.addEventListener('click', () => load(true));
+        const poll = () => { if (!document.hidden) { load(false); if (!editing) render(); } };
+        const timer = setInterval(poll, 60000);
+        document.addEventListener('visibilitychange', poll);
+        const offs = [onKeyChange(KEY, () => { if (!editing) render(); }), onKeyChange(CACHE, () => { if (!editing) render(); })];
+        render();
+        load(false);
+        return () => { gone = true; clearInterval(timer); document.removeEventListener('visibilitychange', poll); offs.forEach(f => f()); };
       },
     },
   };
@@ -5024,7 +5471,42 @@ const bgApi = (function background() {
   const PROVIDER_BANG = { google: 'g', ddg: 'd', perplexity: 'p' };
 
   const bangLetter = b => b.letter || b.name[0].toUpperCase();
-  const findBang = k => BANGS.find(b => b.key === k || (b.alias || []).includes(k));
+
+  // your own bangs (Settings → Search): [{ key, name, url }], url with {q}.
+  // They come first, so one of yours can replace a built-in with the same key.
+  const BANGS_KEY = 'home:bangs';
+  const BANGS_MAX = 40;
+  let customBangs = null; // parsed once, dropped whenever the stored list changes
+  // null unless it's a usable http(s) template; "https://" may be left out
+  function bangTemplate(raw) {
+    const url = normalizeUrl(raw);
+    // {q} is a search term, never part of the host
+    if (/\s/.test(url) || /^https?:\/\/[^/?#]*\{q\}/i.test(url)) return null;
+    try { return new URL(url).hostname ? url : null; } catch (e) { return null; }
+  }
+  const validBangKey = k => /^[^\s!]{1,16}$/.test(k);
+  function loadBangs() {
+    if (customBangs) return customBangs;
+    let v = null;
+    try { v = JSON.parse(loadStored(BANGS_KEY)); } catch (e) { }
+    customBangs = (Array.isArray(v) ? v : [])
+      .filter(b => b && typeof b.key === 'string' && validBangKey(b.key) && typeof b.url === 'string' && bangTemplate(b.url))
+      // no autocomplete: it may be a private site, so terms aren't sent to Google
+      .map(b => ({ key: b.key.toLowerCase(), name: String(b.name || b.key).slice(0, 24), url: bangTemplate(b.url), suggest: 'none', custom: true }));
+    return customBangs;
+  }
+  function saveBangs(list) {
+    store(BANGS_KEY, JSON.stringify(list.slice(0, BANGS_MAX).map(({ key, name, url }) => ({ key, name, url }))));
+    customBangs = null;
+  }
+  function allBangs() {
+    const own = loadBangs();
+    return [...own, ...BANGS.filter(b => !own.some(o => o.key === b.key))];
+  }
+  const findBang = k => {
+    const list = allBangs();
+    return list.find(b => b.key === k) || list.find(b => (b.alias || []).includes(k));
+  };
 
   function parseBang(q) {
     let m = q.match(/^!(\S+)(?:\s+([\s\S]*))?$/);
@@ -5034,7 +5516,7 @@ const bgApi = (function background() {
     return null;
   }
   // "!yt" alone opens the site itself
-  const bangUrl = (b, q) => (q ? b.url + encodeURIComponent(q) : new URL(b.url).origin + '/');
+  const bangUrl = (b, q) => (q ? fillTemplate(b.url, q) : new URL(b.url).origin + '/');
 
   /* ---------- search prefs (settings → Search) ---------- */
 
@@ -5100,13 +5582,14 @@ const bgApi = (function background() {
   });
 
   // bang cheat sheet in the Search tab
-  (function renderBangSheet() {
+  function renderBangSheet() {
     const el = document.getElementById('set-bangs');
+    el.textContent = '';
     const title = document.createElement('div');
     title.className = 'bang-title';
     title.textContent = 'Bangs — start (or end) a search with one to jump to another site:';
     el.appendChild(title);
-    for (const b of BANGS) {
+    for (const b of allBangs()) {
       const row = document.createElement('div');
       row.className = 'bang-row';
       const code = document.createElement('code');
@@ -5116,6 +5599,76 @@ const bgApi = (function background() {
       row.append(code, name);
       el.appendChild(row);
     }
+  }
+  renderBangSheet();
+
+  // add / edit / remove your own bangs
+  (function wireBangs() {
+    const keyIn = document.getElementById('bang-key');
+    const nameIn = document.getElementById('bang-name');
+    const urlIn = document.getElementById('bang-url');
+    const msg = document.getElementById('bang-msg');
+    const listEl = document.getElementById('bang-list');
+
+    function button(label, title, fn) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'wall-btn';
+      b.textContent = label;
+      b.title = title;
+      b.setAttribute('aria-label', title);
+      b.addEventListener('click', fn);
+      return b;
+    }
+    function render() {
+      listEl.textContent = '';
+      for (const b of loadBangs()) {
+        const row = document.createElement('div');
+        row.className = 'preset-row';
+        const code = document.createElement('code');
+        code.textContent = '!' + b.key;
+        const nm = document.createElement('span');
+        nm.className = 'p-name';
+        nm.textContent = b.name;
+        nm.title = b.url;
+        row.append(code, nm,
+          button('Edit', `Edit !${b.key}`, () => {
+            keyIn.value = b.key; nameIn.value = b.name; urlIn.value = b.url;
+            msg.textContent = '';
+            urlIn.focus();
+          }),
+          button('×', `Remove !${b.key}`, () => {
+            saveBangs(loadBangs().filter(x => x.key !== b.key));
+            msg.textContent = `Removed !${b.key}.`;
+            refresh();
+          }));
+        listEl.appendChild(row);
+      }
+    }
+    function refresh() { render(); renderBangSheet(); renderProvider(); }
+    function add() {
+      const key = keyIn.value.trim().replace(/^!/, '').toLowerCase();
+      const url = urlIn.value.trim() && bangTemplate(urlIn.value);
+      if (!validBangKey(key)) { msg.textContent = 'Give it a short key without spaces, like “jira”.'; keyIn.focus(); return; }
+      if (!url) { msg.textContent = 'That address doesn’t work. Try something like https://example.com/search?q={q}'; urlIn.focus(); return; }
+      const list = loadBangs().slice();
+      const i = list.findIndex(b => b.key === key);
+      if (i < 0 && list.length >= BANGS_MAX) { msg.textContent = `You can save up to ${BANGS_MAX} bangs.`; return; }
+      const bang = { key, name: nameIn.value.trim() || new URL(url).hostname.replace(/^www\./, ''), url };
+      if (i < 0) list.push(bang); else list[i] = bang;
+      saveBangs(list);
+      msg.textContent = i >= 0 ? `Updated !${key}.`
+        : BANGS.some(b => b.key === key) ? `Saved. !${key} now replaces the built-in one.`
+          : `Saved. Try !${key} in the search box.`;
+      keyIn.value = nameIn.value = urlIn.value = '';
+      refresh();
+    }
+    document.getElementById('bang-add').addEventListener('click', add);
+    for (const el of [keyIn, nameIn, urlIn]) el.addEventListener('keydown', e => { if (e.key === 'Enter') add(); });
+    addEventListener('storage', e => {
+      if (e.key === BANGS_KEY || e.key === null) { customBangs = null; refresh(); }
+    });
+    render();
   })();
 
   /* ---------- provider dropdown + engine row ---------- */
@@ -5140,10 +5693,11 @@ const bgApi = (function background() {
 
   function renderProvider() {
     // a bang typed in the box temporarily takes over the chip
-    const bang = parseBang(input.value.trim());
-    btn.classList.toggle('bang-on', !!bang);
-    ico.textContent = bang ? bangLetter(bang.b) : provider.letter;
-    nameEl.textContent = bang ? bang.b.name : provider.name;
+    const cmd = isCmd(input.value.trim());
+    const bang = cmd ? null : parseBang(input.value.trim());
+    btn.classList.toggle('bang-on', cmd || !!bang);
+    ico.textContent = cmd ? '>' : bang ? bangLetter(bang.b) : provider.letter;
+    nameEl.textContent = cmd ? 'Command' : bang ? bang.b.name : provider.name;
     for (const li of menu.children) {
       li.setAttribute('aria-selected', li.dataset.id === provider.id ? 'true' : 'false');
     }
@@ -5255,7 +5809,13 @@ const bgApi = (function background() {
   function submit(mode) {
     const q = input.value.trim();
     if (!q) { input.focus(); return; }
-    const calc = parseBang(q) ? null : tryCalc(q);
+    if (isCmd(q)) {
+      // reopen the list if it was dismissed; run only what's highlighted
+      if (suggestOpenState() && active >= 0) rows[active].run(mode);
+      else { input.focus(); onInput(); }
+      return;
+    }
+    const calc = parseBang(q) ? null : tryCalc(q) || tryConvert(q);
     if (calc && !looksLikeUrl(q)) {
       // a pure math expression shows its result card, copied for you
       baseQuery = input.value;
@@ -5273,8 +5833,11 @@ const bgApi = (function background() {
   const PLACEHOLDERS = [
     'Search the web…',
     "Try '!yt lofi beats'",
+    "Type '>' to run a command",
     'Paste a link — Enter opens it',
     "Type 'sqrt(2) * pi' for instant math",
+    "Convert things: '50 usd in eur'",
+    "Try '3pm est in cet'",
     'Ctrl+Enter opens results in a new tab',
     "End with '!w' to search Wikipedia",
     'Alt+↑/↓ switches the search engine',
@@ -5424,6 +5987,52 @@ const bgApi = (function background() {
     } catch (e) { return null; }
   }
 
+  /* ---------- conversions: units, currency, time zones (see lib.js) ---------- */
+
+  // Exchange rates per euro, from frankfurter.dev (no key). The whole table is
+  // fetched the first time a currency question is typed, so amounts stay here.
+  const FX_KEY = 'home:fx';
+  const FX_STALE_MS = 12 * 3600 * 1000;
+  let fxBusy = null, fxFailed = 0;
+  function fxCache() {
+    try { const v = JSON.parse(loadStored(FX_KEY)); return v && v.rates && v.ts ? v : null; } catch (e) { return null; }
+  }
+  function fxLoad() {
+    if (fxBusy) return fxBusy;
+    fxBusy = (async () => {
+      try {
+        const res = await fetch('https://api.frankfurter.dev/v2/rates?base=EUR', { signal: AbortSignal.timeout(6000) });
+        const list = await res.json();
+        const rates = { EUR: 1 };
+        let date = '';
+        for (const x of list) if (x && x.quote && x.rate > 0) { rates[x.quote] = x.rate; if (x.date > date) date = x.date; }
+        if (!rates.USD) throw new Error('no rates');
+        store(FX_KEY, JSON.stringify({ ts: Date.now(), date, rates }));
+        return true;
+      } catch (e) { fxFailed = Date.now(); return false; } finally { fxBusy = null; }
+    })();
+    return fxBusy;
+  }
+
+  // { expr, value, note } like tryCalc, or null
+  function tryConvert(q) {
+    const hit = HomeLib.convertTime(q, { h12: loadStored('home:clock') === '12' }) || HomeLib.convertUnits(q);
+    if (hit) return hit;
+    const c = HomeLib.currencyQuery(q);
+    if (!c) return null;
+    const fx = fxCache();
+    if ((!fx || Date.now() - fx.ts > FX_STALE_MS) && Date.now() - fxFailed > 30000) {
+      fxLoad().then(ok => {
+        const now = input.value.trim();
+        if (ok && now === q && baseQuery.trim() === q) show(compose(q, extrasFor(q)));
+      });
+    }
+    const out = fx && HomeLib.convertCurrency(c, fx.rates);
+    if (!out) return null;
+    const day = new Date(fx.date + 'T12:00');
+    return { ...out, note: isNaN(day) ? '' : 'rate of ' + day.toLocaleDateString([], { month: 'short', day: 'numeric' }) };
+  }
+
   /* ---------- omnibox helpers ---------- */
 
   const SUGGEST_MAX = 8;
@@ -5448,7 +6057,7 @@ const bgApi = (function background() {
 
   // rows: { type, text, fill (echoed into the box on ↑/↓), run(mode), ... }
   //   head (label, not selectable) · calc · bang · bangpick · url · tab ·
-  //   mark (bookmark) · history · sug (remote suggestion)
+  //   mark (bookmark) · history · sug (remote suggestion) · cmd (palette)
   let rows = [], active = -1, baseQuery = '', reqId = 0, suggestTimer = 0;
   let extras = { q: '', remote: [], tabs: [], marks: [] };
   const suggestCache = new Map();
@@ -5465,8 +6074,8 @@ const bgApi = (function background() {
 
   function show(list) {
     rows = list;
-    active = -1;
-    if (rows.some(r => r.type !== 'head')) {
+    active = rows.findIndex(r => r.pre); // -1 unless a row asks to be preselected
+    if (rows.some(r => r.type !== 'head' || r.keep)) {
       searchEl.classList.add('suggest-open');
       renderSuggestions();
     } else {
@@ -5474,8 +6083,173 @@ const bgApi = (function background() {
     }
   }
 
+  /* ---------- command palette: ">" in the search box ---------- */
+
+  function isCmd(q) { return q.startsWith('>'); } // hoisted: the first renderProvider() needs it
+
+  // switch a widget on (and bring it into view) so a command can act on it
+  function ensureWidget(type, reveal) {
+    if (!document.querySelector(`.mod-card[data-type="${type}"]`)) addWidget(type);
+    if (!reveal) return;
+    const show = loadShow();
+    if (!show.widgets) { show.widgets = true; store('home:show', JSON.stringify(show)); applyShow(show); renderShowOpts(); }
+    if (!loadWidgetPos()[type]) setLayer(true);
+  }
+
+  function addNoteLine(line) {
+    const cur = loadStored('home:notes') || '';
+    const next = cur + (cur && !cur.endsWith('\n') ? '\n' : '') + line;
+    store('home:notes', next);
+    const ok = loadStored('home:notes') === next; // storage can be full or blocked
+    ensureWidget('notes');
+    document.dispatchEvent(new Event('home:notes-changed'));
+    cmdNote(ok ? 'Added to Notes ✓' : 'Could not save: browser storage is full');
+  }
+
+  // a short confirmation where the results were
+  function cmdNote(text) {
+    baseQuery = '';
+    show([{ type: 'head', text, keep: true }]);
+    const mine = rows;
+    setTimeout(() => { if (rows === mine) closeSuggestions(); }, 1600);
+  }
+
+  function fillCmd(text) {
+    input.value = text;
+    input.focus();
+    onInput();
+  }
+
+  // option rows in Settings double as commands, so new options (custom themes,
+  // your own engine) show up here without being listed twice
+  const CMD_OPTS = [
+    ['Theme', 'theme-opts', 'button[data-theme]'],
+    ['Style', 'style-opts'],
+    ['Frame', 'frame-opts'],
+    ['Phase', 'phase-opts', undefined, 'time of day'],
+    ['Engine', 'engine-opts', undefined, 'search'],
+    ['Quick bar', 'tabs-opts', undefined, 'links tabs'],
+    ['Clock', 'clock-size-opts'],
+    ['Clock', 'clock-opts', undefined, 'hour format'],
+    ['Pointer effects', 'motion-opts', undefined, 'motion'],
+    ['Weather', 'wx-opts'],
+    ['Weather', 'wx-sky-opts', undefined, 'sky'],
+    ['Weather', 'wx-units-opts', undefined, 'units temperature'],
+  ];
+
+  // { group, label, words (extra search terms), tag, run }
+  function commands() {
+    const out = [];
+    const add = (group, label, run, tag = '', words = '') => out.push({ group, label, run, tag, words });
+
+    add('', 'Add a to-do…', () => fillCmd('>todo '), '', 'todo task notes');
+    add('', 'Add a note…', () => fillCmd('>note '), '', 'notes');
+    const pomo = loadPomoState();
+    const running = !!(pomo && pomo.running);
+    const pomoCmd = what => () => {
+      ensureWidget('pomo', true);
+      document.dispatchEvent(new CustomEvent('home:pomo-cmd', { detail: what }));
+    };
+    add('', running ? 'Pause pomodoro' : 'Start pomodoro', pomoCmd('toggle'), '', 'timer focus');
+    if (running) add('', 'Skip pomodoro session', pomoCmd('skip'), '', 'timer');
+    add('', 'Focus mode (pomodoro)', pomoCmd('focus'), pomo && pomo.focus ? 'on' : 'off', 'timer');
+    add('', 'Toggle widget panel', () => setLayer(!modLayer.classList.contains('open')), 'W');
+    add('', positionsLocked() ? 'Unlock widget positions' : 'Lock widget positions', () => setPositionLock(!positionsLocked()));
+    if (walls.length > 1) add('', 'Next wallpaper', () => showWall((wallShown + 1) % walls.length, true));
+    add('', 'Wallpapers…', () => setWallModal(true), '', 'image photo video background');
+    if (document.querySelector('.mod-card[data-type="quotes"]')) {
+      add('', 'Next quote', () => document.dispatchEvent(new Event('home:next-quote')));
+    }
+    add('', 'Help', () => toggleHelp(true), '?', 'shortcuts keys');
+
+    for (const [group, id, sel = 'button', words = ''] of CMD_OPTS) {
+      for (const b of document.getElementById(id).querySelectorAll(sel)) {
+        add(group, b.textContent.trim(), () => b.click(), b.classList.contains('active') ? 'current' : '', words);
+      }
+    }
+    for (const o of bgSelect.options) {
+      add('Background', o.textContent.trim(), () => {
+        setBg(o.value);
+        if (o.value === 'photo' && !hasWallpaper) setWallModal(true); // nothing to show yet
+      }, o.value === currentBg() ? 'current' : '');
+    }
+    for (const b of showOpts.querySelectorAll('button')) {
+      if (b.dataset.show === 'input') continue; // would hide the box you're typing in
+      add('Show', b.textContent.trim(), () => b.click(), b.classList.contains('active') ? 'on' : 'off', 'hide toggle');
+    }
+    const on = loadWidgets();
+    for (const [type, def] of Object.entries(WIDGETS)) {
+      add('Widget', def.name, () => {
+        const card = document.querySelector(`.mod-card[data-type="${type}"]`);
+        if (card) removeWidget(+card.dataset.idx, type);
+        else ensureWidget(type, true);
+      }, on.includes(type) ? 'on' : 'off', 'toggle');
+    }
+    for (const b of setTabs.children) {
+      add('Settings', b.textContent.trim(), () => { setSettings(true); showSetTab(b.dataset.tab); });
+    }
+    return out;
+  }
+
+  function composeCmd(q) {
+    const text = q.slice(1).trim();
+    const row = (label, run, tag, fill, pre) => ({
+      type: 'cmd', text: label, tag, fill, pre,
+      run: () => {
+        closeSuggestions();
+        input.value = '';
+        updatePhVisibility();
+        renderProvider();
+        run();
+      },
+    });
+
+    const m = text.match(/^(todo|note)\s+(.+)$/i);
+    if (m) {
+      const todo = m[1].toLowerCase() === 'todo';
+      return [row(`Add ${todo ? 'to-do' : 'note'} “${m[2]}”`, () => addNoteLine((todo ? '- [ ] ' : '') + m[2]), 'notes', q, true)];
+    }
+
+    const all = commands();
+    const toRow = (c, pre) => row(c.group ? `${c.group}: ${c.label}` : c.label, c.run, c.tag, `>${c.group ? c.group + ' ' : ''}${c.label}`, pre);
+    const groups = [...new Set(all.map(c => c.group).filter(Boolean))];
+    if (!text) {
+      return [
+        { type: 'head', text: 'Commands' },
+        ...all.filter(c => !c.group).map(c => toRow(c)),
+        ...groups.map(g => row(`${g}…`, () => fillCmd(`>${g.toLowerCase()} `), '', `>${g.toLowerCase()}`)),
+      ];
+    }
+
+    // every typed word has to appear; names that start with the text go first
+    const low = text.toLowerCase();
+    const words = low.split(/\s+/);
+    const rank = c => {
+      const label = c.label.toLowerCase(), full = `${c.group} ${label}`.trim().toLowerCase();
+      if (label.startsWith(low) || full.startsWith(low)) return 0;
+      // plain actions beat option rows: ">pomodoro" starts it, not hides the widget
+      return words.every(w => full.split(/\s+/).some(p => p.startsWith(w))) ? (c.group ? 1 : 0) : 2;
+    };
+    const hits = all
+      .filter(c => { const hay = `${c.group} ${c.label} ${c.words}`.toLowerCase(); return words.every(w => hay.includes(w)); })
+      .map(c => ({ c, r: rank(c) }))
+      .sort((a, b) => a.r - b.r)
+      .map(x => x.c);
+    if (!hits.length) {
+      return [
+        { type: 'head', text: 'No matching command' },
+        { type: 'sug', text: `Search for “${q}”`, fill: q, run: mode => go(q, mode) },
+      ];
+    }
+    // the best match is preselected for Enter, except when only a group is
+    // named: ">theme" should list themes, not switch to the first one
+    const groupOnly = groups.some(g => g.toLowerCase().startsWith(low));
+    return hits.map((c, i) => toRow(c, i === 0 && !groupOnly));
+  }
+
   // assemble every row kind for a query; network results arrive via `ex`
   function compose(q, ex = {}) {
+    if (isCmd(q)) return composeCmd(q);
     const out = [];
     if (!q) {
       const hist = historyOn() ? loadHistory().slice(0, 6) : [];
@@ -5490,7 +6264,7 @@ const bgApi = (function background() {
     const bm = q.match(/^!(\S*)$/);
     if (bm) {
       const k = bm[1].toLowerCase();
-      const list = BANGS.filter(b => b.key.startsWith(k) || (b.alias || []).some(a => a.startsWith(k)) || b.name.toLowerCase().startsWith(k));
+      const list = allBangs().filter(b => b.key.startsWith(k) || (b.alias || []).some(a => a.startsWith(k)) || b.name.toLowerCase().startsWith(k));
       for (const b of list.slice(0, 8)) {
         out.push({
           type: 'bangpick', b, text: b.name, fill: `!${b.key} `,
@@ -5502,7 +6276,7 @@ const bgApi = (function background() {
 
     const bang = parseBang(q);
     const term = bang ? bang.q : q;
-    const calc = bang ? null : tryCalc(q);
+    const calc = bang ? null : tryCalc(q) || tryConvert(q);
     if (calc) out.push({ type: 'calc', calc, text: `${calc.expr} = ${calc.value}`, fill: `${calc.expr} = ${calc.value}`, run: () => copyCalc(calc) });
     if (bang) out.push({ type: 'bang', b: bang.b, text: term, fill: q, run: m => go(q, m) });
     else if (looksLikeUrl(q)) out.push({ type: 'url', text: normalizeUrl(q), fill: q, run: m => go(q, m) });
@@ -5559,7 +6333,8 @@ const bgApi = (function background() {
     baseQuery = input.value;
     const q = input.value.trim();
     if (!q) { closeSuggestions(); return; }
-    show(compose(q, extrasFor(q)));
+    show(compose(q, isCmd(q) ? {} : extrasFor(q)));
+    if (isCmd(q)) { reqId++; return; } // commands never leave the page
     if (q.length >= 2 || q.startsWith('!')) suggestTimer = setTimeout(() => fetchExtras(q), 130);
   }
 
@@ -5591,6 +6366,7 @@ const bgApi = (function background() {
   }
 
   async function remoteSuggestions(q, kind) {
+    if (kind === 'none') return [];
     const key = kind + '|' + q.toLowerCase();
     if (suggestCache.has(key)) return suggestCache.get(key);
     let items = [];
@@ -5729,7 +6505,14 @@ const bgApi = (function background() {
         const t = document.createElement('span');
         t.className = 'done';
         t.textContent = row.text;
-        item.append(t, tagEl('copy', 'copy-tag'));
+        item.append(t);
+        if (row.calc.note) {
+          const meta = document.createElement('span');
+          meta.className = 's-meta';
+          meta.textContent = row.calc.note;
+          item.append(meta);
+        }
+        item.append(tagEl('copy', 'copy-tag'));
       } else if (row.type === 'url') {
         item.innerHTML = GLOBE;
         const t = document.createElement('span');
@@ -5761,6 +6544,10 @@ const bgApi = (function background() {
         meta.className = 's-meta';
         meta.textContent = row.meta;
         item.append(favEl(row.fav, row.text), t, meta, tagEl(row.type === 'tab' ? 'switch to tab' : 'bookmark'));
+      } else if (row.type === 'cmd') {
+        item.innerHTML = '<span class="mag cmd-sym">&gt;</span>';
+        item.appendChild(textEl(row.text));
+        if (row.tag) item.appendChild(tagEl(row.tag));
       } else if (row.type === 'history') {
         item.innerHTML = CLOCK;
         item.appendChild(textEl(row.text, typed));
@@ -5925,6 +6712,9 @@ const bgApi = (function background() {
       e.preventDefault();
       input.focus();
       input.select();
+    } else if (e.key === '>' && !inField && !inputHidden && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      fillCmd('>');
     }
   });
 
@@ -6418,7 +7208,7 @@ const bgApi = (function background() {
     try {
       const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + loc.lat + '&longitude=' + loc.lon +
         '&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day' +
-        '&hourly=temperature_2m,weather_code&daily=sunrise,sunset,temperature_2m_max,temperature_2m_min&forecast_days=2&timezone=auto';
+        '&hourly=temperature_2m,weather_code&daily=sunrise,sunset,temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max&forecast_days=7&timezone=auto';
       const res = await fetch(url, { signal: ctrl.signal });
       if (!res.ok) return null;
       const j = await res.json();
@@ -6431,7 +7221,7 @@ const bgApi = (function background() {
         : [];
       // hourly times are in the location's local time (timezone=auto), so compare
       // against the API's own local "now", not the browser's UTC ISO string;
-      // two forecast days keep the list full late in the evening
+      // the following days keep the list full late in the evening
       const nowHour = String(cur.time || '').slice(0, 13) || new Date().toISOString().slice(0, 13);
       const nextHours = hourly.filter(h => h.t >= nowHour).slice(0, 6);
       const daily = j.daily || {};
@@ -6448,6 +7238,13 @@ const bgApi = (function background() {
         sunset: (daily.sunset && daily.sunset[0]) || null,
         tMax: (daily.temperature_2m_max && daily.temperature_2m_max[0]) ?? null,
         tMin: (daily.temperature_2m_min && daily.temperature_2m_min[0]) ?? null,
+        days: (daily.time || []).map((date, i) => ({
+          date,
+          code: daily.weather_code?.[i] ?? 0,
+          max: daily.temperature_2m_max?.[i] ?? null,
+          min: daily.temperature_2m_min?.[i] ?? null,
+          rain: daily.precipitation_probability_max?.[i] ?? null,
+        })),
         lat: loc.lat,
         lon: loc.lon,
         auto: !loc.manual,
@@ -6462,7 +7259,7 @@ const bgApi = (function background() {
     if (!wxOn() || wxCondKey() !== 'auto') return;
     if (wxBusy) { wxQueued = wxQueued || force; return; }
     const cached = wxCache();
-    if (!force && cached && Date.now() - cached.ts < WX_STALE_MS) { wxRender(cached); return; }
+    if (!force && cached && cached.days && Date.now() - cached.ts < WX_STALE_MS) { wxRender(cached); return; }
     wxBusy = true;
     try {
       const loc = await wxLocate();
@@ -7151,11 +7948,11 @@ const bgApi = (function background() {
     return c ? [...PROVIDERS, c] : [...PROVIDERS];
   }
   // {q} in the template is the query; without it the query is appended
-  function engineUrl(q) {
+  function fillTemplate(url, q) {
     const enc = encodeURIComponent(q);
-    const u = provider.url;
-    return u.includes('{q}') ? u.split('{q}').join(enc) : u + enc;
+    return url.includes('{q}') ? url.split('{q}').join(enc) : url + enc;
   }
+  function engineUrl(q) { return fillTemplate(provider.url, q); }
   (function wireCustomEngine() {
     const nameIn = document.getElementById('set-cengine-name');
     const urlIn = document.getElementById('set-cengine-url');
@@ -7260,6 +8057,10 @@ const bgApi = (function background() {
     w.addEventListener('input', applyCfg);
     s.addEventListener('input', applyCfg);
     l.addEventListener('input', applyCfg);
+    const nt = document.getElementById('pomo-notify');
+    nt.closest('label').hidden = !(ext && ext.notifications); // needs the extension
+    nt.checked = pomoNotifyOn();
+    nt.addEventListener('change', () => { store('home:pomoNotify', nt.checked ? 'on' : 'off'); pomoAlarm(loadPomoState()); });
     document.getElementById('widget-reset').addEventListener('click', () => {
       document.querySelectorAll('.mod-card.mod-float').forEach(card => dockCard(card, card.dataset.type));
       saveWidgetPos({});
@@ -7631,6 +8432,275 @@ const bgApi = (function background() {
     renderLinkList();
   })();
 
+  /* ---------- settings sync (optional, extension only) ----------
+     Mirrors home:* keys into chrome.storage.sync, which Chrome carries to your
+     other computers. Off until switched on under More.
+
+     Each key is stored as a head { d: device, t: time, n: parts, h: hash } plus
+     n text parts, because one item may hold only 8 KB. home:syncMeta remembers
+     the hash both sides last agreed on, which tells "changed here" (push) from
+     "changed there" (pull). If both changed, notes are joined and for anything
+     else this computer's version wins. */
+
+  const SYNC_STATE = new Set(['home:syncOn', 'home:syncMeta', 'home:syncDevice']);
+  (function wireSync() {
+    const area = ext && ext.storage && ext.storage.sync;
+    if (!area) return;
+    document.getElementById('sync-sec').hidden = false;
+    const cb = document.getElementById('sync-on');
+    const status = document.getElementById('sync-status');
+    const choice = document.getElementById('sync-choice');
+    const wipe = document.getElementById('sync-wipe');
+
+    // tied to this computer: caches, running state, wallpapers, history, the
+    // private calendar link
+    const LOCAL = new Set([...SYNC_STATE, 'home:searches', 'home:pomo', 'home:tabCounts', 'home:setTab', 'home:layerOpen',
+      'home:wx', 'home:fx', 'home:ics', 'home:icsCache', 'home:imgtheme', 'home:imgthemeKey',
+      'home:wallLast', 'home:wallRules', 'home:wallRotate']);
+    // things you made: joining a synced setup keeps them when it has none
+    const CONTENT = new Set(['home:notes', 'home:links', 'home:quotesCustom', 'home:presets', 'home:customThemes', 'home:bangs',
+      'home:countdowns', 'home:clocks', 'home:habits']);
+    // widgets and lists that pick up a change without a reload
+    const LIVE = new Set(['home:notes', 'home:bangs', 'home:countdowns', 'home:clocks', 'home:habits', 'home:quotesCustom']);
+    const GONE = '-';
+    const syncable = k => k.startsWith('home:') && !LOCAL.has(k);
+    const isOn = () => loadStored('home:syncOn') === '1';
+    const localKeys = () => { try { return Object.keys(localStorage).filter(syncable); } catch (e) { return []; } };
+    const loadMeta = () => { try { return JSON.parse(loadStored('home:syncMeta')) || {}; } catch (e) { return {}; } };
+    const saveMeta = m => store('home:syncMeta', JSON.stringify(m));
+    function device() {
+      let d = loadStored('home:syncDevice');
+      if (!d) store('home:syncDevice', d = newId());
+      return d;
+    }
+    function hash(v) {
+      if (v === null) return GONE;
+      let a = 0xdeadbeef, b = 0x41c6ce57;
+      for (let i = 0; i < v.length; i++) {
+        const c = v.charCodeAt(i);
+        a = Math.imul(a ^ c, 2654435761);
+        b = Math.imul(b ^ c, 1597334677);
+      }
+      return v.length.toString(36) + '.' + (a >>> 0).toString(36) + (b >>> 0).toString(36);
+    }
+
+    const headKey = k => 'k|' + k, partKey = (k, i) => `p|${k}|${i}`;
+    // Chrome counts the JSON form in bytes, and escapes "<" to six of them
+    function split(v) {
+      const parts = [];
+      let cur = '', size = 0;
+      for (const ch of v) {
+        const c = ch.codePointAt(0);
+        const w = c < 32 || ch === '<' || (c >= 0xd800 && c <= 0xdfff) || c === 0x2028 || c === 0x2029 ? 6 : ch === '"' || ch === '\\' ? 2 : c < 128 ? 1 : c < 65536 ? 3 : 4;
+        if (size + w > 7600) { parts.push(cur); cur = ''; size = 0; }
+        cur += ch;
+        size += w;
+      }
+      parts.push(cur);
+      return parts;
+    }
+    // { key: { value, d, h } }, leaving out keys that arrived only in part
+    function decode(all) {
+      const out = {};
+      for (const [sk, head] of Object.entries(all)) {
+        if (!sk.startsWith('k|') || !head || typeof head.h !== 'string') continue;
+        const key = sk.slice(2);
+        if (!syncable(key)) continue;
+        let value = null;
+        if (head.n > 0) {
+          value = '';
+          for (let i = 0; i < head.n; i++) value += all[partKey(key, i)] ?? '';
+        }
+        if (hash(value) === head.h) out[key] = { value, d: head.d, h: head.h };
+      }
+      return out;
+    }
+
+    // bring in what other computers changed; returns the keys that changed here
+    async function pull(join) {
+      const remote = decode(await area.get(null));
+      const meta = loadMeta(), me = device(), changed = [];
+      const put = (key, value) => {
+        try {
+          if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value);
+        } catch (e) { return false; }
+        changed.push(key);
+        return true;
+      };
+      for (const [key, r] of Object.entries(remote)) {
+        const cur = loadStored(key), h = hash(cur);
+        if (h === r.h) { meta[key] = r.h; continue; }
+        if (!join) {
+          if (r.d === me || meta[key] === r.h) continue; // ours, or already seen: the local edit is newer
+          if (h !== (meta[key] ?? GONE)) {
+            // changed on both sides since they last agreed
+            if (key === 'home:notes' && r.value && cur) {
+              if (put(key, joinNotes(r.value, cur))) meta[key] = r.h;
+            } else meta[key] = r.h; // keep ours; push() sends it
+            continue;
+          }
+        }
+        const value = join && key === 'home:notes' && r.value && cur ? joinNotes(r.value, cur) : r.value;
+        if (join && value === null && CONTENT.has(key) && cur !== null) { meta[key] = r.h; continue; }
+        if (put(key, value)) meta[key] = r.h;
+      }
+      if (join) for (const key of localKeys()) if (!remote[key] && !CONTENT.has(key)) put(key, null);
+      saveMeta(meta);
+      return changed;
+    }
+    // keep every line of both, without repeating what they share
+    function joinNotes(theirs, ours) {
+      const have = new Set(theirs.split('\n').map(l => l.trim()));
+      const extra = ours.split('\n').filter(l => l.trim() && !have.has(l.trim()));
+      return extra.length ? theirs.replace(/\n*$/, '\n') + extra.join('\n') : theirs;
+    }
+
+    const rejected = new Map(); // key → hash that didn't fit; retried once it changes
+    async function push() {
+      const meta = loadMeta(), me = device();
+      const jobs = [];
+      for (const key of new Set([...localKeys(), ...Object.keys(meta)])) {
+        if (!syncable(key)) continue;
+        const v = loadStored(key), h = hash(v);
+        if (h === (meta[key] ?? GONE)) { rejected.delete(key); continue; }
+        if (rejected.get(key) === h) continue;
+        const parts = v === null ? [] : split(v);
+        const items = { [headKey(key)]: { d: me, t: Date.now(), n: parts.length, h } };
+        parts.forEach((p, i) => { items[partKey(key, i)] = p; });
+        jobs.push({ key, h, n: parts.length, items });
+      }
+      if (!jobs.length) return;
+      let sent = jobs;
+      try { await area.set(Object.assign({}, ...jobs.map(j => j.items))); }
+      catch (e) {
+        if (!/quota/i.test(e.message) || /per_(minute|hour)|MAX_WRITE/i.test(e.message)) throw e;
+        // too much in total: send what fits, small things first
+        sent = [];
+        jobs.sort((a, b) => a.n - b.n);
+        for (const j of jobs) {
+          try { await area.set(j.items); sent.push(j); }
+          catch (err) { if (/per_(minute|hour)|MAX_WRITE/i.test(err.message)) throw err; rejected.set(j.key, j.h); }
+        }
+      }
+      // parts left over from a longer earlier value
+      const all = await area.get(null);
+      const stale = Object.keys(all).filter(sk => {
+        const m = /^p\|(.+)\|(\d+)$/.exec(sk);
+        return m && +m[2] >= (all[headKey(m[1])]?.n ?? 0);
+      });
+      if (stale.length) await area.remove(stale);
+      const fresh = loadMeta();
+      for (const j of sent) fresh[j.key] = j.h;
+      saveMeta(fresh);
+    }
+
+    // one operation at a time in this tab
+    let chain = Promise.resolve();
+    const run = fn => (chain = chain.then(fn).then(ok, fail));
+    function ok() {
+      if (!isOn()) return;
+      status.textContent = rejected.size
+        ? `Too big to sync (Chrome allows about 100 KB): ${[...rejected.keys()].map(k => k.slice(5)).join(', ')}. The rest is up to date.`
+        : 'Up to date.';
+    }
+    function fail(e) { status.textContent = 'Sync failed, trying again soon. ' + (e && e.message || ''); }
+
+    // settings are read once at startup, so most changes need a reload; wait
+    // until that can't interrupt anything
+    let reloadDue = false;
+    function maybeReload() {
+      if (!reloadDue) return;
+      const a = document.activeElement;
+      const calm = input.value === '' && (a === input || !isTypingTarget(a))
+        && !settingsEl.classList.contains('open') && !wallModal.classList.contains('open')
+        && document.getElementById('help-overlay').hidden && !document.querySelector('.wg-form:not([hidden]) input:focus');
+      if (calm) location.reload();
+    }
+    function applied(keys) {
+      for (const key of keys) {
+        if (LIVE.has(key)) dispatchEvent(new StorageEvent('storage', { key }));
+        else reloadDue = true;
+      }
+      maybeReload();
+    }
+    const cycle = () => run(async () => {
+      if (!isOn()) return;
+      const keys = await pull(false);
+      await push();
+      applied(keys);
+    });
+    const quickPush = () => { if (isOn()) run(() => (isOn() ? push() : null)); };
+
+    ext.storage.onChanged.addListener((changes, name) => {
+      if (name !== 'sync' || !isOn()) return;
+      const me = device();
+      const heads = Object.entries(changes).filter(([k]) => k.startsWith('k|'));
+      if (heads.some(([, c]) => c.newValue && c.newValue.d !== me)) cycle();
+      // every head gone at once: the synced copy was deleted on another computer
+      else if (heads.length && heads.every(([, c]) => !c.newValue)) {
+        turnOff();
+        status.textContent = 'The synced copy was deleted, so sync is off. Everything here is unchanged.';
+      }
+    });
+    setInterval(() => { if (!document.hidden) { quickPush(); maybeReload(); } }, 4000);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) quickPush(); });
+    addEventListener('pagehide', quickPush);
+
+    function render() {
+      cb.checked = isOn();
+      wipe.hidden = !isOn();
+      choice.hidden = true;
+      if (!isOn()) status.textContent = '';
+    }
+    function turnOff() {
+      try { localStorage.removeItem('home:syncOn'); localStorage.removeItem('home:syncMeta'); } catch (e) { }
+      rejected.clear();
+      reloadDue = false;
+      render();
+    }
+    function turnOn(meta) {
+      saveMeta(meta);
+      store('home:syncOn', '1');
+      render();
+    }
+    cb.addEventListener('change', async () => {
+      if (!cb.checked) { choice.hidden ? turnOff() : render(); return; }
+      status.textContent = 'Checking for a synced setup…';
+      try {
+        const remote = decode(await area.get(null));
+        if (Object.values(remote).some(r => r.value !== null)) {
+          status.textContent = 'You already have a synced setup from another computer.';
+          choice.hidden = false;
+          return;
+        }
+        turnOn({});
+        run(push);
+      } catch (e) { cb.checked = false; fail(e); }
+    });
+    document.getElementById('sync-use').addEventListener('click', () => {
+      if (!confirm('Use the synced setup here? It replaces this computer’s settings. Notes from both are kept.')) return;
+      turnOn({});
+      run(async () => { await pull(true); await push(); location.reload(); });
+    });
+    document.getElementById('sync-replace').addEventListener('click', () => {
+      if (!confirm('Replace the synced setup with this computer’s? Your other computers will switch to it.')) return;
+      run(async () => {
+        // start from what is up there, so push() also clears keys unused here
+        const remote = decode(await area.get(null));
+        turnOn(Object.fromEntries(Object.entries(remote).map(([k, r]) => [k, r.h])));
+        await push();
+      });
+    });
+    wipe.addEventListener('click', () => {
+      if (!confirm('Delete the synced copy and turn sync off? Settings on your computers stay as they are.')) return;
+      turnOff();
+      run(async () => { await area.clear(); status.textContent = 'Synced copy deleted.'; });
+    });
+
+    render();
+    if (isOn()) cycle();
+  })();
+
   /* ---------- More tab: presets, backup (export / import) ---------- */
 
   (function wireData() {
@@ -7638,7 +8708,8 @@ const bgApi = (function background() {
     const exportObj = () => {
       const obj = {};
       try {
-        for (const k of Object.keys(localStorage)) if (k.startsWith('home:')) obj[k] = localStorage.getItem(k);
+        // sync bookkeeping belongs to this computer, not to a backup
+        for (const k of Object.keys(localStorage)) if (k.startsWith('home:') && !SYNC_STATE.has(k)) obj[k] = localStorage.getItem(k);
       } catch (e) { }
       return obj;
     };
@@ -7667,7 +8738,7 @@ const bgApi = (function background() {
       if (!obj || typeof obj !== 'object' || Array.isArray(obj)) { alert('Expected a JSON object of home:* keys.'); return; }
       if (!confirm('Import these settings? Your current settings are overwritten.')) return;
       for (const [k, v] of Object.entries(obj)) {
-        if (!k.startsWith('home:')) continue;
+        if (!k.startsWith('home:') || SYNC_STATE.has(k)) continue;
         try { localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); } catch (e) { }
       }
       location.reload();
@@ -7687,6 +8758,7 @@ const bgApi = (function background() {
     const PRESET_SKIP = new Set([
       'home:presets', 'home:notes', 'home:links', 'home:quotesCustom', 'home:pomo', 'home:searches',
       'home:tabCounts', 'home:wallLast', 'home:wx', 'home:imgtheme', 'home:setTab', 'home:layerOpen',
+      'home:bangs', 'home:countdowns', 'home:clocks', 'home:habits', 'home:ics', 'home:icsCache', 'home:fx', ...SYNC_STATE,
       'home:customThemes', // your own themes are content: a preset never deletes them
     ]);
     const loadPresets = () => {
@@ -7919,6 +8991,16 @@ const bgApi = (function background() {
       const hd = wxDescribe(h.code, true);
       return `<span class="wx-h" title="${escHtml(hd.label)}">${hm(h.t)} ${wxIconSvg(hd.icon, 10)} ${fmtT(h.tempC)}</span>`;
     }).join('');
+    // a reading from yesterday may still be on screen while offline
+    const pad = n => String(n).padStart(2, '0');
+    const now = new Date();
+    const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    const days = (c.days || []).filter(x => x.date >= today).map(x => {
+      const dd = wxDescribe(x.code, true);
+      const name = x.date === today ? 'Today' : new Date(x.date + 'T12:00').toLocaleDateString([], { weekday: 'short' });
+      const rain = x.rain != null ? `${Math.round(x.rain)}%` : '';
+      return `<div class="wx-d" title="${escHtml(dd.label)}${rain ? ` · ${rain} chance of rain` : ''}"><span>${escHtml(name)}</span>${wxIconSvg(dd.icon, 14)}<b>${fmtT(x.max)}</b><span>${fmtT(x.min)}</span><i>${rain}</i></div>`;
+    }).join('');
     const place = c.place || (isFinite(c.lat) ? `${c.lat}, ${c.lon}` : '');
     const detail = 'https://wttr.in/' + encodeURIComponent(place || '');
     pop.innerHTML =
@@ -7926,6 +9008,7 @@ const bgApi = (function background() {
       `<div class="wx-pop-place">${escHtml(place || 'your location')} · updated ${hm(new Date(c.ts).toISOString())}</div>` +
       `<div class="wx-grid">${rows.map(r => `<span>${r[0]}</span><b>${r[1]}</b>`).join('')}</div>` +
       (hours ? `<div class="wx-hourly">${hours}</div>` : '') +
+      (days ? `<div class="wx-days">${days}</div>` : '') +
       `<a class="wx-link" href="${detail}" target="_blank" rel="noopener">detailed forecast ↗</a>`;
   }
   (function wireWxPop() {
@@ -7936,8 +9019,16 @@ const bgApi = (function background() {
       e.stopPropagation();
       const show = pop.hidden;
       pop.hidden = !show;
-      if (show) renderWxPop();
+      if (show) { renderWxPop(); fit(); }
     });
+    // on short windows slide it up over the search box instead of off the page
+    function fit() {
+      pop.style.marginTop = '';
+      const r = pop.getBoundingClientRect();
+      const up = Math.min(r.bottom - innerHeight + 12, r.top - 12);
+      if (up > 0) pop.style.marginTop = -up + 'px';
+    }
+    addEventListener('resize', () => { if (!pop.hidden) fit(); });
     document.addEventListener('click', e => {
       if (!pop.hidden && !pop.contains(e.target) && !wxSeg.contains(e.target)) pop.hidden = true;
     });

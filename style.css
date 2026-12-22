@@ -589,6 +589,10 @@ body.no-pulse .search,
   font: 400 11px/1 var(--font-pixel);
   color: var(--accent);
 }
+.suggest-item .cmd-sym {
+  font: 400 11px/1 var(--font-pixel);
+  color: var(--accent);
+}
 
 /* submit button */
 
@@ -962,6 +966,7 @@ select.set-input option, select.set-input optgroup { background: var(--suggest-b
   cursor: pointer;
   user-select: none;
 }
+.set-check[hidden], .wall-actions[hidden] { display: none; }
 .set-check input {
   appearance: none;
   flex: none;
@@ -1115,7 +1120,9 @@ select.set-input option, select.set-input optgroup { background: var(--suggest-b
 .phase-opts .opt-action { margin-left: auto; border-style: dashed; }
 .phase-opts .opt-action.flashed { color: var(--text); border-color: var(--accent); border-style: solid; }
 
-/* bang cheat sheet (search tab) */
+/* your own bangs + bang cheat sheet (search tab) */
+#bang-key { flex: 0.5; }
+#bang-msg:empty { display: none; }
 .set-bangs {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1134,7 +1141,7 @@ select.set-input option, select.set-input optgroup { background: var(--suggest-b
 }
 .set-bangs .bang-row { display: flex; align-items: center; gap: 7px; min-width: 0; }
 .set-bangs .bang-row span:last-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.set-bangs code {
+.set-bangs code, #bang-list code {
   flex: none;
   min-width: 34px;
   padding: 2px 5px;
@@ -2016,6 +2023,9 @@ body.ink-accent .greeting { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6), 0 1px 12p
   transform: translateX(-50%);
   z-index: 20;
   width: min(320px, 88vw);
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
+  box-sizing: border-box;
   padding: 14px 16px;
   border-radius: 12px;
   border: 1px solid var(--border-strong);
@@ -2067,6 +2077,25 @@ body.ink-accent .greeting { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6), 0 1px 12p
   font: 10.5px/1 var(--font-text);
   color: var(--text-2);
 }
+
+.wx-days {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.wx-d {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  font: 11px/1 var(--font-text);
+  color: var(--text-2);
+}
+.wx-d b { color: var(--text); font-weight: 600; }
+.wx-d i { min-height: 1em; font-size: 9.5px; font-style: normal; color: var(--text-3); }
 
 .wx-link {
   display: inline-block;
@@ -2209,6 +2238,66 @@ body.ink-accent .greeting { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6), 0 1px 12p
 .wg-pomo-btns .wall-btn.active { color: var(--text); border-color: var(--accent); border-style: solid; }
 
 .wg-pomo-done { margin-top: 8px; font: 10.5px/1 var(--font-text); color: var(--text-3); }
+
+/* list widgets: countdown, world clocks, habits, calendar */
+
+.wg-list { display: grid; gap: 9px; }
+.wg-list[hidden], .wg-form[hidden], .wg-form-btns[hidden] { display: none; }
+.wg-row { display: flex; align-items: center; gap: 8px; }
+.wg-row.past { opacity: 0.6; }
+.wg-row-text { flex: 1; min-width: 0; }
+.wg-row-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text); font: 500 12.5px/1.3 var(--font-text); }
+.wg-row-sub { overflow: hidden; text-overflow: ellipsis; color: var(--text-3); font: 400 11px/1.4 var(--font-text); }
+.wg-row .wg-row-sub, .wg-cal-row .wg-row-sub { white-space: nowrap; }
+.wg-row-val { flex: none; color: var(--text); font: 600 13px/1 var(--font-text); font-variant-numeric: tabular-nums; }
+.wg-x {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--text-3);
+  font: 400 14px/1 var(--font-text);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s, color 0.12s;
+}
+.wg-row:hover .wg-x, .wg-habit:hover .wg-x, .wg-x:focus-visible { opacity: 1; }
+.wg-x:hover { color: var(--text); background: var(--hover); }
+@media (hover: none) { .wg-x { opacity: 1; } }
+
+.wg-form { display: grid; gap: 7px; margin-top: 10px; }
+.wg-form .set-input { width: 100%; box-sizing: border-box; color-scheme: light dark; }
+.wg-form-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.wg-err { color: var(--text-2); font: 400 11px/1.4 var(--font-text); }
+.wg-err:empty { display: none; }
+.wg-add { margin-top: 10px; }
+.wg-list + .wg-form:not([hidden]) + .wg-err:not(:empty), .wg-err + .wg-form-btns { margin-top: 9px; }
+
+.wg-habit-head { display: flex; align-items: center; gap: 8px; }
+.wg-habit-head .wg-row-name { flex: 1; min-width: 0; }
+.wg-habit-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 5px; }
+.wg-day {
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--key-bg);
+  color: var(--text-3);
+  font: 500 10.5px/1 var(--font-text);
+  cursor: pointer;
+}
+.wg-day:hover, .wg-day.today { border-color: var(--border-strong); color: var(--text); }
+.wg-day.on { background: var(--accent); border-color: var(--accent); color: var(--submit-fg); }
+.wg-day:focus-visible, .wg-x:focus-visible { outline: 2px solid var(--border-strong); outline-offset: 1px; }
+
+.wg-cal-day { margin-top: 3px; color: var(--text-3); font: 500 11px/1 var(--font-text); }
+.wg-cal-day:first-child { margin-top: 0; }
+.wg-cal-row { display: flex; gap: 10px; }
+.wg-cal-time { flex: none; min-width: 42px; color: var(--text-2); font: 500 12px/1.35 var(--font-text); font-variant-numeric: tabular-nums; }
+.wg-cal-row.now .wg-cal-time { color: var(--accent); font-weight: 700; }
 
 /* focus mode (pomodoro): hide the noisy chrome while working.
    The widget layer stays so the timer stays visible. */
