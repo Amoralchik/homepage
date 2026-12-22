@@ -98,14 +98,20 @@
     <td align="center"><sub><b>Settings</b> — theme, phase, background, motion</sub></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/feat-widgets.png" alt="Widget layer with a bus tracker and good-vibes card"></td>
-    <td valign="middle">
-      <b>Widget layer</b><br>
-      <sub>Press <kbd>W</kbd> for a HUD of small persistent widgets — a quote of the day,
-      Markdown-lite notes, a pomodoro timer, a bus tracker, or your own via
-      <a href="#personal-mods-local-only"><code>mods.js</code></a>. Drag a widget by its
-      header to pin it anywhere on the page. It snaps to a grid and to centre guides.</sub>
-    </td>
+    <td><img src="docs/screenshots/feat-palette.png" alt="Command palette listing themes after typing &gt;theme"></td>
+    <td><img src="docs/screenshots/feat-convert.png" alt="Conversion card showing 50 USD in EUR with the rate date"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><b>Command palette</b> — type <code>&gt;</code> for themes, timer, to-dos, settings</sub></td>
+    <td align="center"><sub><b>Conversions</b> — money, units and time zones</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/feat-forecast.png" alt="Weather details with the next hours and a 7-day forecast"></td>
+    <td><img src="docs/screenshots/feat-widgets.png" alt="Calendar, countdown, notes, world clocks, habits and pomodoro widgets pinned around the search box"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><b>Weather</b> — click the pill for the 7-day forecast</sub></td>
+    <td align="center"><sub><b>Widgets</b> — press <kbd>W</kbd>, pin and drag them anywhere, or add your own via <a href="#personal-mods-local-only"><code>mods.js</code></a></sub></td>
   </tr>
 </table>
 
@@ -157,10 +163,13 @@ Append `?phase=morning` / `day` / `evening` / `night` to preview a phase without
   | `!m` | Maps | `!i` | Images | `!tr` | Translate |
   | `!x` | X | | | | |
 
+- **Your own bangs:** add them in **Settings → Search → Your own bangs** with a key, a name and a URL where `{q}` marks the search term, e.g. `!jira` → `https://example.atlassian.net/issues/?jql=text~"{q}"`. A bang with a built-in's key replaces it. Searches with your own bangs never ask for autocomplete, so terms for a private site aren't sent to Google.
+- **Command palette:** type `>` (or press it anywhere on the page) to run a command: `>cyber` switches theme, `>todo buy milk` adds a to-do to Notes, `>pomodoro` starts the timer, `>settings` jumps to a settings tab. `>` alone lists everything.
 - **Recent searches:** kept locally (never synced). Click into the empty box or press <kbd>↓</kbd> to see them; matching ones float to the top with a clock icon. Remove one with <kbd>×</kbd> or <kbd>Shift</kbd>+<kbd>Delete</kbd>.
 - **Autocomplete:** suggestions after two characters, Google-style. Google and DuckDuckGo use their own APIs, the rest fall back to Google's. Requests are debounced, cached and aborted when superseded; offline, typing still works.
 - **Omnibox behaviour:** URL-shaped input (`github.com`, `localhost:3000`) shows an **OPEN LINK** row — `https://` is added for you.
 - **Instant calculator:** `4+4`, `2^10`, `sqrt(16)`, `15% of 80`, `sin(pi/2)`, `log2(1024)`, `3x4`, `2pi`… A small hand-written parser — nothing is ever `eval`'d.
+- **Conversions:** units (`10 km in mi`, `100 f in c`), currency (`50 usd in eur`, `$20 to £`) and time (`3pm est in cet`, `15:00 in tokyo`, `time in new york`). <kbd>Enter</kbd> copies the result. Exchange rates come from [Frankfurter](https://frankfurter.dev), refreshed at most twice a day; only the rate table is requested, never your amounts.
 - **Tabs & bookmarks** *(extension only)*: matches open tabs (**SWITCH TO TAB**) and bookmarks (**BOOKMARK**), like Chrome's omnibox.
 - **Animated placeholder:** cycles through hint phrases while the box is empty (static under `prefers-reduced-motion`).
 
@@ -254,6 +263,7 @@ A pixel icon and temperature in the time pill, powered by [Open-Meteo](https://o
 - **Location:** *Auto* uses browser geolocation and silently falls back to a coarse IP city lookup; *Pick…* searches Open-Meteo's city index.
 - **In the scenery:** rain streaks with wind, drifting snow, pixel clouds, fog banks and lightning — on every background.
 - **Freeze it:** pin the condition (Clear, Clouds, Rain, Snow, Storm, Fog) and temperature, just like freezing the phase.
+- **Click it** for details: the next hours and a 7-day forecast with highs, lows and the chance of rain.
 - Refreshes every 10 minutes while visible; the last reading is cached so the pill fills in instantly. Works on the hosted demo too.
 
 </details>
@@ -283,8 +293,12 @@ Open the panel with <kbd>W</kbd> (or switch widgets on in **Settings → Widgets
 
 - **Greeting** — a phase-aware line above the search ("Good evening, Ada"); type your name in **Settings → Layout** and it switches on (toggle it under **Show → Greeting**).
 - **Quote** — a quote of the day from the built-in set plus your own (`Author, quote` per line, right under the Quote switch in **Settings → Widgets**); click the card or pick "Next quote" in the right-click menu for another.
-- **Notes** — Markdown-lite: `#`/`##`/`###` headings, `-` bullets and `- [ ]`/`- [x]` checkboxes you can tick straight in the card. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+`1`–`5` prefix the current line while editing.
-- **Pomodoro** — work / short / long sessions (durations in settings), an alarm when a session ends, a **focus mode** that hides the noisy chrome, a countdown in the browser tab's title, and it keeps running across closed tabs.
+- **Notes** — Markdown-lite: `#`/`##`/`###` headings, `-` bullets and `- [ ]`/`- [x]` checkboxes you can tick straight in the card. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+`1`–`5` prefix the current line while editing. Notes save as you type and stay in step across open tabs.
+- **Pomodoro** — work / short / long sessions (durations in settings), an alarm when a session ends, a **focus mode** that hides the noisy chrome, a countdown in the browser tab's title, and it keeps running across closed tabs. In the extension Chrome also **notifies you** when a session ends, even with no Home tab open (switch it off under the Pomodoro widget's settings).
+- **Countdown** — days until (or since) your dates, once or every year.
+- **World clocks** — the time in other cities; type a city, country or abbreviation.
+- **Habits** — tick off the last seven days and keep a streak.
+- **Calendar** — your next events from an ICS link (Google Calendar, Outlook, iCloud, Nextcloud…), including recurring ones, refreshed every 30 minutes. Chrome asks for access to that one site when you connect. Most calendars only work in the installed extension, because they don't let websites read them.
 
 **Clock:** keep it **small** in the info bar or make it **big** above the search — the big one can be a pixel **digital** clock or an **analog** face, with an optional seconds display. Tick **Show another time zone** to run the clock in any zone (the info bar names it). The **More** tab adds a custom browser-**tab title** with a `{time}` placeholder and an **emoji favicon**.
 
@@ -299,6 +313,7 @@ Open the panel with <kbd>W</kbd> (or switch widgets on in **Settings → Widgets
 - **Fonts & custom CSS** — a font picker for the whole page: a curated **Bold** set (Archivo Black, Unbounded, Syne, Anton, Dela Gothic One, Abril Fatface and more, each at its best weight), plus pixel, sans, mono, serif and handwritten families from Google Fonts, your system font, or **any installed font** (Chrome can list them for you). Wide faces are shrunk automatically so labels never get cut. There's also a **Bold text everywhere** switch, an option to keep the pixel font for small labels, and a **Custom CSS** box under **More**.
 - **Custom search engine** (**Search → +Engine**) — any site with a `{q}` URL template joins Google / DuckDuckGo / Perplexity everywhere: the dropdown, <kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd> and providers.
 - **Presets & backup** (**More** tab) — **save your current setup as a named preset** and switch back to it any time (presets leave your notes, links and quotes alone), three starter presets (Midnight, Sunrise, Paper), and a full backup: download / copy every `home:*` key as JSON and import it from a file or pasted text.
+- **Sync** *(extension only, off by default)* — **More → Sync** carries your settings, notes, links and widget data to your other computers through your Chrome profile. Wallpapers, search history and the calendar link stay local. Chrome allows about 100 KB in total. If notes changed on two computers at once, both versions are kept. An unpacked extension needs the same ID on every computer to share data (see [Syncing an unpacked copy](#syncing-an-unpacked-copy)).
 - **Help overlay** — <kbd>?</kbd> lists every shortcut.
 
 </details>
@@ -325,6 +340,7 @@ The gear in the bottom-right opens a tabbed panel — **Look** (UI style, frame 
 | <kbd>Alt</kbd>+<kbd>↑</kbd> / <kbd>↓</kbd> | Switch search engine |
 | <kbd>↑</kbd> / <kbd>↓</kbd> | Move through suggestions |
 | <kbd>Tab</kbd> | Complete a bang |
+| <kbd>></kbd> | Command palette |
 | <kbd>Shift</kbd>+<kbd>Delete</kbd> | Remove a recent search |
 | <kbd>Esc</kbd> | Dismiss suggestions / close panels |
 | <kbd>W</kbd> | Toggle the widget layer |
@@ -334,7 +350,7 @@ The gear in the bottom-right opens a tabbed panel — **Look** (UI style, frame 
 
 ## Privacy & permissions
 
-No accounts and no telemetry. All settings, history and wallpapers stay on your machine.
+No accounts and no telemetry. All settings, history and wallpapers stay on your machine, unless you switch on **Sync**, which stores a copy of your settings and notes in your Chrome profile.
 
 | Permission | Why |
 |---|---|
@@ -342,9 +358,11 @@ No accounts and no telemetry. All settings, history and wallpapers stay on your 
 | `bookmarks` | Quick bar *Bookmarks* mode and bookmark matches in the search box |
 | `favicon` | Reads Chrome's local favicon cache |
 | `storage` | Keeps the local tab/site counts behind *Most used* |
+| `alarms`, `notifications` | Tell you when a pomodoro session ends |
+| Access to one site *(asked when needed)* | Only when you connect a calendar: the site its ICS link is on |
 | `geolocation` | Only when weather location is set to *Auto* — decline and it falls back to an IP city lookup |
 
-The only network calls are search suggestions, Open-Meteo (forecast and city search) and [ipwho.is](https://ipwho.is) (IP fallback).
+The only network calls are Google Fonts, search suggestions, Open-Meteo (forecast and city search), [ipwho.is](https://ipwho.is) (IP fallback), Frankfurter (exchange rates, once you type a currency conversion) and your own calendar link if you connect one.
 
 <details>
 <summary>Autocomplete outside the extension</summary>
@@ -355,12 +373,16 @@ As an installed extension, suggestions load via `fetch` using the manifest's `ho
 
 </details>
 
+### Syncing an unpacked copy
+
+Chrome ties synced data to the extension's ID, and an unpacked extension gets its ID from its folder path. To share data, load it from the same path on each computer, or give every copy the same [`key` in `manifest.json`](https://developer.chrome.com/docs/extensions/reference/manifest/key).
+
 ## Customizing
 
 | What | Where |
 |---|---|
 | Search providers | `PROVIDERS` array in `app.js` (name, letter chip, URL template) |
-| Bangs | `BANGS` array in `app.js` |
+| Bangs | **Settings → Search**, or the built-in `BANGS` array in `app.js` |
 | Placeholder hints | `PLACEHOLDERS` array in `app.js` |
 | Widgets | `WIDGETS` registry in `app.js` — `name`, `blurb`, `mount(body)` returning an optional cleanup |
 | Grid look | `PITCH` / `SIZE` (spacing), `DIM` / `BRIGHT` (colours) in `app.js` |
@@ -399,8 +421,11 @@ The default example tracks a specific stop with **real-time arrivals** from the 
 .
 ├── index.html       # page markup
 ├── style.css        # layout, search box, dropdown, pill, settings
+├── lib.js           # conversions, time zones and the ICS reader (no DOM)
 ├── app.js           # backgrounds, day cycle, search, settings, widgets
-├── background.js    # service worker — counts tab/site usage for "Most used"
+├── background.js    # service worker — "Most used" counts, pomodoro notifications
+├── icons/           # extension icons
+├── tests/           # tests for lib.js — run with: node --test
 ├── manifest.json    # Manifest V3 — makes the folder a load-unpacked extension
 ├── serve.py         # optional dev server with no-cache headers
 ├── THEME.md         # design notes for themes, styles and backgrounds

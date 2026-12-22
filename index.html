@@ -419,6 +419,20 @@
                autocomplete="off" placeholder="https://…/?q={q}" aria-label="Custom search engine URL template" />
       </div>
       <p class="set-note">Put <code>{q}</code> where the query goes (appended at the end when omitted). Clear both fields to remove it.</p>
+      <div class="set-sec">Your own bangs</div>
+      <div class="set-row">
+        <input class="set-input" id="bang-key" type="text" maxlength="17" spellcheck="false"
+               autocomplete="off" placeholder="!key" aria-label="Bang key" />
+        <input class="set-input" id="bang-name" type="text" maxlength="24" spellcheck="false"
+               autocomplete="off" placeholder="name (optional)" aria-label="Bang name" />
+      </div>
+      <div class="set-row">
+        <input class="set-input" id="bang-url" type="text" maxlength="300" spellcheck="false"
+               autocomplete="off" placeholder="https://…/search?q={q}" aria-label="Bang URL template" />
+        <button type="button" class="wall-btn" id="bang-add">Save</button>
+      </div>
+      <p class="set-note" id="bang-msg" role="status"></p>
+      <div class="preset-list" id="bang-list"></div>
       <div class="set-bangs" id="set-bangs"></div>
     </div>
 
@@ -437,6 +451,7 @@
           <label class="pomo-cfg">short <input class="set-input pomo-in" id="pomo-short" type="number" min="1" max="60" value="5" aria-label="Short break minutes" /></label>
           <label class="pomo-cfg">long <input class="set-input pomo-in" id="pomo-long" type="number" min="1" max="120" value="15" aria-label="Long break minutes" /></label>
         </div>
+        <label class="set-check" style="margin-top:10px"><input type="checkbox" id="pomo-notify" /> Notify me when a session ends</label>
       </div>
       <p class="set-note"><b>Pin</b> puts a widget on the page — drag its header to move it anywhere; it stays put when the
         side panel (<span class="key">W</span>) is closed. Widget alerts can be dragged too; lock both below once they’re where you want them.</p>
@@ -551,6 +566,18 @@
       </details>
       <p class="set-note">The backup includes your notes, links and name — treat the file like a password.</p>
 
+      <div id="sync-sec" hidden>
+        <div class="set-sec">Sync</div>
+        <label class="set-check"><input type="checkbox" id="sync-on" /> Sync settings through my Chrome profile</label>
+        <p class="set-note" id="sync-status" role="status"></p>
+        <div class="wall-actions" id="sync-choice" hidden>
+          <button type="button" class="wall-btn" id="sync-use">Use the synced setup</button>
+          <button type="button" class="wall-btn" id="sync-replace">Replace it with this one</button>
+        </div>
+        <p class="set-note">Includes your settings, notes, links and widgets. Wallpapers, search history and the calendar link stay on this computer. Chrome must be signed in with sync on.</p>
+        <button type="button" class="wall-btn" id="sync-wipe" style="margin-top:8px" hidden>Delete the synced copy…</button>
+      </div>
+
       <div class="set-sec">Browser tab</div>
       <label class="set-row">
         <span class="set-name">Title</span>
@@ -617,7 +644,7 @@
   </div>
 
   <footer class="hint">
-    <span class="key">/</span> focus &nbsp;·&nbsp; <span class="key">Enter</span> search &nbsp;·&nbsp; <span class="key">Ctrl Enter</span> new tab &nbsp;·&nbsp; <span class="key">!yt</span> bangs &nbsp;·&nbsp; <span class="key">W</span> widgets &nbsp;·&nbsp; <span class="key">?</span> help
+    <span class="key">/</span> focus &nbsp;·&nbsp; <span class="key">Enter</span> search &nbsp;·&nbsp; <span class="key">Ctrl Enter</span> new tab &nbsp;·&nbsp; <span class="key">!yt</span> bangs &nbsp;·&nbsp; <span class="key">&gt;</span> commands &nbsp;·&nbsp; <span class="key">W</span> widgets &nbsp;·&nbsp; <span class="key">?</span> help
   </footer>
 
   <button class="mod-tab" id="mod-tab" type="button" aria-label="Toggle widget layer" aria-expanded="false">
@@ -652,6 +679,8 @@
         <div class="h-row"><span><span class="key">Enter</span> / <span class="key">Ctrl Enter</span> / <span class="key">Shift Enter</span></span><span>same / new / background tab</span></div>
         <div class="h-row"><span><span class="key">Alt ↑</span> <span class="key">Alt ↓</span> in the box</span><span>switch engine</span></div>
         <div class="h-row"><span><span class="key">!</span> then <span class="key">Tab</span></span><span>complete a bang (!yt …)</span></div>
+        <div class="h-row"><span><span class="key">&gt;</span> then type</span><span>commands: themes, timer, to-dos…</span></div>
+        <div class="h-row"><span><span class="key">50 usd in eur</span></span><span>convert money, units, time zones</span></div>
         <div class="h-row"><span><span class="key">↑</span> <span class="key">↓</span> <span class="key">Enter</span> <span class="key">Esc</span></span><span>walk suggestions</span></div>
         <div class="h-row"><span><span class="key">Shift Del</span> on a recent</span><span>remove it</span></div>
         <div class="h-row"><span><span class="key">W</span></span><span>toggle the widget layer</span></div>
@@ -669,6 +698,7 @@
 
   <div class="ctx-menu" id="ctx-menu" hidden role="menu"></div>
 
+  <script src="lib.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
