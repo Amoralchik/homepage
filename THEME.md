@@ -527,3 +527,86 @@ If the face is still over 12% wider than Inter after that, the body gets
 `.wide-font`: tracking goes to 0, settings labels size to their text, the
 settings tabs wrap to 3 × 2 and single-line names end in an ellipsis. The key-hint
 footer now keeps 64px clear of the corner buttons and wraps, for every font.
+
+---
+
+# 13. One tone in, whole chrome out (2026-12-22)
+
+**Audit:** every style × theme × phase (288 looks) was rendered and ten text
+elements measured in each. 1215 of 2880 pairs were under 4.5:1 and 230 under 3:1
+(the footer hint reached 1.0:1 on evening skies). Causes: themes only recolored
+accents, so text stayed navy/maroon on tinted glass; and the Dark/Bright glass
+rule of §4 had lost to the §2 surface rule on specificity, leaving Dark navy.
+
+**Chrome** (supersedes §2 and the per-theme accent tables): a theme is now one
+line, `--tone`. Two blocks, dark glass and light glass, derive every token from
+it with `oklch(from var(--tone) L min(c, cap) h)`. Lightness steps are fixed, so
+contrast doesn't depend on hue; grays stay gray because `min(c, …)` of 0 is 0.
+`--accent` is the tone pushed to a readable lightness (≥ .72 on dark, ≤ .5 on
+light); `--tone` itself is for fills such as Amochi's hard shadow (`--hit`).
+Image and custom themes only set `--tone`. The `--*-base` variables are gone.
+
+**Dark and Bright hold all day:** Dark uses dark glass and a dark sky in every
+phase, Bright the light ones. Phases still move the sky's brightness.
+
+**Skies:** each built-in theme has authored `skies` (top, horizon, optional grid
+colors, per phase) instead of one hue rotated over Classic's sky, so they have a
+second color at the horizon and none goes neon. Themes without `skies` (Classic,
+Image, custom) tint the base sky. `tintRGB` works in OKLCH with chroma capped
+and tapered near white. Blue moved to a true azure (it rendered periwinkle).
+
+**`pal.light`** marks a light sky. Terminal's scanlines and vignette, Noise's
+vignette, Aurora/Grain blending and Particles/Shooting marks all check it: black
+overlays read as dirt there and additive light bleaches to white.
+
+**Marks:** Paper's moon and sun carry tone by line weight, and both Paper and
+Terminal put a 30% wash behind the disc. Aurora is three folding curtains of
+rays instead of three blobs.
+
+**Footer hint:** always backed by pill glass, since the canvas under it can be
+any brightness; hidden under 620px. Terminal's pill sits on a slab for the same
+reason.
+
+**Adding a theme:** a `THEMES` entry with `skies`, a `--tone` line in style.css,
+and a button in index.html.
+
+---
+
+# 14. Normal, and quieter schemes (2026-12-22)
+
+**Normal** is the theme without a costume: white and gray surfaces, one blue
+accent, a pale gray-blue sky, a warm sun and a stone-gray moon. It adds an
+optional `--base`: when set, surfaces and text derive from it instead of
+`--tone`, so a theme can have neutral glass and a colored accent.
+
+**The colored schemes** were still loud across whole surfaces. Authored skies
+lost about 40% of their chroma by day and 25-32% after dusk, and glass and text
+tints were cut by 35-50%. Color now sits in the accent, sun and moon. The sun no
+longer uses its darkest ramp step, which showed as stray specks on the rim.
+
+---
+
+# 15. Softer mornings and days (2026-12-22)
+
+Morning and day glared next to evening and night. Every theme except Bright now
+uses mid-tone daytime skies (OKLCH lightness .72 to .82 in the morning, .66 to
+.78 at midday; they reached .98) and soft gray glass (`--lt: 0.885`, was near
+white), with text darkened to keep contrast. Bright sets its own `--lt`: it is
+the theme for people who want white. Evening and night are unchanged.
+
+---
+
+# 16. Keeping the canvas cheap (2026-12-22)
+
+The Scene grid is ~11,000 cells on a 1440p window. Repainting them all cost
+20-29 ms a frame in Cloud, Terminal, Editorial and Paper. The rules since:
+
+- **The grid is a layer.** `updateGridLayer` repaints only cells whose
+  brightness step changed. A palette change sweeps through over ~16 frames.
+- **Finishes are baked.** Scanlines and paper grain are built once per size and
+  palette (`drawFinish`), then drawn in one call.
+- **The canvas targets ~60 fps.** Fast screens draw every 2nd-4th refresh. The
+  page itself still runs at the full rate.
+- **`step()` runs only when the grid is visible.**
+- **Cloud's border pulse is stepped** to ~20 updates a second, because each one
+  repaints a large blurred shadow.

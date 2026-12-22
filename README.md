@@ -20,7 +20,7 @@
 
 - **A sky that keeps time** — morning, day, evening and night palettes blend with the local clock; the pixel sun and moon arc across the screen.
 - **6 UI styles** — Amochi (the default, after [amochi.dev](https://amochi.dev)), Cloud, Pixel, Terminal, Editorial and Paper. Each one restyles the page and redraws the sky in its own look: squares, round dots, chunky pixels, ASCII, halftone or engraved lines.
-- **14 backgrounds × 13 themes** — Scene, Aurora, Retro, Lamp, Dither, Halftone (mono or colour), Particles, Solid and more, every one theme- and phase-aware — plus **your own colour themes** and your own **photos and videos** with blur / brightness controls.
+- **14 backgrounds × 14 themes** — Scene, Aurora, Retro, Lamp, Dither, Halftone (mono or colour), Particles, Solid and more, every one theme- and phase-aware — plus **your own colour themes** and your own **photos and videos** with blur / brightness controls.
 - **An omnibox, not just a box** — autocomplete, bangs (`!yt`, `!gh`, …), recent searches, URL detection, an instant calculator, and your open tabs and bookmarks — bring your own engine with a `{q}` URL template.
 - **Live weather** — temperature in the pill (click it for feels-like, humidity, wind, sun times and the next hours) and rain, snow, fog or storms drawn into the scenery, via [Open-Meteo](https://open-meteo.com) with no API key.
 - **Widgets that work** — a greeting that knows your name, a quote of the day, Markdown-lite notes and to-dos, a pomodoro timer with focus mode and a tab-title countdown — pin any widget to the page and drag it wherever you like, snapping to a grid and to guide lines for the page centre and other widgets.
@@ -211,7 +211,7 @@ Pick one in **Settings → Look → Style**. Every theme works with every style.
 | Style | Description |
 |---|---|
 | **Scene** | The default pixel world — flickering grid, twinkling stars, sun and moon |
-| **Aurora** | Drifting light blobs |
+| **Aurora** | Three folding curtains of light |
 | **Grid** | Clean graph paper that drifts slowly, with glowing intersections |
 | **Lamp** | A warm light cone that follows the clock, with dust motes in the beam |
 | **Noise** | Film grain over a slowly breathing light |
@@ -235,7 +235,7 @@ Every background is theme- and phase-aware — except the Lamp, which ignores th
 
 <br>
 
-- **Themes:** Amochi (the default), Classic, Dark, Bright, Cyberpunk, Violet, Red, Amber, Green, Teal, Blue, Rose — each recolours the planet, glow, sky, grid, stars and UI accents while the day cycle keeps running.
+- **Themes:** Amochi (the default), Normal (plain white and gray, blue accent), Classic, Dark, Bright, Cyberpunk, Violet, Red, Amber, Green, Teal, Blue, Rose — each recolours the planet, glow, sky, grid, stars and the whole interface while the day cycle keeps running. Dark stays dark and Bright stays light in every phase.
 - **Custom themes:** **+ New** opens a colour editor with accent, second accent, sky, surface and text. Changes show live. You can name, copy or delete each theme, and save as many as you like. Tick *Use my surface & text colours* to override the phase colours for the panels too.
 - **Image theme:** samples your wallpaper's dominant colour (accent, planet) and a second distinct hue (sun, borders); mostly-gray pictures give a neutral monochrome theme.
 - **Wallpapers:** save up to 5 — pick files (images **and videos**), drag & drop or paste a URL — stored locally in IndexedDB, never synced. Used by **Photo**, **Halftone** and **Dither**; the Look tab adds **blur** and **brightness** sliders.
