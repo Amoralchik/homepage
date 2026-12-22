@@ -76,13 +76,13 @@ const DayCycle = (() => {
 
   const PALETTES = {
     morning: {
-      skyTop: [143, 208, 255], skyBot: [255, 231, 190],
+      skyTop: [125, 171, 205], skyBot: [214, 193, 157],
       gridDim: [152, 192, 236], gridBright: [21, 101, 214],
       sparkle: [255, 255, 255], starA: 0.06,
       sun: true, sunGlow: [255, 214, 130], moon: false,
     },
     day: {
-      skyTop: [96, 186, 255], skyBot: [214, 240, 255],
+      skyTop: [90, 153, 202], skyBot: [165, 187, 200],
       gridDim: [140, 186, 235], gridBright: [18, 98, 214],
       sparkle: [255, 255, 255], starA: 0,
       sun: true, sunGlow: [255, 235, 160], moon: false,
@@ -164,7 +164,10 @@ const DayCycle = (() => {
 
 /* ================= themes ================= */
 /* Each theme recolors the celestial body (planet/sun) and the UI accents;
-   the day/night phases keep controlling sky brightness and sun position. */
+   the day/night phases keep controlling sky brightness and sun position.
+   `skies` is the theme's own sky, painted per phase as [top, horizon] plus
+   optional [grid dim, grid bright]; hue/sat/lum tint everything else. Themes
+   without `skies` (Classic, Image, custom) tint the base phase sky instead. */
 
 const THEMES = {
   classic: {
@@ -173,68 +176,137 @@ const THEMES = {
     sunRamp: ['#ff8f2e', '#ffb03a', '#ffd45e', '#fff2c8'],
     glow: [99, 132, 255],
   },
+  /* normal: no costume. Plain gray-blue air, a warm sun, a stone-gray moon */
+  normal: {
+    hue: 0, sat: 0.35, lum: 1,
+    skies: {
+      morning: ['#8fabc4', '#d3c6b4', '#8193a6', '#40566f'],
+      day: ['#7598b8', '#adbecb', '#6d8499', '#2f4b68'],
+      evening: ['#2b303b', '#75696c', '#5a5d68', '#b9a7a2'],
+      night: ['#131518', '#212429', '#353940', '#8b939f'],
+    },
+    moonRamp: ['#6d7075', '#94979c', '#c3c5c8', '#ececea'],
+    sunRamp: ['#f0b04a', '#f6c464', '#fbd98c', '#fff1cf'],
+    glow: [190, 196, 206],
+  },
   /* dark & bright are the monochrome pair: near-zero saturation drains the
      palette to grayscale while lum sets the mood */
   dark: {
     hue: 0, sat: 0.1, lum: 0.65,
+    skies: {
+      morning: ['#2c2c2e', '#444446', '#4a4a4c', '#b4b4b6'],
+      day: ['#353537', '#525254', '#58585a', '#c2c2c4'],
+      evening: ['#19191a', '#363435', '#3e3e40', '#a0a0a2'],
+      night: ['#050505', '#141415', '#2a2a2c', '#8a8a8c'],
+    },
     moonRamp: ['#161616', '#2e2e2e', '#4d4d4d', '#7a7a7a'],
     sunRamp: ['#333333', '#525252', '#7d7d7d', '#b0b0b0'],
     glow: [110, 110, 110],
   },
   bright: {
     hue: 0, sat: 0.08, lum: 1.2,
-    // the night/evening palettes are too dark to multiply into a white world,
-    // so bright lifts luminance toward white — keyed by phase, because
-    // morning/day are already white and would wash out
-    liftByPhase: { morning: 0.08, day: 0.05, evening: 0.32, night: 0.38 },
+    skies: {
+      morning: ['#eeeeef', '#ffffff', '#d2d2d4', '#77777a'],
+      day: ['#e2e3e5', '#fafafa', '#c8c8ca', '#6c6c6f'],
+      evening: ['#c4c4c8', '#ececec', '#a8a8ac', '#5c5c60'],
+      night: ['#a6a6ab', '#cfcfd3', '#8e8e93', '#f4f4f6'],
+    },
     moonRamp: ['#c9c9c9', '#e0e0e0', '#f2f2f2', '#ffffff'],
-    sunRamp: ['#e9e9e9', '#f3f3f3', '#fafafa', '#ffffff'],
+    sunRamp: ['#a8a8ab', '#c6c6c9', '#e4e4e6', '#ffffff'],
     glow: [240, 240, 240],
   },
   cyberpunk: {
     hue: 75, sat: 1.5, lum: 1.05,
+    skies: {
+      morning: ['#c691b6', '#a7cbd6'],
+      day: ['#b779b3', '#90c0d1'],
+      evening: ['#201035', '#bd5183'],
+      night: ['#0b061b', '#28133c'],
+    },
     moonRamp: ['#14002e', '#6a0dad', '#e0189a', '#00fff0'],
     sunRamp: ['#4a0080', '#e0189a', '#ff6ec7', '#aef6ff'],
     glow: [224, 24, 154],
   },
   violet: {
     hue: 50, sat: 1.25, lum: 1.02,
+    skies: {
+      morning: ['#a79bd2', '#d3bdc8'],
+      day: ['#9486d0', '#bab3cb'],
+      evening: ['#221b41', '#ab7ec1'],
+      night: ['#0b091b', '#1f1a45'],
+    },
     moonRamp: ['#2a1a5e', '#5e2bc8', '#9257f0', '#c9a8ff'],
     sunRamp: ['#3a2373', '#7a4fd0', '#b28aff', '#e2d0ff'],
     glow: [146, 87, 240],
   },
   red: {
     hue: 135, sat: 1.15, lum: 0.95,
+    skies: {
+      morning: ['#cf9489', '#d3c0af'],
+      day: ['#c77c6b', '#ccb1a5'],
+      evening: ['#2e131c', '#cc6d57'],
+      night: ['#12070a', '#341516'],
+    },
     moonRamp: ['#4a120c', '#8f2318', '#d1482e', '#ffb08a'],
     sunRamp: ['#7a1f0f', '#c33a1a', '#f06a2e', '#ffd0a0'],
     glow: [224, 83, 54],
   },
   amber: {
     hue: 183, sat: 0.95, lum: 1.0,
+    skies: {
+      morning: ['#be9f70', '#cbc4a9'],
+      day: ['#b28a4f', '#c2b798'],
+      evening: ['#311f17', '#cf9961'],
+      night: ['#110b07', '#302112'],
+    },
     moonRamp: ['#4a2e08', '#8f5a12', '#d99a2b', '#ffe0a0'],
     sunRamp: ['#7a4a0f', '#c77a17', '#f0a830', '#fff0c8'],
     glow: [240, 170, 60],
   },
   teal: {
     hue: 320, sat: 0.82, lum: 1.0,
+    skies: {
+      morning: ['#7eafac', '#c4c7b0'],
+      day: ['#5ba09f', '#a6beb7'],
+      evening: ['#14272f', '#67a69a'],
+      night: ['#061113', '#173334'],
+    },
     moonRamp: ['#06302e', '#0f6b66', '#22b3a8', '#a8f5ec'],
     sunRamp: ['#0d4a46', '#178a80', '#3cc9bb', '#d0fff8'],
     glow: [50, 200, 185],
   },
   green: {
     hue: 265, sat: 1.1, lum: 1.0,
+    skies: {
+      morning: ['#85b096', '#c6c7a8'],
+      day: ['#67a17e', '#acbea6'],
+      evening: ['#152926', '#86b07d'],
+      night: ['#06100c', '#173126'],
+    },
     moonRamp: ['#0e3324', '#166b47', '#2fa869', '#a8f0c8'],
     sunRamp: ['#1a4d2e', '#2e8b57', '#4bc981', '#d0ffe0'],
     glow: [63, 188, 122],
   },
   blue: {
-    hue: 25, sat: 1.3, lum: 1.05,
+    hue: 354, sat: 1.1, lum: 1.05,
+    skies: {
+      morning: ['#8aa6cc', '#bac7cc'],
+      day: ['#6395cf', '#a7bacd'],
+      evening: ['#131e3a', '#6380bb'],
+      night: ['#050b1a', '#13264c'],
+    },
     moonRamp: ['#0f2a5e', '#1f5ec8', '#3f9af0', '#a8d8ff'],
     sunRamp: ['#1a3a7a', '#2e6bc8', '#5a9af0', '#d0e8ff'],
     glow: [63, 154, 240],
   },
   rose: {
     hue: 105, sat: 1.2, lum: 1.06,
+    skies: {
+      morning: ['#c793a7', '#ccc3b9'],
+      day: ['#c07995', '#c6b1b7'],
+      evening: ['#2e152a', '#d28196'],
+      night: ['#13070f', '#37162a'],
+    },
     moonRamp: ['#4a1330', '#a82660', '#e05a94', '#ffd0e0'],
     sunRamp: ['#6b1a3a', '#d14a7e', '#ff8ab0', '#ffe4ee'],
     glow: [240, 111, 168],
@@ -245,6 +317,12 @@ const THEMES = {
     hue: 217, sat: 0.3, lum: 0.82,
     // light phases lift toward white paper, like the site's light scheme
     liftByPhase: { morning: 0.6, day: 0.66, evening: 0, night: 0 },
+    skies: {
+      morning: ['#a4a69a', '#c5c5bd'],
+      day: ['#929486', '#b7b8af'],
+      evening: ['#121309', '#3f4718'],
+      night: ['#0b0c08', '#1a1c10'],
+    },
     moonRamp: ['#1b1f08', '#5c7410', '#c8ec2c', '#f0ffc0'],
     sunRamp: ['#3a4a0c', '#8fb21a', '#c8ec2c', '#f4ffd0'],
     glow: [200, 236, 44],
@@ -470,35 +548,81 @@ function hslToRgb(h, s, l) {
 // applies the theme's hue/saturation/lightness transform. Chromatic themes
 // anchor every color on their own hue: these palettes are built around a
 // blue family (~215°), and rotating base oranges by a fixed delta dragged
-// them clean off-theme — a "red" evening sunset went mint green. Anchoring
-// keeps sat/lum as multipliers, so phases still differ by brightness.
+// them clean off-theme — a "red" evening sunset went mint green.
+// Done in OKLCH: HSL calls neon green and navy equally light, so the same
+// recipe came out soft in one theme and fluorescent in the next. Here equal
+// lightness looks equal, and chroma is capped so no large surface goes neon.
 const HUE_REF = 215;
+const TINT_MAX_C = 0.16;
+
+function rgbToOklch(r, g, b) {
+  const f = v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+  const R = f(r), G = f(g), B = f(b);
+  const l = Math.cbrt(0.4122214708 * R + 0.5363325363 * G + 0.0514459929 * B);
+  const m = Math.cbrt(0.2119034982 * R + 0.6806995451 * G + 0.1073969566 * B);
+  const s = Math.cbrt(0.0883024619 * R + 0.2817188376 * G + 0.6299787005 * B);
+  const A = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
+  const Bb = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
+  return [0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s, Math.hypot(A, Bb), Math.atan2(Bb, A)];
+}
+
+function oklchToRgb(L, C, h) {
+  const a = C * Math.cos(h), b = C * Math.sin(h);
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const s = (L - 0.0894841775 * a - 1.2914855480 * b) ** 3;
+  const f = v => {
+    v = v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055;
+    return Math.round(Math.max(0, Math.min(1, v)) * 255);
+  };
+  return [
+    f(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
+    f(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
+    f(-0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s),
+  ];
+}
 
 function tintRGB(c, t) {
-  const [h, s, l] = rgbToHsl(c[0], c[1], c[2]);
-  const nh = t.hue ? (HUE_REF + t.hue) % 360 : h;
-  const ns = Math.max(0, Math.min(100, s * t.sat));
-  let nl = Math.max(0, Math.min(100, l * t.lum));
-  if (t.lift) nl += (100 - nl) * t.lift;
-  return hslToRgb(nh, ns, nl);
+  if (!t.hue) {
+    const [h, s, l] = rgbToHsl(c[0], c[1], c[2]);
+    let nl = Math.max(0, Math.min(100, l * t.lum));
+    if (t.lift) nl += (100 - nl) * t.lift;
+    return hslToRgb(h, Math.max(0, Math.min(100, s * t.sat)), nl);
+  }
+  const [L, C] = rgbToOklch(c[0], c[1], c[2]);
+  const hue = rgbToOklch(...hslToRgb((HUE_REF + t.hue) % 360, 85, 55))[2];
+  let nL = Math.min(0.97, L * t.lum);
+  if (t.lift) nL += (0.97 - nL) * t.lift;
+  // near white there is little room for color: taper it, or pale skies clip
+  // to a pure hue (a sand sky turned lemon)
+  return oklchToRgb(nL, Math.min(TINT_MAX_C, C * t.sat, 0.02 + (1 - nL) * 0.6), hue);
 }
 
 // applies the theme transform to a whole phase palette
 function tintPalette(pal, themeKey) {
   const t = THEMES[themeKey] || THEMES.classic;
-  // blend an optional phase-keyed lift the same way palette colors blend,
-  // so the transition between lifted phases stays seamless
+  // phase-keyed values (lift, skies) blend into the next phase with the same
+  // k the base palette uses, so the transition stays seamless
+  const k = pal.k || 0;
   let tt = t;
   if (t.liftByPhase && pal.phase) {
     const a = t.liftByPhase[pal.phase] ?? 0;
     const b = t.liftByPhase[pal.next] ?? 0;
-    tt = { ...t, lift: a + (b - a) * (pal.k || 0) };
+    tt = { ...t, lift: a + (b - a) * k };
   }
   const out = { ...pal };
   for (const key of ['skyTop', 'skyBot', 'gridDim', 'gridBright', 'sparkle', 'sunGlow']) {
     out[key] = tintRGB(pal[key], tt);
   }
+  if (t.skies && pal.phase) {
+    const a = t.skies[pal.phase], b = t.skies[pal.next] || a;
+    ['skyTop', 'skyBot', 'gridDim', 'gridBright'].forEach((key, i) => {
+      if (a[i] && b[i]) out[key] = DayCycle.lerpColor(hexToRgb(a[i]), hexToRgb(b[i]), k);
+    });
+  }
   out.star = tintRGB([150, 175, 255], tt);
+  // a light sky: additive glows and white dust need another treatment on it
+  out.light = (rgbToOklch(...out.skyTop)[0] + rgbToOklch(...out.skyBot)[0]) / 2 > 0.62;
   return out;
 }
 
@@ -678,6 +802,7 @@ const bgApi = (function background() {
 
   let gridSprites = [], starSpr = null;
   function buildColorCache() {
+    gridSweep = 0;
     colorCache = [];
     gridSprites = [];
     spriteMemo = new Map();
@@ -719,6 +844,7 @@ const bgApi = (function background() {
         o[i] = target[i];
       }
     }
+    buildGridLayer();
   }
 
   function buildStars() {
@@ -774,7 +900,8 @@ const bgApi = (function background() {
           lvl = dist < R * 0.62 ? 3 : dist < R - 1.6 ? 2 : 1;
         }
         if (Math.random() < 0.08) lvl += Math.random() < 0.5 ? -1 : 0; // light dither
-        lv[y * RES + x] = Math.max(0, Math.min(ramp.length - 1, lvl));
+        // the sun has no craters: its darkest step only ever read as stray dirt
+        lv[y * RES + x] = Math.max(craters ? 0 : 1, Math.min(ramp.length - 1, lvl));
       }
     }
     return renderDisc(lv, ramp);
@@ -804,6 +931,16 @@ const bgApi = (function background() {
     o.textBaseline = 'middle';
     o.font = `700 ${CELL + 1}px ${MONO}`;
     const DISC_GLYPHS = ['.', '+', '#', '@'];
+    // thin marks (characters, engraved lines) get a tint wash behind them, or
+    // the moon and sun dissolve into the sky
+    if (ST.mark === 'glyph' || ST.mark === 'dash') {
+      o.globalAlpha = 0.3;
+      o.fillStyle = ramp[1];
+      o.beginPath();
+      o.arc(off.width / 2, off.height / 2, 13 * CELL, 0, Math.PI * 2);
+      o.fill();
+      o.globalAlpha = 1;
+    }
     for (let i = 0; i < lv.length; i++) {
       const l = lv[i];
       if (l < 0) continue;
@@ -822,8 +959,9 @@ const bgApi = (function background() {
           o.fill();
           break;
         case 'dash': {
-          const len = CELL * (0.45 + 0.18 * l);
-          o.fillRect(x + (CELL - len) / 2, y + CELL / 2 - 1, len, 2);
+          // engraving: tone is carried by line weight, so highlights swell
+          const len = CELL * (0.55 + 0.15 * l), th = 2 + l * 1.3;
+          o.fillRect(x + (CELL - len) / 2, y + (CELL - th) / 2, len, th);
           break;
         }
       }
@@ -884,60 +1022,110 @@ const bgApi = (function background() {
 
   // the style's finish over everything: CRT scanlines + vignette for
   // Terminal, a fixed paper grain for Editorial and Paper
-  let grainTex = null;
+  // baked once per size and palette: per frame it is one fill
+  let finish = null, finishKey = '';
   function drawFinish() {
-    if (ST.post === 'scan') {
-      ctx.fillStyle = 'rgba(0,0,0,0.16)';
-      for (let y = 0; y < H; y += 3) ctx.fillRect(0, y, W, 1);
-      const v = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.78);
-      v.addColorStop(0, 'rgba(0,0,0,0)');
-      v.addColorStop(1, 'rgba(0,0,0,0.32)');
-      ctx.fillStyle = v;
-      ctx.fillRect(0, 0, W, H);
-    } else if (ST.post === 'grain') {
-      if (!grainTex) {
-        grainTex = document.createElement('canvas');
-        grainTex.width = grainTex.height = 180;
-        const gc = grainTex.getContext('2d');
-        const img = gc.createImageData(180, 180);
+    if (!ST.post) return;
+    const key = [ST.post, canvas.width, canvas.height, pal.light, pal.light ? pal.gridBright : ''].join('|');
+    if (finishKey !== key) {
+      finishKey = key;
+      const c = document.createElement('canvas');
+      const f = c.getContext('2d');
+      if (ST.post === 'scan') {
+        const rs = renderScale();
+        c.width = canvas.width; c.height = canvas.height;
+        f.scale(rs, rs);
+        // full CRT on dark skies; on light ones black scanlines just look dirty
+        f.fillStyle = pal.light ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.16)';
+        for (let y = 0; y < H; y += 3) f.fillRect(0, y, W, 1);
+        const v = f.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.78);
+        v.addColorStop(0, 'rgba(0,0,0,0)');
+        v.addColorStop(1, pal.light ? rgba(pal.gridBright, 0.12) : 'rgba(0,0,0,0.32)');
+        f.fillStyle = v;
+        f.fillRect(0, 0, W, H);
+        finish = c;
+      } else {
+        c.width = c.height = 180;
+        const img = f.createImageData(180, 180);
         for (let i = 0; i < img.data.length; i += 4) {
           const v = 128 + (Math.random() - 0.5) * 110;
           img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
           img.data[i + 3] = 255;
         }
-        gc.putImageData(img, 0, 0);
+        f.putImageData(img, 0, 0);
+        finish = ctx.createPattern(c, 'repeat');
       }
-      ctx.globalCompositeOperation = 'overlay';
-      ctx.globalAlpha = ST.grain || 0.07;
-      for (let x = 0; x < W; x += 180) for (let y = 0; y < H; y += 180) ctx.drawImage(grainTex, x, y);
-      ctx.globalAlpha = 1;
-      ctx.globalCompositeOperation = 'source-over';
     }
+    if (ST.post === 'scan') { ctx.drawImage(finish, 0, 0, W, H); return; }
+    ctx.globalCompositeOperation = 'overlay';
+    ctx.globalAlpha = ST.grain || 0.07;
+    ctx.fillStyle = finish;
+    ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  // The flickering grid lives on its own layer. A 1440p window has ~11,000
+  // cells but only a few percent change brightness step in any frame, so just
+  // those are repainted and the layer goes to the screen as one image.
+  let gridLayer = null, gridCtx = null, gridLevels = null;
+  let gridSweep = Infinity; // next row still showing the previous palette
+  function buildGridLayer() {
+    const rs = renderScale();
+    gridLayer = gridLayer || document.createElement('canvas');
+    // whole cells in whole device pixels: neighbours never share a pixel, so
+    // clearing one can't leave a seam in the next at 125% or 150% zoom
+    gridLayer.width = Math.round(cols * PITCH * rs);
+    gridLayer.height = Math.round(rows * PITCH * rs);
+    gridCtx = gridLayer.getContext('2d');
+    gridLevels = new Uint8Array(cols * rows); // 0 = empty, which it now is
+    gridSweep = Infinity;
+  }
+
+  function updateGridLayer(t) {
+    const rs = renderScale();
+    const SQ = ST.mark === 'square';
+    const half = (PITCH - SIZE) / 2;
+    // cells near the cursor or a ripple ring glow brighter
+    const rippling = ripples.length > 0;
+    const live = pointer.k > 0.01 || rippling;
+    const pr0 = Math.floor((pointer.y - POINTER_R) / PITCH), pr1 = Math.ceil((pointer.y + POINTER_R) / PITCH);
+    const pc0 = Math.floor((pointer.x - POINTER_R) / PITCH), pc1 = Math.ceil((pointer.x + POINTER_R) / PITCH);
+    // a palette change repaints every cell: spread it over a few frames
+    const sweepEnd = gridSweep + (reduced ? rows : Math.ceil(rows / 16));
+    for (let r = 0; r < rows; r++) {
+      const rowLive = live && (rippling || (r >= pr0 && r <= pr1));
+      const force = r >= gridSweep && r < sweepEnd;
+      const y0 = Math.round(r * PITCH * rs), ch = Math.round((r + 1) * PITCH * rs) - y0;
+      for (let c = 0; c < cols; c++) {
+        const i = r * cols + c;
+        let v = o[i];
+        if (rowLive && (rippling || (c >= pc0 && c <= pc1))) {
+          v = Math.min(1, v + boostAt(c * PITCH + PITCH / 2, r * PITCH + PITCH / 2, t));
+        }
+        const lv = v < 0.02 ? 0 : Math.round(v * (LEVELS - 1));
+        if (lv === gridLevels[i] && !force) continue;
+        const was = gridLevels[i];
+        gridLevels[i] = lv;
+        const x0 = Math.round(c * PITCH * rs), cw = Math.round((c + 1) * PITCH * rs) - x0;
+        if (was) gridCtx.clearRect(x0, y0, cw, ch);
+        if (!lv) continue;
+        if (SQ) {
+          const s = Math.max(1, Math.round(SIZE * rs)), h = Math.round(half * rs);
+          gridCtx.fillStyle = colorCache[lv];
+          gridCtx.fillRect(x0 + h, y0 + h, s, s);
+        } else gridCtx.drawImage(gridSprites[lv], x0, y0, cw, ch);
+      }
+    }
+    gridSweep = sweepEnd >= rows ? Infinity : sweepEnd;
   }
 
   function drawScene(t) {
-    // grid squares — cells near the cursor or a ripple ring glow brighter
     const half = (PITCH - SIZE) / 2;
     const SQ = ST.mark === 'square';
     if (!SQ) ctx.imageSmoothingEnabled = true;
-    const live = pointer.k > 0.01 || ripples.length > 0;
-    const pr0 = Math.floor((pointer.y - POINTER_R) / PITCH), pr1 = Math.ceil((pointer.y + POINTER_R) / PITCH);
-    const pc0 = Math.floor((pointer.x - POINTER_R) / PITCH), pc1 = Math.ceil((pointer.x + POINTER_R) / PITCH);
-    for (let r = 0; r < rows; r++) {
-      const y = r * PITCH;
-      const rowLive = live && (ripples.length > 0 || (r >= pr0 && r <= pr1));
-      for (let c = 0; c < cols; c++) {
-        let v = o[r * cols + c];
-        if (rowLive && (ripples.length > 0 || (c >= pc0 && c <= pc1))) {
-          v = Math.min(1, v + boostAt(c * PITCH + PITCH / 2, y + PITCH / 2, t));
-        }
-        if (v < 0.02) continue;
-        if (SQ) {
-          ctx.fillStyle = colorCache[Math.round(v * (LEVELS - 1))];
-          ctx.fillRect(c * PITCH + half, y + half, SIZE, SIZE);
-        } else ctx.drawImage(gridSprites[Math.round(v * (LEVELS - 1))], c * PITCH, y, PITCH, PITCH);
-      }
-    }
+    updateGridLayer(t);
+    ctx.drawImage(gridLayer, 0, 0, gridLayer.width / renderScale(), gridLayer.height / renderScale());
 
     // twinkling plus-stars and dots
     if (pal.starA > 0.01) {
@@ -1113,7 +1301,9 @@ const bgApi = (function background() {
       const a = (s.base + (1 - s.base) * Math.pow(Math.max(0, Math.sin(t / 1000 * s.w + s.ph)), 3)) * pal.starA * factor;
       if (!SQ) {
         ctx.globalAlpha = +a.toFixed(3);
-        ctx.drawImage(starSpr.dot, s.x, s.y, PITCH, PITCH);
+        // round marks fill their cell: at full size a star reads as a ball
+        const d = ST.mark === 'blob' || ST.mark === 'ink' ? PITCH * 0.45 : PITCH;
+        ctx.drawImage(starSpr.dot, s.x + (PITCH - d) / 2, s.y + (PITCH - d) / 2, d, d);
         ctx.globalAlpha = 1;
         continue;
       }
@@ -1122,29 +1312,59 @@ const bgApi = (function background() {
     }
   }
 
+  // colored light over the sky: additive on dark skies, but on light ones
+  // 'lighter' only bleaches to white, so there the colors are laid on plainly
+  const lightOp = () => (pal.light ? 'source-over' : 'lighter');
+  // a multi-hue set for the current theme. Chromatic themes anchor every color
+  // on one hue; fanning it out keeps the blobs and ribbons distinguishable.
+  function themeFan(cols) {
+    const t = THEMES[themeKey] || THEMES.classic;
+    const fan = [-26, 30, 0, 52];
+    return cols.map((c, i) => tintRGB(c, t.hue ? { ...t, hue: (t.hue + fan[i % 4] + 360) % 360 || 360 } : t));
+  }
+
+  /* aurora — three curtains of light: each a run of vertical rays with a
+     bright lower hem fading upward, folding slowly on layered sines */
   function drawAurora(t) {
     drawStarsFaint(t, 0.6);
-    // one aurora color set per theme, cached until the theme changes
+    // one color set per theme, as ray sprites, cached until the theme changes
     if (modeState.auroraFor !== themeKey) {
       modeState.auroraFor = themeKey;
-      modeState.auroraCols = [
-        tintRGB([64, 224, 160], THEMES[themeKey]),
-        tintRGB([120, 96, 255], THEMES[themeKey]),
-        tintRGB([36, 160, 255], THEMES[themeKey]),
-      ];
+      modeState.auroraRays = themeFan([[64, 224, 160], [120, 96, 255], [36, 160, 255]]).map(c => {
+        const spr = document.createElement('canvas');
+        spr.width = 1; spr.height = 128;
+        const sc = spr.getContext('2d');
+        const g = sc.createLinearGradient(0, 0, 0, 128);
+        g.addColorStop(0, rgba(c, 0));
+        g.addColorStop(0.45, rgba(c, 0.28));
+        g.addColorStop(0.84, rgba(c, 1));
+        g.addColorStop(1, rgba(c, 0));
+        sc.fillStyle = g;
+        sc.fillRect(0, 0, 1, 128);
+        return spr;
+      });
     }
-    ctx.globalCompositeOperation = 'lighter';
-    modeState.auroraCols.forEach((c, i) => {
+    const T = t / 1000;
+    const step = ST.mark === 'blob' ? 4 : Math.max(6, PITCH / 2);
+    const gain = pal.light ? 0.34 : 0.3;
+    ctx.globalCompositeOperation = lightOp();
+    ctx.imageSmoothingEnabled = true;
+    modeState.auroraRays.forEach((spr, i) => {
       const ph = i * 2.1;
-      const x = W * (0.25 + 0.25 * i) + Math.sin(t / 9000 + ph) * W * 0.12;
-      const y = H * (0.30 + 0.08 * Math.sin(t / 7000 + ph * 1.7));
-      const r = Math.min(W, H) * (0.42 + 0.06 * Math.sin(t / 6000 + ph));
-      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-      g.addColorStop(0, rgba(c, 0.15));
-      g.addColorStop(1, rgba(c, 0));
-      ctx.fillStyle = g;
-      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+      for (let x = 0; x < W; x += step) {
+        const u = x / W * 6.28;
+        const fold = Math.sin(u * 0.9 + T * 0.11 + ph) + 0.5 * Math.sin(u * 2.3 - T * 0.17 + ph * 1.7);
+        const ray = 0.72 + 0.28 * Math.sin(u * 13 + fold * 5 + T * 0.35 + ph);
+        const body = 0.5 + 0.5 * Math.sin(u * 0.7 - T * 0.08 + ph * 2.3); // where this curtain is lit
+        const a = gain * ray * body;
+        if (a < 0.01) continue;
+        const hem = H * (0.36 + 0.09 * i + 0.07 * fold);
+        const h = H * (0.34 + 0.08 * ray);
+        ctx.globalAlpha = a;
+        ctx.drawImage(spr, x, hem - h, step, h);
+      }
     });
+    ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
   }
 
@@ -1305,7 +1525,7 @@ const bgApi = (function background() {
     ctx.fillRect(0, 0, W, H);
     const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.8);
     vg.addColorStop(0, 'rgba(0,0,0,0)');
-    vg.addColorStop(1, 'rgba(0,0,0,0.28)');
+    vg.addColorStop(1, pal.light ? rgba(pal.gridBright, 0.14) : 'rgba(0,0,0,0.28)');
     ctx.fillStyle = vg;
     ctx.fillRect(0, 0, W, H);
     const ox = reduced ? 0 : Math.floor(Math.random() * n.width);
@@ -1319,6 +1539,8 @@ const bgApi = (function background() {
 
   /* particles — rising dust that links into faint constellations when motes
      drift close, and reaches toward the cursor */
+  // small bright marks: white-ish on dark skies, the grid's ink on light ones
+  const dust = () => (pal.light ? pal.gridBright : pal.sparkle);
   function drawParticles(t, dt) {
     const parts = modeState.parts;
     for (const p of parts) {
@@ -1339,19 +1561,19 @@ const bgApi = (function background() {
         if (dx > LINK || dx < -LINK || dy > LINK || dy < -LINK) continue;
         const d = Math.hypot(dx, dy);
         if (d >= LINK) continue;
-        ctx.strokeStyle = rgba(pal.sparkle, +((1 - d / LINK) * 0.16).toFixed(3));
+        ctx.strokeStyle = rgba(dust(), +((1 - d / LINK) * 0.16).toFixed(3));
         ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
       }
       if (pointer.k > 0.01) {
         const d = Math.hypot(a.x - pointer.x, a.y - pointer.y);
         if (d < POINTER_R * 1.2) {
-          ctx.strokeStyle = rgba(pal.sparkle, +((1 - d / (POINTER_R * 1.2)) * 0.35 * pointer.k).toFixed(3));
+          ctx.strokeStyle = rgba(dust(), +((1 - d / (POINTER_R * 1.2)) * 0.35 * pointer.k).toFixed(3));
           ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(pointer.x, pointer.y); ctx.stroke();
         }
       }
     }
     ctx.setLineDash([]);
-    for (const p of parts) blot(p.x, p.y, p.r * 2, pal.sparkle, p.a, '*');
+    for (const p of parts) blot(p.x, p.y, p.r * 2, dust(), p.a, '*');
   }
 
   function drawRetro(t) {
@@ -1433,7 +1655,7 @@ const bgApi = (function background() {
     // dense starfield backdrop
     for (const s of modeState.shootStars) {
       const tw = 0.35 + 0.65 * Math.abs(Math.sin(t / 1000 * s.w + s.ph));
-      blot(s.x, s.y, s.r, pal.star, +(s.a * tw).toFixed(3), s.r > 2 ? '*' : '.');
+      blot(s.x, s.y, s.r, pal.light ? pal.gridBright : pal.star, +(s.a * tw).toFixed(3), s.r > 2 ? '*' : '.');
     }
     if (!modeState.meteor && Math.random() < (dt / 1000) * 0.3) {
       const fromLeft = Math.random() < 0.5;
@@ -1453,8 +1675,8 @@ const bgApi = (function background() {
     const tailY = m.y - m.vy / Math.hypot(m.vx, m.vy) * len;
     const fade = Math.min(1, m.life / 500);
     const g = ctx.createLinearGradient(m.x, m.y, tailX, tailY);
-    g.addColorStop(0, rgba(pal.sparkle, 0.9 * fade));
-    g.addColorStop(1, rgba(pal.sparkle, 0));
+    g.addColorStop(0, rgba(dust(), 0.9 * fade));
+    g.addColorStop(1, rgba(dust(), 0));
     ctx.strokeStyle = g;
     ctx.lineWidth = 1.6 * HAIR;
     ctx.lineCap = ST.mark === 'blob' ? 'round' : 'butt';
@@ -1471,21 +1693,16 @@ const bgApi = (function background() {
     // vivid drifting blobs, like a living gradient wallpaper
     if (modeState.grainFor !== themeKey) {
       modeState.grainFor = themeKey;
-      modeState.grainCols = [
-        tintRGB([255, 110, 170], THEMES[themeKey]),
-        tintRGB([110, 150, 255], THEMES[themeKey]),
-        tintRGB([255, 200, 110], THEMES[themeKey]),
-        tintRGB([120, 230, 200], THEMES[themeKey]),
-      ];
+      modeState.grainCols = themeFan([[255, 110, 170], [110, 150, 255], [255, 200, 110], [120, 230, 200]]);
     }
-    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalCompositeOperation = lightOp();
     modeState.grainCols.forEach((c, i) => {
       const ph = i * 1.7;
       const x = W * (0.2 + 0.2 * i) + Math.sin(t / 7000 + ph) * W * 0.16;
       const y = H * (0.3 + 0.1 * Math.sin(t / 5200 + ph * 1.4));
       const r = Math.min(W, H) * (0.38 + 0.08 * Math.sin(t / 4500 + ph));
       const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-      g.addColorStop(0, rgba(c, 0.30));
+      g.addColorStop(0, rgba(c, pal.light ? 0.5 : 0.3));
       g.addColorStop(1, rgba(c, 0));
       ctx.fillStyle = g;
       ctx.fillRect(x - r, y - r, r * 2, r * 2);
@@ -1966,8 +2183,14 @@ const bgApi = (function background() {
     const w = 150 + Math.random() * 70, h = 80;
     const c = document.createElement('canvas');
     const PAD = 52; // room for the edge puffs, so nothing is clipped flat
-    c.width = Math.ceil(w) + PAD * 2; c.height = h + PAD;
+    // built at device resolution and drawn 1:1, so thin hatch lines aren't
+    // resampled (a 1px line at 125% zoom flickers between 1 and 2 pixels)
+    const dpr = renderScale();
+    const cw = Math.ceil(w) + PAD * 2, chh = h + PAD;
+    c.width = Math.ceil(cw * dpr); c.height = Math.ceil(chh * dpr);
+    c.cssW = c.width / dpr; c.cssH = c.height / dpr;
     const o = c.getContext('2d');
+    o.scale(dpr, dpr);
     if (k === 'glyph') {
       // rows of shade characters, narrow on top like the pixel cloud
       o.fillStyle = '#ffffff';
@@ -1997,17 +2220,18 @@ const bgApi = (function background() {
     const blob = document.createElement('canvas');
     blob.width = c.width; blob.height = c.height;
     const bo = blob.getContext('2d');
+    bo.scale(dpr, dpr);
     bo.fillStyle = '#ffffff';
     for (const [x, y, r] of circles) { bo.beginPath(); bo.arc(x, y, r, 0, Math.PI * 2); bo.fill(); }
     const baseY = h * 0.7, baseH = Math.min(circles[0][2], circles[n - 1][2]);
     bo.fillRect(circles[0][0], baseY, circles[n - 1][0] - circles[0][0], baseH);
     if (k === 'blob') {
-      o.drawImage(blob, 0, 0);
+      o.drawImage(blob, 0, 0, c.cssW, c.cssH);
       return c;
     }
     if (k === 'ink') {
       // outline only: the shape minus a slightly shrunken copy
-      o.drawImage(blob, 0, 0);
+      o.drawImage(blob, 0, 0, c.cssW, c.cssH);
       o.globalCompositeOperation = 'destination-out';
       for (const [x, y, r] of circles) { o.beginPath(); o.arc(x, y, Math.max(2, r - 1.6), 0, Math.PI * 2); o.fill(); }
       o.fillRect(circles[0][0], baseY - 1, circles[n - 1][0] - circles[0][0], baseH - 1.6);
@@ -2015,8 +2239,11 @@ const bgApi = (function background() {
       return c;
     }
     // dash: horizontal engraving hatch inside the shape
+    // rows snapped to whole device pixels so every line has the same weight
+    o.setTransform(1, 0, 0, 1, 0, 0);
     o.fillStyle = '#ffffff';
-    for (let y = 1; y < c.height; y += 4) o.fillRect(0, y, c.width, 1);
+    const lw = Math.max(1, Math.round(dpr));
+    for (let y = 1; y < chh; y += 4) o.fillRect(0, Math.round(y * dpr), c.width, lw);
     o.globalCompositeOperation = 'destination-in';
     o.drawImage(blob, 0, 0);
     o.globalCompositeOperation = 'source-over';
@@ -2114,9 +2341,12 @@ const bgApi = (function background() {
     } else if (wxFx === 'clouds') {
       for (const c of wxClouds) {
         c.x += (c.sp * dt) / 1000;
-        if (c.x > W + 10) c.x = -c.img.width - Math.random() * 80;
+        const iw = c.img.cssW || c.img.width, ih = c.img.cssH || c.img.height;
+        if (c.x > W + 10) c.x = -iw - Math.random() * 80;
         ctx.globalAlpha = c.a;
-        ctx.drawImage(c.img, Math.round(c.x), Math.round(c.y));
+        // snap to device pixels so the sprite maps 1:1 and never resamples
+        const s = renderScale();
+        ctx.drawImage(c.img, Math.round(c.x * s) / s, Math.round(c.y * s) / s, iw, ih);
       }
       ctx.globalAlpha = 1;
     } else if (wxFx === 'fog') {
@@ -2170,19 +2400,27 @@ const bgApi = (function background() {
     ctx.restore();
   }
 
-  let raf = null, last = 0;
+  // Everything here drifts slowly, so ~60 fps is plenty: on a 120-240 Hz
+  // screen draw every 2nd-4th refresh, an even divisor so motion stays regular.
+  let raf = null, last = 0, prevTick = 0, tickMs = 16.7, skipped = 0;
   function frame(now) {
+    raf = requestAnimationFrame(frame);
+    const tick = now - prevTick;
+    prevTick = now;
+    if (tick > 2 && tick < 40) tickMs += (tick - tickMs) * 0.05;
+    if (++skipped < Math.round(1000 / tickMs / 60)) return;
+    skipped = 0;
     const dt = Math.min(now - last, 100);
     last = now;
-    step(dt);
+    // only the scene shows the grid (Photo falls back to it with no wallpaper)
+    if (bgMode === 'scene' || (bgMode === 'photo' && !modeState.photo)) step(dt);
     draw(now, dt);
-    raf = requestAnimationFrame(frame);
   }
 
   function start() {
     if (reduced) { draw(0); return; } // rest at static dim pattern
     cancelAnimationFrame(raf);
-    last = performance.now();
+    last = prevTick = performance.now();
     raf = requestAnimationFrame(frame);
   }
 
@@ -2214,6 +2452,7 @@ const bgApi = (function background() {
     buildModeExtras();
     buildWeather();
     buildColorCache();
+    gridSweep = Infinity; // the layer is new and empty: nothing old to sweep
     start();
   }
 
@@ -2235,10 +2474,13 @@ const bgApi = (function background() {
       resize();
     },
     setPalette(nextPal, nextSun, nextMoon) {
+      // this runs every 30 s, but away from phase edges nothing has changed
+      const look = p => [p.gridDim, p.gridBright, p.star, p.sparkle].join('|');
+      const same = colorCache.length && look(pal) === look(nextPal);
       pal = nextPal;
       sunAt = nextSun;
       moonAt = nextMoon;
-      buildColorCache();
+      if (!same) buildColorCache();
       if (bgMode === 'lamp') buildLamp();
       if (reduced) draw(0);
     },
@@ -6420,7 +6662,9 @@ const bgApi = (function background() {
     if (!el) return;
     const words = { morning: 'Good morning', day: 'Good afternoon', evening: 'Good evening', night: 'Good night' };
     const name = (loadStored('home:greet') || '').trim();
-    const phase = DayCycle.current(new Date(), forcedPhase()).name;
+    // always the real time of day: a forced Phase only changes the sky,
+    // it shouldn't make the page say "Good night" at noon
+    const phase = DayCycle.current(new Date()).name;
     const word = words[phase] || 'Hello';
     el.textContent = name ? `${word}, ${name}` : word;
     el.hidden = !loadShow().greeting; // Layout → Show → Greeting
@@ -6511,8 +6755,8 @@ const bgApi = (function background() {
           if (n) {
             const L = lum / n;
             // hysteresis so a drifting photo doesn't flip the ink back and forth
-            if (L > 0.62) inkAuto = 'dark';
-            else if (L < 0.5) inkAuto = 'light';
+            if (L > 0.54) inkAuto = 'dark';
+            else if (L < 0.46) inkAuto = 'light';
           }
         } catch (e) { /* tainted canvas (cross-origin wallpaper): keep the last pick */ }
       }

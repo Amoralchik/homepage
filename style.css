@@ -9,37 +9,30 @@
 body[data-phase="night"] {
   --bg: #050a18;
   --panel: rgba(9, 16, 36, 0.82);
-  --panel-base: rgba(9, 16, 36, 0.82);
   --suggest-bg: rgba(7, 13, 30, 0.97);
-  --suggest-bg-base: rgba(7, 13, 30, 0.97);
   --border: rgba(104, 133, 240, 0.22);
   --border-strong: rgba(120, 148, 255, 0.45);
   --edge: rgba(2, 6, 20, 0.5);
-  --edge-base: rgba(2, 6, 20, 0.5);
   --text: #d7e0fb;
   --text-2: #8fa0d4;
-  --text-3: #6875a6;
+  --text-3: #8592c6;
   --accent: #6c8cff;
   --halo1: rgba(43, 72, 190, 0.14);
   --halo2: rgba(90, 120, 235, 0.10);
   --hover: rgba(96, 126, 230, 0.13);
-  --hover-base: rgba(96, 126, 230, 0.13);
   --chip-bg: rgba(108, 140, 255, 0.16);
-  --chip-bg-base: rgba(108, 140, 255, 0.16);
   --chip-fg: #aebbe8;
   --submit-bg: #22305e;
   --submit-bg-hover: #2b3d78;
   --submit-fg: #c6d2ff;
   --pill-bg: rgba(8, 15, 34, 0.7);
-  --pill-bg-base: rgba(8, 15, 34, 0.7);
   --pill-border: rgba(104, 133, 240, 0.25);
-  --pill-text: #7d8fd0;
-  --pill-dim: #56649c;
-  --hint: #5a6898;
+  --pill-text: #93a3dc;
+  --pill-dim: #8290c8;
+  --hint: #93a3dc;
   --key-border: rgba(104, 133, 240, 0.25);
   --key-bg: rgba(8, 15, 34, 0.6);
-  --key-bg-base: rgba(8, 15, 34, 0.6);
-  --key-fg: #7484bf;
+  --key-fg: #a3b1e6;
   --glow: rgba(47, 82, 219, 0.10);
   --glow-strong: rgba(66, 99, 235, 0.22);
   --sel: rgba(108, 140, 255, 0.35);
@@ -48,39 +41,32 @@ body[data-phase="night"] {
 /* sunny warm mornings + clear blue midday share the light palette */
 body[data-phase="morning"],
 body[data-phase="day"] {
-  --bg: #9fd4ff;
-  --panel: rgba(255, 255, 255, 0.66);
-  --panel-base: rgba(255, 255, 255, 0.66);
-  --suggest-bg: rgba(255, 255, 255, 0.97);
-  --suggest-bg-base: rgba(255, 255, 255, 0.97);
-  --border: rgba(28, 64, 130, 0.20);
+  --bg: #93b4d0;
+  --panel: rgba(214, 222, 232, 0.86);
+  --suggest-bg: rgba(218, 225, 234, 0.97);
+  --border: rgba(28, 64, 130, 0.28);
   --border-strong: rgba(24, 90, 200, 0.45);
   --edge: rgba(30, 60, 120, 0.14);
-  --edge-base: rgba(30, 60, 120, 0.14);
   --text: #122a4c;
-  --text-2: #3a5a86;
-  --text-3: #5b789f;
-  --accent: #1e66d0;
-  --halo1: rgba(255, 255, 255, 0.35);
-  --halo2: rgba(255, 214, 140, 0.30);
+  --text-2: #2c476c;
+  --text-3: #37506f;
+  --accent: #1a56b0;
+  --halo1: rgba(255, 255, 255, 0.08);
+  --halo2: rgba(255, 214, 140, 0.14);
   --hover: rgba(30, 102, 208, 0.10);
-  --hover-base: rgba(30, 102, 208, 0.10);
   --chip-bg: rgba(30, 102, 208, 0.12);
-  --chip-bg-base: rgba(30, 102, 208, 0.12);
-  --chip-fg: #2b57a8;
+  --chip-fg: #21468a;
   --submit-bg: #1c4f9e;
   --submit-bg-hover: #2a63b8;
-  --submit-fg: #eaf3ff;
-  --pill-bg: rgba(255, 255, 255, 0.55);
-  --pill-bg-base: rgba(255, 255, 255, 0.55);
+  --submit-fg: #e2ecf8;
+  --pill-bg: rgba(214, 222, 232, 0.84);
   --pill-border: rgba(28, 64, 130, 0.22);
-  --pill-text: #3a5a86;
-  --pill-dim: #7590b4;
-  --hint: #4f6c94;
+  --pill-text: #2b4467;
+  --pill-dim: #37506f;
+  --hint: #2b4467;
   --key-border: rgba(28, 64, 130, 0.25);
-  --key-bg: rgba(255, 255, 255, 0.6);
-  --key-bg-base: rgba(255, 255, 255, 0.6);
-  --key-fg: #4a678f;
+  --key-bg: rgba(230, 236, 243, 0.7);
+  --key-fg: #2b4467;
   --glow: rgba(30, 102, 208, 0.14);
   --glow-strong: rgba(30, 102, 208, 0.26);
   --sel: rgba(30, 102, 208, 0.25);
@@ -88,259 +74,149 @@ body[data-phase="day"] {
 
 /* clear blue midday: cooler halo, deeper logo */
 body[data-phase="day"] {
-  --bg: #a5d8ff;
-  --halo2: rgba(120, 190, 255, 0.30);
+  --bg: #7fa6c8;
+  --halo2: rgba(120, 190, 255, 0.12);
 }
 
 /* warm dusky sunsets */
 body[data-phase="evening"] {
   --bg: #241a33;
   --panel: rgba(40, 22, 34, 0.82);
-  --panel-base: rgba(40, 22, 34, 0.82);
   --suggest-bg: rgba(30, 16, 25, 0.97);
-  --suggest-bg-base: rgba(30, 16, 25, 0.97);
   --border: rgba(255, 150, 100, 0.22);
   --border-strong: rgba(255, 170, 120, 0.45);
   --edge: rgba(20, 8, 14, 0.5);
-  --edge-base: rgba(20, 8, 14, 0.5);
   --text: #ffe4d0;
   --text-2: #d8a58c;
-  --text-3: #b08070;
+  --text-3: #c99a86;
   --accent: #ff9e6b;
   --halo1: rgba(255, 120, 70, 0.12);
   --halo2: rgba(255, 170, 110, 0.10);
   --hover: rgba(255, 150, 100, 0.12);
-  --hover-base: rgba(255, 150, 100, 0.12);
   --chip-bg: rgba(255, 158, 107, 0.16);
-  --chip-bg-base: rgba(255, 158, 107, 0.16);
   --chip-fg: #f0b694;
   --submit-bg: #5a2e22;
   --submit-bg-hover: #75392a;
   --submit-fg: #ffd9c2;
   --pill-bg: rgba(40, 22, 34, 0.7);
-  --pill-bg-base: rgba(40, 22, 34, 0.7);
   --pill-border: rgba(255, 150, 100, 0.22);
   --pill-text: #d8a58c;
-  --pill-dim: #9a6c5a;
-  --hint: #a37462;
+  --pill-dim: #c99a86;
+  --hint: #e0b29b;
   --key-border: rgba(255, 150, 100, 0.25);
   --key-bg: rgba(40, 22, 34, 0.6);
-  --key-bg-base: rgba(40, 22, 34, 0.6);
-  --key-fg: #b07a62;
+  --key-fg: #e0ad94;
   --glow: rgba(255, 120, 70, 0.14);
   --glow-strong: rgba(255, 140, 90, 0.26);
   --sel: rgba(255, 158, 107, 0.35);
 }
 
-/* celestial themes: recolor the planet, accents, borders, buttons and
-   selection to match the personality; declared after the phase blocks so
-   the theme hue wins ties. Works on dark and light phases alike. */
+/* celestial themes: one color each. --tone is the theme's pure hue; the two
+   blocks below build the whole chrome from it — glass, text, borders, buttons —
+   at fixed OKLCH lightness steps, so every theme reads as one material and
+   keeps the same contrast whatever its hue. Classic has no tone: it is the
+   phase palettes above, untouched. */
 
-body[data-theme="dark"] {
-  --accent: #989898;
-  --border: rgba(130, 130, 130, 0.30);
-  --pill-border: rgba(130, 130, 130, 0.28);
-  --border-strong: rgba(130, 130, 130, 0.45);
-  --glow: rgba(120, 120, 120, 0.16);
-  --glow-strong: rgba(120, 120, 120, 0.30);
-  --sel: rgba(140, 140, 140, 0.35);
-  --chip-fg: #a8a8a8;
-  --key-fg: #9a9a9a;
-  --submit-bg: #3d3d3d;
-  --submit-bg-hover: #4d4d4d;
-  --submit-fg: #e8e8e8;
+/* normal: --base splits the neutral surfaces and text from the blue accent */
+body[data-theme="normal"] { --tone: #3b7ddd; --base: #868b93; --accent: var(--tone); }
+body[data-theme="dark"] { --tone: #989898; --accent: var(--tone); }
+body[data-theme="bright"] { --tone: #8f8f8f; --accent: var(--tone); }
+body[data-theme="cyberpunk"] { --tone: #e0189a; --accent: var(--tone); }
+body[data-theme="violet"] { --tone: #9257f0; --accent: var(--tone); }
+body[data-theme="red"] { --tone: #e05336; --accent: var(--tone); }
+body[data-theme="green"] { --tone: #2fa869; --accent: var(--tone); }
+body[data-theme="blue"] { --tone: #3f9af0; --accent: var(--tone); }
+body[data-theme="rose"] { --tone: #e05a94; --accent: var(--tone); }
+body[data-theme="amber"] { --tone: #f0a830; --accent: var(--tone); }
+body[data-theme="teal"] { --tone: #22b3a8; --accent: var(--tone); }
+body[data-theme="amochi"] { --tone: #c8ec2c; --accent: var(--tone); }
+/* image: sampled from the wallpaper at runtime by setImageTheme() */
+body[data-theme="image"] { --tone: var(--img-accent, #6c8cff); --accent: var(--tone); }
+
+@supports (color: oklch(from red l c h)) {
+/* dark glass: night and evening, and the Dark theme around the clock */
+body:where([data-theme]:not([data-theme="classic"])):is([data-phase="night"], [data-phase="evening"]),
+body[data-theme="dark"][data-phase] {
+  --bg: oklch(from var(--base, var(--tone)) 0.16 min(c, 0.04) h);
+  --panel: oklch(from var(--base, var(--tone)) 0.2 min(c, 0.02) h / 0.84);
+  --suggest-bg: oklch(from var(--base, var(--tone)) 0.185 min(c, 0.018) h / 0.97);
+  --border: oklch(from var(--base, var(--tone)) 0.7 min(c, 0.13) h / 0.28);
+  --border-strong: oklch(from var(--tone) 0.74 min(c, 0.17) h / 0.55);
+  --edge: oklch(from var(--base, var(--tone)) 0.08 min(c, 0.03) h / 0.5);
+  --text: oklch(from var(--base, var(--tone)) 0.94 min(c, 0.01) h);
+  --text-2: oklch(from var(--base, var(--tone)) 0.81 min(c, 0.022) h);
+  --text-3: oklch(from var(--base, var(--tone)) 0.71 min(c, 0.028) h);
+  --accent: oklch(from var(--tone) max(l, 0.72) c h);
+  --halo1: oklch(from var(--tone) 0.55 min(c, 0.15) h / 0.1);
+  --halo2: oklch(from var(--tone) 0.65 min(c, 0.15) h / 0.08);
+  --hover: oklch(from var(--base, var(--tone)) 0.75 min(c, 0.1) h / 0.12);
+  --chip-bg: oklch(from var(--tone) 0.7 min(c, 0.15) h / 0.2);
+  --chip-fg: oklch(from var(--tone) 0.86 min(c, 0.1) h);
+  --submit-bg: oklch(from var(--tone) 0.42 min(c, 0.13) h);
+  --submit-bg-hover: oklch(from var(--tone) 0.5 min(c, 0.15) h);
+  --submit-fg: oklch(from var(--tone) 0.96 min(c, 0.03) h);
+  --pill-bg: oklch(from var(--base, var(--tone)) 0.19 min(c, 0.02) h / 0.78);
+  --pill-border: oklch(from var(--base, var(--tone)) 0.7 min(c, 0.12) h / 0.28);
+  --pill-text: var(--text-2);
+  --pill-dim: var(--text-3);
+  --hint: var(--text-2);
+  --key-border: oklch(from var(--base, var(--tone)) 0.7 min(c, 0.1) h / 0.32);
+  --key-bg: oklch(from var(--base, var(--tone)) 0.26 min(c, 0.022) h / 0.7);
+  --key-fg: oklch(from var(--base, var(--tone)) 0.84 min(c, 0.05) h);
+  --glow: oklch(from var(--tone) l c h / 0.16);
+  --glow-strong: oklch(from var(--tone) l c h / 0.3);
+  --sel: oklch(from var(--tone) l c h / 0.4);
+}
+/* dusk glass is a step warmer and lighter than midnight's */
+body:where([data-theme]:not([data-theme="classic"]))[data-phase="evening"] {
+  --panel: oklch(from var(--base, var(--tone)) 0.235 min(c, 0.026) h / 0.86);
+  --suggest-bg: oklch(from var(--base, var(--tone)) 0.215 min(c, 0.024) h / 0.97);
+  --pill-bg: oklch(from var(--base, var(--tone)) 0.225 min(c, 0.024) h / 0.8);
 }
 
-body[data-theme="bright"] {
-  --accent: #8f8f8f;
-  --border: rgba(110, 110, 110, 0.28);
-  --pill-border: rgba(110, 110, 110, 0.30);
-  --border-strong: rgba(110, 110, 110, 0.55);
-  --glow: rgba(235, 235, 235, 0.22);
-  --glow-strong: rgba(235, 235, 235, 0.38);
-  --sel: rgba(160, 160, 160, 0.40);
-  --chip-fg: #5f5f5f;
-  --key-fg: #5a5a5a;
-  --submit-bg: #4a4a4a;
-  --submit-bg-hover: #5c5c5c;
-  --submit-fg: #f2f2f2;
+/* light glass: morning and day, and the Bright theme around the clock */
+body:where([data-theme]:not([data-theme="classic"])):is([data-phase="morning"], [data-phase="day"]),
+body[data-theme="bright"][data-phase] {
+  --lt: 0.885; /* panel lightness: soft gray, not white */
+  --bg: oklch(from var(--base, var(--tone)) 0.74 min(c, 0.04) h);
+  --panel: oklch(from var(--base, var(--tone)) var(--lt) min(c, 0.009) h / 0.86);
+  --suggest-bg: oklch(from var(--base, var(--tone)) calc(var(--lt) + 0.01) min(c, 0.009) h / 0.97);
+  --border: oklch(from var(--base, var(--tone)) 0.5 min(c, 0.1) h / 0.32);
+  --border-strong: oklch(from var(--tone) 0.5 min(c, 0.15) h / 0.55);
+  --edge: oklch(from var(--base, var(--tone)) 0.35 min(c, 0.06) h / 0.16);
+  --text: oklch(from var(--base, var(--tone)) 0.22 min(c, 0.025) h);
+  --text-2: oklch(from var(--base, var(--tone)) 0.33 min(c, 0.035) h);
+  --text-3: oklch(from var(--base, var(--tone)) 0.4 min(c, 0.035) h);
+  --accent: oklch(from var(--tone) min(l, 0.44) c h);
+  --halo1: rgba(255, 255, 255, 0.08);
+  --halo2: oklch(from var(--tone) 0.86 min(c, 0.06) h / 0.14);
+  --hover: oklch(from var(--base, var(--tone)) 0.5 min(c, 0.12) h / 0.1);
+  --chip-bg: oklch(from var(--tone) 0.68 min(c, 0.15) h / 0.2);
+  --chip-fg: oklch(from var(--tone) 0.34 min(c, 0.1) h);
+  --submit-bg: oklch(from var(--tone) 0.45 min(c, 0.15) h);
+  --submit-bg-hover: oklch(from var(--tone) 0.52 min(c, 0.16) h);
+  --submit-fg: oklch(from var(--tone) 0.985 min(c, 0.015) h);
+  --pill-bg: oklch(from var(--base, var(--tone)) var(--lt) min(c, 0.01) h / 0.84);
+  --pill-border: oklch(from var(--base, var(--tone)) 0.5 min(c, 0.1) h / 0.32);
+  --pill-text: var(--text-2);
+  --pill-dim: var(--text-3);
+  --hint: var(--text-2);
+  --key-border: oklch(from var(--base, var(--tone)) 0.5 min(c, 0.08) h / 0.28);
+  --key-bg: oklch(from var(--base, var(--tone)) calc(var(--lt) + 0.035) min(c, 0.008) h / 0.7);
+  --key-fg: oklch(from var(--base, var(--tone)) 0.34 min(c, 0.06) h);
+  --glow: oklch(from var(--tone) l c h / 0.16);
+  --glow-strong: oklch(from var(--tone) l c h / 0.3);
+  --sel: oklch(from var(--tone) 0.75 c h / 0.42);
 }
 
-body[data-theme="cyberpunk"] {
-  --accent: #e0189a;
-  --border: rgba(224, 24, 154, 0.32);
-  --pill-border: rgba(224, 24, 154, 0.28);
-  --border-strong: rgba(224, 24, 154, 0.50);
-  --glow: rgba(224, 24, 154, 0.16);
-  --glow-strong: rgba(224, 24, 154, 0.30);
-  --sel: rgba(224, 24, 154, 0.35);
-  --chip-fg: #f055b5;
-  --key-fg: #e86ab5;
-  --submit-bg: #6b1044;
-  --submit-bg-hover: #8a1457;
-  --submit-fg: #ffd6ec;
-}
+/* Bright is the one theme that is meant to be white */
+body[data-theme="bright"][data-phase] { --lt: 0.985; }
 
-body[data-theme="violet"] {
-  --accent: #9257f0;
-  --border: rgba(146, 87, 240, 0.32);
-  --pill-border: rgba(146, 87, 240, 0.28);
-  --border-strong: rgba(146, 87, 240, 0.50);
-  --glow: rgba(146, 87, 240, 0.16);
-  --glow-strong: rgba(146, 87, 240, 0.30);
-  --sel: rgba(146, 87, 240, 0.35);
-  --chip-fg: #a377f5;
-  --key-fg: #9a68f2;
-  --submit-bg: #4a2a96;
-  --submit-bg-hover: #5a34ae;
-  --submit-fg: #e4d6ff;
-}
-
-body[data-theme="red"] {
-  --accent: #e05336;
-  --border: rgba(224, 83, 54, 0.32);
-  --pill-border: rgba(224, 83, 54, 0.28);
-  --border-strong: rgba(224, 83, 54, 0.50);
-  --glow: rgba(224, 83, 54, 0.16);
-  --glow-strong: rgba(224, 83, 54, 0.30);
-  --sel: rgba(224, 83, 54, 0.35);
-  --chip-fg: #e8734f;
-  --key-fg: #d9633f;
-  --submit-bg: #8a2a18;
-  --submit-bg-hover: #a33620;
-  --submit-fg: #ffd4c4;
-}
-
-body[data-theme="green"] {
-  --accent: #2fa869;
-  --border: rgba(63, 188, 122, 0.32);
-  --pill-border: rgba(63, 188, 122, 0.28);
-  --border-strong: rgba(63, 188, 122, 0.50);
-  --glow: rgba(63, 188, 122, 0.16);
-  --glow-strong: rgba(63, 188, 122, 0.30);
-  --sel: rgba(63, 188, 122, 0.35);
-  --chip-fg: #4fca8a;
-  --key-fg: #3fb374;
-  --submit-bg: #146b49;
-  --submit-bg-hover: #1a7f57;
-  --submit-fg: #d4ffe6;
-}
-
-body[data-theme="blue"] {
-  --accent: #3f9af0;
-  --border: rgba(63, 154, 240, 0.32);
-  --pill-border: rgba(63, 154, 240, 0.28);
-  --border-strong: rgba(63, 154, 240, 0.50);
-  --glow: rgba(63, 154, 240, 0.16);
-  --glow-strong: rgba(63, 154, 240, 0.30);
-  --sel: rgba(63, 154, 240, 0.35);
-  --chip-fg: #5aa8f5;
-  --key-fg: #4895e2;
-  --submit-bg: #1a56ad;
-  --submit-bg-hover: #2065c9;
-  --submit-fg: #d8eaff;
-}
-
-body[data-theme="rose"] {
-  --accent: #e05a94;
-  --border: rgba(240, 111, 168, 0.32);
-  --pill-border: rgba(240, 111, 168, 0.32);
-  --border-strong: rgba(240, 111, 168, 0.50);
-  --glow: rgba(240, 111, 168, 0.16);
-  --glow-strong: rgba(240, 111, 168, 0.30);
-  --sel: rgba(240, 111, 168, 0.35);
-  --chip-fg: #ef7fb2;
-  --key-fg: #e0679e;
-  --submit-bg: #96255c;
-  --submit-bg-hover: #ad2d6c;
-  --submit-fg: #ffd9e8;
-}
-
-body[data-theme="amber"] {
-  --accent: #f0a830;
-  --border: rgba(240, 168, 48, 0.32);
-  --pill-border: rgba(240, 168, 48, 0.28);
-  --border-strong: rgba(240, 168, 48, 0.52);
-  --glow: rgba(240, 168, 48, 0.16);
-  --glow-strong: rgba(240, 168, 48, 0.30);
-  --sel: rgba(240, 168, 48, 0.35);
-  --chip-fg: #f2b552;
-  --key-fg: #e0a040;
-  --submit-bg: #7a4a0f;
-  --submit-bg-hover: #925a14;
-  --submit-fg: #fff0d0;
-}
-
-body[data-theme="teal"] {
-  --accent: #22b3a8;
-  --border: rgba(34, 179, 168, 0.32);
-  --pill-border: rgba(34, 179, 168, 0.28);
-  --border-strong: rgba(34, 179, 168, 0.52);
-  --glow: rgba(34, 179, 168, 0.16);
-  --glow-strong: rgba(34, 179, 168, 0.30);
-  --sel: rgba(34, 179, 168, 0.35);
-  --chip-fg: #4cc9bf;
-  --key-fg: #36b8ad;
-  --submit-bg: #0f5f5a;
-  --submit-bg-hover: #13746d;
-  --submit-fg: #d4fffa;
-}
-
-/* image: the accent pair is sampled from the wallpaper at runtime
-   (--img-accent / --img-accent-2 set on body by setImageTheme); every other
-   accent token derives from them, so any picture yields a full theme */
+/* the wallpaper's second color goes to the strong edges and the focus glow */
 body[data-theme="image"] {
-  --accent: var(--img-accent, #6c8cff);
-  --border: rgb(from var(--accent) r g b / 0.32);
-  --pill-border: rgb(from var(--accent) r g b / 0.28);
-  --border-strong: rgb(from var(--img-accent-2, var(--accent)) r g b / 0.52);
-  --glow: rgb(from var(--accent) r g b / 0.16);
-  --glow-strong: rgb(from var(--img-accent-2, var(--accent)) r g b / 0.30);
-  --sel: rgb(from var(--accent) r g b / 0.35);
-  --chip-fg: color-mix(in srgb, var(--accent) 80%, #fff);
-  --key-fg: color-mix(in srgb, var(--accent) 88%, #fff);
-  --submit-bg: color-mix(in srgb, var(--accent) 45%, #000);
-  --submit-bg-hover: color-mix(in srgb, var(--accent) 55%, #000);
-  --submit-fg: color-mix(in srgb, var(--img-accent-2, var(--accent)) 25%, #fff);
+  --border-strong: oklch(from var(--img-accent-2, var(--tone)) 0.64 c h / 0.55);
+  --glow-strong: oklch(from var(--img-accent-2, var(--tone)) l c h / 0.3);
 }
-
-/* light phases: the bright accent chips/keys above are tuned for dark glass;
-   on white glass they need a deeper shade of the same hue to stay legible */
-body[data-phase="morning"]:not([data-theme="classic"]),
-body[data-phase="day"]:not([data-theme="classic"]) {
-  --chip-fg: color-mix(in srgb, var(--accent) 70%, #000);
-  --key-fg: color-mix(in srgb, var(--accent) 62%, #10203a);
-}
-
-/* themed surfaces: the glass itself (panels, inputs, settings, pills) picks
-   up ~12% of the active theme's hue in every phase, so the chrome stops
-   lagging behind the themed canvas. The neutral phase values above stay as
-   the Classic look and as the fallback where color-mix is unsupported.
-   Relative-color syntax keeps the low-alpha washes (hover, chips) from
-   turning opaque when mixed. */
-body[data-theme]:not([data-theme="classic"]) {
-  --panel: color-mix(in srgb, var(--panel-base) 88%, var(--accent));
-  --suggest-bg: color-mix(in srgb, var(--suggest-bg-base) 88%, var(--accent));
-  --pill-bg: color-mix(in srgb, var(--pill-bg-base) 88%, var(--accent));
-  --key-bg: color-mix(in srgb, var(--key-bg-base) 88%, var(--accent));
-  --edge: color-mix(in srgb, var(--edge-base) 85%, var(--accent));
-  --hover: color-mix(in srgb, var(--hover-base) 82%, rgb(from var(--accent) r g b / 0.13));
-  --chip-bg: color-mix(in srgb, var(--chip-bg-base) 82%, rgb(from var(--accent) r g b / 0.16));
-}
-
-/* the monochrome pair needs more than a gray accent: the phase glass itself
-   (navy at night, maroon at evening) must drain toward neutral. Relative-color
-   syntax zeroes each surface's saturation while keeping its own lightness and
-   alpha — dark glass stays dark, white glass stays white. */
-body[data-theme="dark"], body[data-theme="bright"],
-body[data-theme="image"][data-img-mono] {
-  --panel: hsl(from var(--panel-base) h 0% l / alpha);
-  --suggest-bg: hsl(from var(--suggest-bg-base) h 0% l / alpha);
-  --pill-bg: hsl(from var(--pill-bg-base) h 0% l / alpha);
-  --key-bg: hsl(from var(--key-bg-base) h 0% l / alpha);
-  --edge: hsl(from var(--edge-base) h 0% l / alpha);
-  --hover: hsl(from var(--hover-base) h 0% l / alpha);
-  --chip-bg: hsl(from var(--chip-bg-base) h 0% l / alpha);
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -447,7 +323,8 @@ body.no-pulse .search,
   -webkit-backdrop-filter: blur(10px);
   animation:
     rise 0.7s 0.08s cubic-bezier(0.2, 0.8, 0.2, 1) both,
-    border-pulse 2.8s ease-in-out infinite;
+    /* ~20 updates a second: each one repaints a large blurred shadow */
+    border-pulse 2.8s steps(28) infinite;
   transition: border-color 0.2s, background 1s ease;
 }
 
@@ -927,11 +804,18 @@ body.no-tabs .tab-strip { display: none; }
 
 /* ---------- footer hint ---------- */
 
+/* the hint sits straight on the canvas, which can be any brightness (a bright
+   sunset horizon, a photo, dither): a strip of the pill's glass backs it */
 .hint {
   position: fixed;
   bottom: 18px;
   left: 0;
   right: 0;
+  width: fit-content;
+  max-width: calc(100vw - 140px);
+  margin-inline: auto;
+  border-radius: 10px;
+  background: rgb(from var(--pill-bg) r g b / 0.84);
   text-align: center;
   font-size: 11.5px;
   letter-spacing: 0.02em;
@@ -2112,7 +1996,7 @@ body.ink-light .big-digits, body.ink-light .greeting { color: rgba(255, 255, 255
 body.ink-light .big-digits .sec, body.ink-light .big-digits .ampm { color: rgba(255, 255, 255, 0.72); }
 body.ink-light .big-digits { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 2px 22px rgba(0, 0, 0, 0.45); }
 body.ink-light .greeting { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6), 0 1px 12px rgba(0, 0, 0, 0.5); }
-body.ink-dark .big-digits, body.ink-dark .greeting { color: #0e1a33; }
+body.ink-dark .big-digits, body.ink-dark .greeting { color: #0e1a33; color: oklch(from var(--tone, #0e1a33) 0.26 min(c, 0.05) h); }
 body.ink-dark .big-digits .sec, body.ink-dark .big-digits .ampm { color: rgba(14, 26, 51, 0.7); }
 body.ink-dark .big-digits { text-shadow: 0 1px 2px rgba(255, 255, 255, 0.45), 0 2px 22px rgba(255, 255, 255, 0.4); }
 body.ink-dark .greeting { text-shadow: 0 1px 2px rgba(255, 255, 255, 0.55), 0 1px 12px rgba(255, 255, 255, 0.45); }
@@ -2513,15 +2397,15 @@ body[data-theme="amochi"][data-phase="evening"] {
 body[data-theme="amochi"][data-phase="morning"],
 body[data-theme="amochi"][data-phase="day"] {
   --ink: #0c0c0e;
-  --paper: #ffffff;
-  --panel: rgba(255, 255, 255, 0.95);
-  --suggest-bg: rgba(255, 255, 255, 0.98);
-  --border: #d9d9d4;
+  --paper: #dcdcd4;
+  --panel: rgba(218, 218, 210, 0.95);
+  --suggest-bg: rgba(222, 222, 214, 0.98);
+  --border: #b4b4aa;
   --border-strong: #0c0c0e;
   --edge: rgba(12, 12, 14, 0.18);
   --text: #0c0c0e;
   --text-2: #3a3a40;
-  --text-3: #75757d;
+  --text-3: #54545b;
   --accent: #0c0c0e;
   --hover: rgba(12, 12, 14, 0.06);
   --chip-bg: #c8ec2c;
@@ -2529,13 +2413,13 @@ body[data-theme="amochi"][data-phase="day"] {
   --submit-bg: #c8ec2c;
   --submit-bg-hover: #d6f55a;
   --submit-fg: #0c0c0e;
-  --pill-bg: rgba(255, 255, 255, 0.92);
-  --pill-border: #d9d9d4;
+  --pill-bg: rgba(218, 218, 210, 0.92);
+  --pill-border: #b4b4aa;
   --pill-text: #3a3a40;
-  --pill-dim: #75757d;
+  --pill-dim: #54545b;
   --hint: #3a3a40;
-  --key-border: #d9d9d4;
-  --key-bg: #efefec;
+  --key-border: #b4b4aa;
+  --key-bg: #e8e8e1;
   --key-fg: #3a3a40;
   --glow: transparent;
   --glow-strong: transparent;
@@ -2549,7 +2433,7 @@ body[data-theme="amochi"][data-phase="day"] {
    use --text (ink in every phase); the hard shadow uses --hit, which is the
    theme's accent, or acid lime under the Amochi colors. */
 
-body[data-style="amochi"] { --hit: var(--accent); }
+body[data-style="amochi"] { --hit: var(--tone, var(--accent)); }
 
 /* type: Archivo for text, JetBrains Mono where the pixel font sat — unless
    the user picked a font in Settings → Look (that sets --font-text on <html>) */
@@ -2747,15 +2631,15 @@ body[data-style="terminal"] .submit {
 }
 body[data-style="terminal"] .submit:hover { background: none; color: var(--accent); }
 
-/* pill: no chip, plain text right-aligned under the box, bold time */
+/* pill: a status line right-aligned under the box, on its own slab */
 body[data-style="terminal"] .pill {
   left: auto;
   right: 0;
   top: calc(100% + 14px);
   transform: none;
-  padding: 0;
+  padding: 8px 12px;
   border: 0;
-  background: none;
+  background: rgb(from var(--suggest-bg) r g b / 0.97);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   box-shadow: none;
@@ -2763,7 +2647,6 @@ body[data-style="terminal"] .pill {
   letter-spacing: 0;
   text-transform: lowercase;
   color: var(--text-3);
-  text-shadow: 0 1px 8px var(--edge);
 }
 body[data-style="terminal"] .pill #clock { color: var(--text); font-weight: 700; }
 
@@ -2946,27 +2829,18 @@ body:is([data-style="editorial"], [data-style="paper"]) :focus-visible { outline
    and text colors). Every other token derives from those four. */
 
 body[data-custom] {
-  --accent: var(--cu-accent, #6c8cff);
-  --border: rgb(from var(--accent) r g b / 0.32);
-  --pill-border: rgb(from var(--accent) r g b / 0.28);
-  --border-strong: rgb(from var(--cu-accent2, var(--accent)) r g b / 0.55);
-  --glow: rgb(from var(--accent) r g b / 0.16);
-  --glow-strong: rgb(from var(--cu-accent2, var(--accent)) r g b / 0.30);
-  --sel: rgb(from var(--accent) r g b / 0.35);
-  --chip-fg: color-mix(in srgb, var(--accent) 80%, #fff);
-  --key-fg: color-mix(in srgb, var(--accent) 88%, #fff);
-  --submit-bg: color-mix(in srgb, var(--accent) 45%, #000);
-  --submit-bg-hover: color-mix(in srgb, var(--accent) 55%, #000);
-  --submit-fg: color-mix(in srgb, var(--cu-accent2, var(--accent)) 25%, #fff);
+  --tone: var(--cu-accent, #6c8cff);
+  --accent: var(--tone);
+  --border-strong: oklch(from var(--cu-accent2, var(--tone)) 0.64 c h / 0.55);
+  --glow-strong: oklch(from var(--cu-accent2, var(--tone)) l c h / 0.3);
 }
-body[data-custom][data-phase="morning"],
-body[data-custom][data-phase="day"] {
-  --chip-fg: color-mix(in srgb, var(--accent) 70%, #000);
-  --key-fg: color-mix(in srgb, var(--accent) 62%, #10203a);
-}
+/* --accent is re-derived per phase so it stays readable as text */
+body[data-custom]:is([data-phase="night"], [data-phase="evening"]) { --accent: oklch(from var(--tone) max(l, 0.72) c h); }
+body[data-custom]:is([data-phase="morning"], [data-phase="day"]) { --accent: oklch(from var(--tone) min(l, 0.44) c h); }
 
 /* own panel & text colors: fixed in every phase, the theme's own world */
 body[data-custom-own][data-phase] {
+  --accent: var(--tone);
   --panel: rgb(from var(--cu-surface) r g b / 0.88);
   --suggest-bg: rgb(from var(--cu-surface) r g b / 0.97);
   --pill-bg: rgb(from var(--cu-surface) r g b / 0.8);
@@ -2997,18 +2871,6 @@ body[data-custom-own][data-phase] {
 .cu-cell span { font: 500 10px/1 var(--font-text); color: var(--text-3); letter-spacing: 0.04em; }
 .custom-editor:not(.own) .cu-own-only { opacity: 0.35; pointer-events: none; }
 .custom-editor + .set-row { margin-top: 12px; }
-
-/* own text colors are fixed, but the canvas behind the footer hint still
-   darkens with the phase: give the hint the pill's backing so it stays legible */
-body[data-custom-own] .hint {
-  width: fit-content;
-  max-width: calc(100vw - 140px);
-  margin-inline: auto;
-  padding: 6px 12px;
-  border: 1px solid var(--pill-border);
-  border-radius: 10px;
-  background: rgb(from var(--pill-bg) r g b / 0.94);
-}
 
 /* ================= Pixel style — a pixel-art UI =================
    Matches the pixel world on the canvas: notched "pixel" borders drawn with
@@ -3153,10 +3015,10 @@ body[data-style="pixel"] :focus-visible { outline: 2px dashed var(--accent); out
    --on-hit is readable text on the --hit color: oklch lightness flips to
    white on a dark accent and to black on a bright one. */
 
-body { --on-hit: oklch(from var(--hit, var(--accent)) clamp(0, (0.68 - l) * 1000, 1) 0 0); }
+body { --on-hit: oklch(from var(--hit, var(--accent)) clamp(0, (0.57 - l) * 1000, 1) 0 0); }
 /* same flip for anything filled with the plain --accent (under the Amochi
    colors --hit stays lime while --accent turns ink on light phases) */
-body { --on-accent: oklch(from var(--accent) clamp(0, (0.68 - l) * 1000, 1) 0 0); }
+body { --on-accent: oklch(from var(--accent) clamp(0, (0.57 - l) * 1000, 1) 0 0); }
 
 /* ---- Amochi: a spec sheet. Ink tab on the search box, acid key caps,
    condensed giant clock, the pill as a tag, an acid widget header ---- */
@@ -3277,6 +3139,7 @@ body[data-style="cloud"] .phase-opts button,
 body[data-style="cloud"] .wall-btn,
 body[data-style="cloud"] .set-input,
 body[data-style="cloud"] .provider-btn,
+body[data-style="cloud"] .hint { border-radius: 18px; }
 body[data-style="cloud"] .hint .key { border-radius: 999px; }
 body[data-style="cloud"] .provider-ico { border-radius: 50%; }
 body[data-style="cloud"] .mod-card { border-radius: 16px; }
@@ -3344,4 +3207,6 @@ body.wide-font :is(.mod-title, .wl-name, .p-name, .set-tabs button) {
 }
 /* the key-hint footer keeps clear of the corner buttons and wraps instead
    (narrow windows or wide fonts) */
-.hint { padding: 0 64px; line-height: 2; }
+.hint { padding: 4px 14px; line-height: 2; }
+/* phone-width windows have no room (or keyboard) for it */
+@media (max-width: 620px) { .hint { display: none; } }
