@@ -98,14 +98,20 @@
     <td align="center"><sub><b>Settings</b> — theme, phase, background, motion</sub></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/feat-widgets.png" alt="Widget layer with a bus tracker and good-vibes card"></td>
-    <td valign="middle">
-      <b>Widget layer</b><br>
-      <sub>Press <kbd>W</kbd> for a HUD of small persistent widgets — a quote of the day,
-      Markdown-lite notes, a pomodoro timer, a bus tracker, or your own via
-      <a href="#personal-mods-local-only"><code>mods.js</code></a>. Drag a widget by its
-      header to pin it anywhere on the page. It snaps to a grid and to centre guides.</sub>
-    </td>
+    <td><img src="docs/screenshots/feat-palette.png" alt="Command palette listing themes after typing &gt;theme"></td>
+    <td><img src="docs/screenshots/feat-convert.png" alt="Conversion card showing 50 USD in EUR with the rate date"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><b>Command palette</b> — type <code>&gt;</code> for themes, timer, to-dos, settings</sub></td>
+    <td align="center"><sub><b>Conversions</b> — money, units and time zones</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/feat-forecast.png" alt="Weather details with the next hours and a 7-day forecast"></td>
+    <td><img src="docs/screenshots/feat-widgets.png" alt="Calendar, countdown, notes, world clocks, habits and pomodoro widgets pinned around the search box"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><b>Weather</b> — click the pill for the 7-day forecast</sub></td>
+    <td align="center"><sub><b>Widgets</b> — press <kbd>W</kbd>, pin and drag them anywhere, or add your own via <a href="#personal-mods-local-only"><code>mods.js</code></a></sub></td>
   </tr>
 </table>
 
