@@ -14,10 +14,11 @@ const CONFIG = {
    after amochi.dev), 'cloud' (the original rounded glass + Silkscreen),
    'pixel' (pixel-art UI: notched pixel borders, stepped motion, pixel fonts),
    'terminal' (a TUI, after opencode), 'editorial' (serif, newspaper rules)
-   or 'paper' (the first editorial: serif in boxed hairline panels).
+   'paper' (the first editorial: serif in boxed hairline panels) or 'desktop'
+   (a flat 2017 desktop: title bars, a black taskbar, a clock in the tray).
    Applied here, before anything renders, so the first paint has the right look. */
 
-const STYLES = ['amochi', 'cloud', 'pixel', 'terminal', 'editorial', 'paper'];
+const STYLES = ['amochi', 'cloud', 'pixel', 'terminal', 'editorial', 'paper', 'desktop'];
 const DEFAULT_STYLE = 'amochi';
 function activeStyle() {
   let v = null;
@@ -326,6 +327,20 @@ const THEMES = {
     moonRamp: ['#1b1f08', '#5c7410', '#c8ec2c', '#f0ffc0'],
     sunRamp: ['#3a4a0c', '#8fb21a', '#c8ec2c', '#f4ffd0'],
     glow: [200, 236, 44],
+  },
+  /* dusk: a desktop left on after sunset. Ink-blue air over a peach horizon,
+     gray windows, and system blue kept for whatever is active */
+  dusk: {
+    hue: 0, sat: 0.55, lum: 0.95,
+    skies: {
+      morning: ['#7f93b0', '#d6b8a2', '#8c93a6', '#4a5f80'],
+      day: ['#6d8fb4', '#b7c0c6', '#6d8499', '#2f4b68'],
+      evening: ['#1d2742', '#dc8d62', '#6a5a6c', '#e0a184'],
+      night: ['#070b16', '#33253a', '#33394c', '#8790ad'],
+    },
+    moonRamp: ['#5d6474', '#8d94a3', '#c5c9d1', '#f2efe9'],
+    sunRamp: ['#c2573a', '#e07a4c', '#f3a56c', '#ffe0b8'],
+    glow: [226, 160, 128],
   },
   /* image: rebuilt from the wallpaper's own colors by setImageTheme(); these
      classic-like values only show until a wallpaper has been sampled */
@@ -647,7 +662,8 @@ const bgApi = (function background() {
        blob   — soft round glows (Cloud)
        glyph  — ASCII characters, with scanlines (Terminal)
        ink    — halftone circles, with paper grain (Editorial)
-       dash   — engraved hairline dashes, with paper grain (Paper) */
+       dash   — engraved hairline dashes, with paper grain (Paper)
+     Desktop uses the squares too, at the size of a stuck pixel. */
   const BG_STYLES = {
     amochi:    { mark: 'square', pitch: 12, size: 6 },
     cloud:     { mark: 'blob', pitch: 14, size: 8 },
@@ -655,6 +671,7 @@ const bgApi = (function background() {
     terminal:  { mark: 'glyph', pitch: 12, size: 12, post: 'scan' },
     editorial: { mark: 'ink', pitch: 12, size: 10, post: 'grain', grain: 0.07 },
     paper:     { mark: 'dash', pitch: 12, size: 10, post: 'grain', grain: 0.1 },
+    desktop:   { mark: 'square', pitch: 12, size: 2 },
   };
   // Settings → Background → Look can pin one of these regardless of the UI
   // style ('home:bgLook'); unset / 'auto' follows the style
@@ -1017,6 +1034,7 @@ const bgApi = (function background() {
     else if (bgMode === 'photo' && !modeState.photo) drawScene(t); // no wallpaper yet
     else drawAltMode(t, dt);
     drawWeather(t, dt);
+    if (bgMode === 'overload') drawOverload(t, dt);
     drawFinish();
   }
 
@@ -1203,6 +1221,751 @@ const bgApi = (function background() {
       case 'dither': return drawDither();
       case 'photo': return drawPhoto(t);
       case 'solid': return drawSolid(t);
+      case 'dusk': return drawDusk(t, dt);
+      case 'overload': // its windows go over the weather, later
+        if (!showsPhoto() || !modeState.photo) return drawDusk(t, dt);
+        drawPhoto(t);
+        return drawBlob(t, dt);
+    }
+  }
+
+  /* dusk — the view behind the windows: a low glow, wires sagging between
+     power poles, a black tree line and a town switching its lights on. A small
+     white blob lives along the bottom edge and watches the cursor. The
+     silhouettes are baked once per size and palette; only the town lights and
+     the blob move, and nothing here flashes. */
+  const duskGround = x => H * 0.86
+    - H * 0.028 * Math.sin(x / W * 5.1 + 0.6) - H * 0.012 * Math.sin(x / W * 13 + 2);
+
+  function buildDusk() {
+    // a fixed seed: a resize or palette change must not reshuffle the horizon
+    let seed = 20190305;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+    const rs = renderScale();
+    const c = document.createElement('canvas');
+    c.width = canvas.width; c.height = canvas.height;
+    const d = c.getContext('2d');
+    d.scale(rs, rs);
+    // on a light sky the shapes are hazy blue-gray, after sunset near-black
+    const shade = k => pal.skyTop.map(v => Math.round(v * k));
+    const far = shade(pal.light ? 0.72 : 0.5), near = shade(pal.light ? 0.4 : 0.2);
+
+    // the glow sits where the sun went down
+    const gx = W * 0.7, gy = H * 0.84, gr = Math.max(W, H) * 0.55;
+    const g = d.createRadialGradient(gx, gy, 0, gx, gy, gr);
+    g.addColorStop(0, rgba(pal.sunGlow, pal.sun ? 0.5 : 0.16));
+    g.addColorStop(1, rgba(pal.sunGlow, 0));
+    d.fillStyle = g;
+    d.fillRect(0, 0, W, H);
+
+    // long flat clouds, thinner toward the horizon
+    for (let i = 0; i < 9; i++) {
+      const y = H * (0.42 + 0.045 * i), w = W * (0.18 + rnd() * 0.3), x = rnd() * W - w / 2;
+      // a round falloff squashed flat: soft on every edge, not a bar
+      d.save();
+      d.translate(x + w / 2, y);
+      d.scale(1, (16 - i) / w * 1.6);
+      const cg = d.createRadialGradient(0, 0, 0, 0, 0, w / 2);
+      cg.addColorStop(0, rgba(far, pal.light ? 0.2 : 0.36));
+      cg.addColorStop(1, rgba(far, 0));
+      d.fillStyle = cg;
+      d.fillRect(-w / 2, -w / 2, w, w);
+      d.restore();
+    }
+
+    // far hills
+    d.fillStyle = rgba(far);
+    d.beginPath();
+    d.moveTo(0, H);
+    for (let x = 0; x <= W + 12; x += 12) {
+      d.lineTo(x, H * 0.8 - H * 0.03 * Math.sin(x / W * 7 + 1) - H * 0.014 * Math.sin(x / W * 19));
+    }
+    d.lineTo(W + 12, H);
+    d.fill();
+
+    // power poles, nearer (taller) to the right, and the wires between them
+    const poles = [-0.1, 0.13, 0.36, 0.61, 0.89, 1.22].map((f, i) => {
+      const x = f * W;
+      return { x, base: duskGround(x) + 8, h: H * (0.2 + 0.045 * i), w: 2 + i * 0.7 };
+    });
+    d.fillStyle = d.strokeStyle = rgba(near);
+    const armY = (p, k) => p.base - p.h * (k ? 0.84 : 0.95);
+    const armW = (p, k) => p.h * (k ? 0.1 : 0.14);
+    for (const p of poles) {
+      d.fillRect(p.x - p.w / 2, p.base - p.h, p.w, p.h + 20);
+      for (const k of [0, 1]) d.fillRect(p.x - armW(p, k), armY(p, k), armW(p, k) * 2, Math.max(HAIR, p.w * 0.7));
+    }
+    d.lineWidth = Math.max(1, HAIR * 0.8);
+    for (let i = 1; i < poles.length; i++) {
+      const a = poles[i - 1], b = poles[i];
+      for (const k of [0, 1]) for (const side of [-1, 1]) {
+        const x1 = a.x + side * armW(a, k), y1 = armY(a, k), x2 = b.x + side * armW(b, k), y2 = armY(b, k);
+        d.beginPath();
+        d.moveTo(x1, y1);
+        d.quadraticCurveTo((x1 + x2) / 2, Math.max(y1, y2) + H * 0.05, x2, y2);
+        d.stroke();
+      }
+    }
+
+    // ground with a ragged tree line
+    d.beginPath();
+    d.moveTo(0, H);
+    for (let x = 0; x <= W + 5; x += 5) {
+      const grove = Math.max(0, Math.sin(x / W * 9 + 4)) * H * 0.045;
+      d.lineTo(x, duskGround(x) - grove * (0.65 + rnd() * 0.35) - rnd() * 4);
+    }
+    d.lineTo(W + 5, H);
+    d.fill();
+
+    // the town: clusters of windows on the dark slope
+    const lights = [];
+    for (let i = 0; i < Math.min(70, Math.round(W / 20)); i++) {
+      const x = W * ((0.1 + 0.27 * Math.floor(rnd() * 4)) + (rnd() + rnd() - 1) * 0.12);
+      lights.push({
+        x, y: duskGround(x) + H * (0.02 + rnd() * 0.07), a: 0.3 + rnd() * 0.6,
+        w: 0.15 + rnd() * 0.35, ph: rnd() * 6.28, warm: rnd() < 0.75,
+      });
+    }
+    return { img: c, lights };
+  }
+
+  function drawDusk(t, dt) {
+    drawStarsFaint(t, 0.7);
+    const key = [canvas.width, canvas.height, pal.skyTop, pal.sunGlow, pal.sun, pal.light].join('|');
+    if (modeState.duskKey !== key) {
+      modeState.duskKey = key;
+      modeState.dusk = buildDusk();
+    }
+    ctx.drawImage(modeState.dusk.img, 0, 0, W, H);
+    const lit = pal.phase === 'day' ? 0 : pal.phase === 'morning' ? 0.45 : 1;
+    if (lit) for (const l of modeState.dusk.lights) {
+      const a = l.a * lit * (0.75 + 0.25 * Math.sin(t / 1000 * l.w + l.ph));
+      blot(l.x, l.y, 2, l.warm ? [255, 205, 140] : [190, 215, 255], +a.toFixed(3), '.');
+    }
+    drawBlob(t, dt);
+  }
+
+  // strolls to a spot, sits there a while, picks another
+  function drawBlob(t, dt) {
+    const b = modeState.blob || (modeState.blob = { x: W * 0.62, to: W * 0.62, rest: 6000, look: 0 });
+    let hop = 0;
+    // called over to sit by Overload's last note: hurry if it is far
+    if (b.sit != null && b.to !== b.sit) { b.to = b.sit; b.rest = 0; b.pace = Math.max(26, Math.abs(b.to - b.x) / 3.5); }
+    if (b.sit != null && b.rest > 0) b.rest = 4000;
+    if (b.rest > 0) {
+      b.rest -= dt;
+      if (b.rest <= 0) b.to = W * (0.3 + Math.random() * 0.4);
+    } else {
+      const left = b.to - b.x, move = Math.min(Math.abs(left), (b.pace || 26) * dt / 1000);
+      b.x += Math.sign(left) * move;
+      hop = Math.abs(Math.sin(t / 170)) * 4;
+      if (Math.abs(left) < 1) { b.rest = 7000 + Math.random() * 14000; b.pace = 0; }
+    }
+    const seen = pointer.on && pointer.enabled;
+    const want = seen ? Math.max(-1, Math.min(1, (pointer.x - b.x) / 240)) : b.sit != null && b.rest > 0 ? -0.8 // reading along
+      : Math.sign(Math.round((b.to - b.x) / 4)) * 0.8;
+    b.look += (want - b.look) * Math.min(1, dt / 250);
+    const breathe = Math.sin(t / 1100) * 0.6;
+    const w = 17, h = 14 + breathe, floor = H - 48; // clear of the Desktop taskbar
+    const y = floor - h - hop;
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.beginPath();
+    ctx.ellipse(b.x, floor, w * 0.85, 2.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#f6f6f4';
+    ctx.beginPath();
+    ctx.ellipse(b.x, y, w, h, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#16171c';
+    const shut = !reduced && t % 5200 < 130;
+    const up = seen ? Math.max(-2, Math.min(2, (pointer.y - y) / 200)) : 0;
+    for (const s of [-1, 1]) {
+      const ex = b.x + s * 5 + b.look * 5, ey = y - 2 + up;
+      if (shut) ctx.fillRect(ex - 2, ey, 4, Math.max(1, HAIR / 2));
+      else ctx.fillRect(ex - 1.25, ey - 2, 2.5, 4);
+    }
+  }
+
+  /* overload — the dusk desktop with far too much open. Windows of charts, logs
+     and trivia pile up, a dialog now and then leaves a trail of copies, then
+     most of it closes and it starts over. It runs only once the warning in the
+     page has been accepted (setOverload); until then it is plain Dusk.
+     Intensity comes from clutter and motion, never from strobing: windows ease
+     in and out, stay well under a quarter of the screen, and nothing blinks or
+     inverts. Keep it that way: this is a page people see dozens of times a day. */
+  let overloadOk = false;
+  let ovBack = 'dusk'; // what is behind the windows: 'dusk' or 'photo' (the wallpaper)
+  const showsPhoto = () => bgMode === 'photo' || (bgMode === 'overload' && ovBack === 'photo');
+  const OV_UI = '"Segoe UI", "Selawik", system-ui, sans-serif';
+  const OV_MONO = 'Consolas, "Cascadia Mono", "JetBrains Mono", monospace';
+  const OV_FACTS = [
+    'An octopus has three hearts.', 'A day on Venus is longer than its year.',
+    'Wombat droppings are cube-shaped.', 'Bananas are berries. Strawberries are not.',
+    'Sharks are older than trees.', 'Scotland\'s national animal is the unicorn.',
+    'Sea otters hold hands while they sleep.', 'A group of flamingos is a flamboyance.',
+    'The first webcam watched a coffee pot.', 'WannaCry spread on 12 May 2017.',
+    'WannaCry was halted by registering a domain.',
+    'Oxford is older than the Aztec Empire.', 'Hot water can weigh less than cold.',
+  ];
+  const OV_DIALOGS = [
+    ['Not responding', 'The program is thinking about something else.'],
+    ['Are you sure?', 'You have 47 tabs open. Open another?'],
+    ['Update available', 'Restart now, or be reminded every ten minutes.'],
+    ['Low disk space', 'You are running out of room for screenshots.'],
+    ['Unsaved changes', 'Do you want to keep any of this?'],
+    // nods to the song behind this scene, in our own words
+    ['luck.dll missing', 'luck.dll was here a minute ago.'],
+    ['Port 445', 'This door was open. Somebody left a note.'],
+    ['charm.exe', 'charm.exe would like access to: heart'],
+    ['One more copy?', 'charm.exe is about to become two.'],
+    ['Visitor log', 'They came, they looked around, they left.'],
+  ];
+  const OV_MAIL = [
+    ['Calendar', 'Reminder: the thing is in ten minutes'], ['Newsletter', 'You subscribed to this in 2014'],
+    ['Me', 'note to self (no subject)'], ['Backup', 'Backup completed with 3 warnings'],
+    ['Parcel', 'Your parcel is somewhere'], ['Library', 'Two books are due on Friday'],
+    ['Security', 'New sign-in from this computer'], ['charm.exe', 'A small gift. Please open it'],
+    ['A friend', 'Stuck on that letter? I wrote it already'], ['Luck', 'Your balance is now 0'], ['Me', 'Re: Re: Re: note to self'],
+  ];
+  const OV_CHARTS = ['tabs open vs. time', 'cpu.exe', 'hours slept (est.)', 'packets / sec', 'ideas per minute', 'coffee, cumulative'];
+  const ovPick = a => a[Math.floor(Math.random() * a.length)];
+  const ovHex = n => Array.from({ length: n }, () => Math.floor(Math.random() * 16).toString(16)).join('');
+  const ovLog = () => ovPick([
+    () => `[+] opened window 0x${ovHex(4)}`,
+    () => `[*] read ${Math.ceil(Math.random() * 4096)} bytes`,
+    () => `[!] retry ${Math.ceil(Math.random() * 9)} of 9`,
+    () => `    ${ovHex(8)} ${ovHex(8)} ${ovHex(8)}`,
+    () => `[+] viewport ${innerWidth}x${innerHeight}`,
+    () => `[*] ${new Date().toLocaleTimeString()} still here`,
+    () => '[+] done. probably.',
+    () => `[+] door ${Math.ceil(Math.random() * 999)}: not locked`,
+    () => `[*] copies of me: ${2 ** Math.ceil(Math.random() * 12)}`,
+    () => '[-] luck: 0 remaining',
+    () => '[*] signed the wall, moving on',
+  ])();
+
+  // each kind: size, title, starting state, a paint of its client area and,
+  // when its contents move, a tick. P is the palette read from the page.
+  const ovWalk = (v, by, lo = 0.05, hi = 0.95) => Math.max(lo, Math.min(hi, v + (Math.random() - 0.5) * by));
+  function ovText(g, s, x, y, size, color, max, o = {}) {
+    g.font = `${o.w || 400} ${size}px ${o.mono ? ovPal.mono : ovPal.ui}`;
+    g.fillStyle = color;
+    g.fillText(s, x, y, max);
+  }
+  const OV_KINDS = {
+    line: {
+      w: 330, h: 200, title: () => ovPick(OV_CHARTS),
+      init: () => ({ v: Array.from({ length: 48 }, (_, i) => 0.5 + 0.3 * Math.sin(i / 5)), c: Math.floor(Math.random() * 5) }),
+      tick: s => { s.v.shift(); s.v.push(ovWalk(s.v.at(-1), 0.24)); },
+      paint(g, s, w, h, P) {
+        const col = P.cols[s.c];
+        g.strokeStyle = P.line; g.lineWidth = 1;
+        for (let i = 1; i < 5; i++) { g.beginPath(); g.moveTo(0, h * i / 5); g.lineTo(w, h * i / 5); g.stroke(); }
+        g.beginPath();
+        s.v.forEach((v, i) => g.lineTo(i / 47 * w, h - v * h));
+        g.strokeStyle = col; g.lineWidth = 2; g.stroke();
+        g.lineTo(w, h); g.lineTo(0, h); g.globalAlpha = 0.18; g.fillStyle = col; g.fill(); g.globalAlpha = 1;
+        ovText(g, (s.v.at(-1) * 100).toFixed(1) + '%', 10, 26, 20, P.text, w, { w: 600 });
+      },
+    },
+    bars: {
+      w: 290, h: 190, title: () => ovPick(OV_CHARTS),
+      init: () => ({ v: Array.from({ length: 12 }, Math.random) }),
+      tick: s => { s.v = s.v.map(v => ovWalk(v, 0.16, 0.06, 1)); },
+      paint(g, s, w, h, P) {
+        s.v.forEach((v, i) => {
+          g.fillStyle = P.cols[i % 5];
+          g.fillRect(10 + i * (w - 20) / 12, h - 8 - v * (h - 22), (w - 20) / 12 - 4, v * (h - 22));
+        });
+      },
+    },
+    candle: {
+      w: 340, h: 200, title: () => 'TABS/USD  1m',
+      init: () => { let c = 0.5; return { v: Array.from({ length: 26 }, () => { const a = c; c = ovWalk(c, 0.2, 0.15, 0.85); return [a, c, Math.random() * 0.08, Math.random() * 0.08]; }) }; },
+      tick: s => { const a = s.v.at(-1)[1]; s.v.shift(); s.v.push([a, ovWalk(a, 0.2, 0.15, 0.85), Math.random() * 0.08, Math.random() * 0.08]); },
+      paint(g, s, w, h, P) {
+        const cw = (w - 16) / 26;
+        s.v.forEach(([a, b, up, dn], i) => {
+          const x = 8 + i * cw, hi = Math.max(a, b), lo = Math.min(a, b);
+          g.fillStyle = b >= a ? P.cols[0] : P.cols[4];
+          g.fillRect(x + cw / 2 - 1, h * (1 - hi - up), 1.5, h * (hi - lo + up + dn));
+          g.fillRect(x + 1, h * (1 - hi), cw - 3, Math.max(2, h * (hi - lo)));
+        });
+      },
+    },
+    scatter: {
+      w: 260, h: 190, title: () => 'correlation (none)',
+      init: () => ({ v: Array.from({ length: 60 }, () => [Math.random(), Math.random(), Math.floor(Math.random() * 5)]) }),
+      tick: s => { for (const p of s.v) { p[0] = ovWalk(p[0], 0.05); p[1] = ovWalk(p[1], 0.05); } },
+      paint(g, s, w, h, P) {
+        g.fillStyle = P.line; g.fillRect(18, 8, 1, h - 22); g.fillRect(18, h - 14, w - 28, 1);
+        for (const [x, y, c] of s.v) { g.fillStyle = P.cols[c]; g.fillRect(20 + x * (w - 34), 6 + y * (h - 26), 4, 4); }
+      },
+    },
+    heat: {
+      w: 330, h: 140, title: () => 'activity, last 26 weeks',
+      init: () => ({ v: Array.from({ length: 182 }, () => Math.random() ** 2) }),
+      tick: s => { for (let i = 0; i < 6; i++) s.v[Math.floor(Math.random() * 182)] = Math.random() ** 2; },
+      paint(g, s, w, h, P) {
+        const c = (w - 20) / 26, r = (h - 16) / 7;
+        s.v.forEach((v, i) => {
+          g.globalAlpha = 0.1 + v * 0.9; g.fillStyle = P.cols[0];
+          g.fillRect(10 + Math.floor(i / 7) * c, 8 + (i % 7) * r, c - 2, r - 2);
+        });
+        g.globalAlpha = 1;
+      },
+    },
+    pie: {
+      w: 250, h: 180, title: () => 'where the day went',
+      init: () => ({ v: [4, 3, 2, 2, 1].map(x => x + Math.random() * 2) }),
+      tick: s => { const i = Math.floor(Math.random() * 5); s.v[i] = ovWalk(s.v[i], 0.4, 0.6, 9); },
+      paint(g, s, w, h, P) {
+        const sum = s.v.reduce((a, b) => a + b), r = h / 2 - 12;
+        let a = -Math.PI / 2;
+        s.v.forEach((v, i) => {
+          const e = a + v / sum * Math.PI * 2;
+          g.fillStyle = P.cols[i];
+          g.beginPath(); g.moveTo(r + 12, h / 2); g.arc(r + 12, h / 2, r, a, e); g.fill();
+          a = e;
+          g.fillRect(r * 2 + 28, 16 + i * 22, 9, 9);
+          ovText(g, ['tabs', 'scrolling', 'waiting', 'snacks', 'work'][i], r * 2 + 43, 25 + i * 22, 12, P.dim, w - r * 2 - 48);
+        });
+      },
+    },
+    log: {
+      w: 350, h: 210, deep: true, title: () => 'C:\\Windows\\System32\\cmd.exe',
+      init: () => ({ l: Array.from({ length: 11 }, ovLog) }),
+      tick: s => { s.l.shift(); s.l.push(ovLog()); },
+      paint(g, s, w, h, P) { s.l.forEach((x, i) => ovText(g, x, 8, 17 + i * 15, 12, P.text, w - 14, { mono: true })); },
+    },
+    hex: {
+      w: 320, h: 180, deep: true, title: () => `dump_${ovHex(4)}.bin`,
+      init: () => ({ n: Math.floor(Math.random() * 4096), l: Array.from({ length: 10 }, () => ovHex(24)) }),
+      tick: s => { s.n++; s.l.shift(); s.l.push(ovHex(24)); },
+      paint(g, s, w, h, P) {
+        s.l.forEach((x, i) => {
+          ovText(g, ((s.n + i) * 12).toString(16).padStart(6, '0'), 8, 16 + i * 15, 12, P.accent, 48, { mono: true });
+          ovText(g, x.match(/../g).join(' '), 64, 16 + i * 15, 12, P.dim, w - 70, { mono: true });
+        });
+      },
+    },
+    code: {
+      w: 340, h: 210, deep: true, title: () => 'main.c - read only',
+      init: () => ({ n: 0, l: ['int main(void) {', '  int tabs = 47;', '  while (awake) {', '    open(window);', '    tabs++;', '    if (tabs > limit)', '      limit = tabs;', '    // TODO: stop', '  }', '  return maybe;', '}'] }),
+      tick: s => { if (Math.random() < 0.5) s.n = (s.n + 1) % 11; },
+      paint(g, s, w, h, P) {
+        g.globalAlpha = 0.2; g.fillStyle = P.accent; g.fillRect(0, 5 + s.n * 16, w, 16); g.globalAlpha = 1;
+        s.l.forEach((x, i) => {
+          ovText(g, String(i + 1), 8, 17 + i * 16, 12, P.mute, 20, { mono: true });
+          ovText(g, x, 34, 17 + i * 16, 12, x.includes('//') ? P.mute : /while|if|return|int/.test(x) ? P.accent : P.text, w - 40, { mono: true });
+        });
+      },
+    },
+    inbox: {
+      w: 340, h: 190, title: s => `Inbox (${s.n})`,
+      init: () => ({ n: 900 + Math.floor(Math.random() * 99), v: Array.from({ length: 6 }, () => ovPick(OV_MAIL)) }),
+      tick: s => { if (Math.random() < 0.25) { s.v.pop(); s.v.unshift(ovPick(OV_MAIL)); } },
+      paint(g, s, w, h, P) {
+        s.v.forEach(([from, what], i) => {
+          g.fillStyle = P.line; g.fillRect(0, 26 + i * 26, w, 1);
+          ovText(g, from, 12, 18 + i * 26, 12, P.text, 84, { w: 600 });
+          ovText(g, what, 104, 18 + i * 26, 12, P.dim, w - 112);
+        });
+      },
+    },
+    ping: {
+      w: 280, h: 160, deep: true, title: () => 'ping localhost -t',
+      init: () => ({ v: Array.from({ length: 24 }, Math.random), n: Math.floor(Math.random() * 900) }),
+      tick: s => { s.n++; s.v.shift(); s.v.push(Math.random() ** 2); },
+      paint(g, s, w, h, P) {
+        ovText(g, `seq=${s.n}  time=${Math.ceil(s.v.at(-1) * 90)}ms`, 10, 20, 12, P.text, w - 20, { mono: true });
+        s.v.forEach((v, i) => { g.fillStyle = v > 0.7 ? P.cols[4] : P.cols[0]; g.fillRect(10 + i * (w - 20) / 24, h - 8 - v * (h - 44), (w - 20) / 24 - 2, 2 + v * (h - 44)); });
+      },
+    },
+    copy: {
+      w: 340, h: 120, title: () => 'Copying items',
+      init: () => ({ p: Math.random() * 0.4, n: 200 + Math.floor(Math.random() * 9000) }),
+      tick: s => { s.p = s.p >= 1 ? 0 : Math.min(1, s.p + Math.random() * 0.05); },
+      paint(g, s, w, h, P) {
+        ovText(g, `${Math.floor(s.p * 100)}% complete`, 14, 28, 15, P.text, w - 28);
+        g.fillStyle = P.line; g.fillRect(14, 42, w - 28, 14);
+        g.fillStyle = P.cols[0]; g.fillRect(14, 42, (w - 28) * s.p, 14);
+        ovText(g, `Items remaining: ${Math.ceil(s.n * (1 - s.p))}`, 14, 76, 12, P.dim, w - 28);
+      },
+    },
+    fact: {
+      w: 330, h: 96, title: () => 'did you know',
+      init: () => ({ x: ovPick(OV_FACTS) }),
+      paint(g, s, w, h, P) {
+        g.fillStyle = P.bar; g.beginPath(); g.arc(28, 34, 13, 0, 7); g.fill();
+        ovText(g, 'i', 26, 40, 16, P.barFg, 9, { w: 600 });
+        ovText(g, s.x, 52, 39, 13, P.text, w - 62);
+      },
+    },
+    dialog: {
+      w: 340, h: 128, title: s => s.d[0],
+      init: () => ({ d: ovPick(OV_DIALOGS) }),
+      paint(g, s, w, h, P) {
+        g.fillStyle = P.accent; g.beginPath(); g.moveTo(28, 14); g.lineTo(43, 40); g.lineTo(13, 40); g.fill();
+        ovText(g, '!', 25.5, 37, 16, P.win, 9, { w: 700 });
+        ovText(g, s.d[1], 54, 33, 13, P.text, w - 64);
+        g.fillStyle = P.line; g.fillRect(w - 180, h - 34, 80, 24); g.fillRect(w - 92, h - 34, 80, 24);
+        ovText(g, 'OK', w - 149, h - 17, 13, P.text, 70); ovText(g, 'Cancel', w - 74, h - 17, 13, P.text, 56);
+      },
+    },
+  };
+  // four windows from the song: a charm for a heart, the wall, the luck, the lock
+  const OV_HEART = ['01100110', '11111111', '11111111', '11111111', '01111110', '00111100', '00011000'];
+  Object.assign(OV_KINDS, {
+    charm: {
+      w: 250, h: 200, title: () => 'charm.exe',
+      init: () => ({ p: Math.random() * 0.3 }),
+      tick: s => { s.p = s.p >= 1 ? 0 : Math.min(1, s.p + 0.02); },
+      paint(g, s, w, h, P) {
+        // the heart fills from the bottom as the charm settles in
+        const c = 13, x0 = (w - c * 8) / 2;
+        OV_HEART.forEach((row, y) => [...row].forEach((on, x) => {
+          if (on === '0') return;
+          g.fillStyle = 1 - y / 7 <= s.p ? P.cols[4] : P.line;
+          g.fillRect(x0 + x * c, 14 + y * c, c - 1, c - 1);
+        }));
+        g.textAlign = 'center';
+        ovText(g, s.p >= 1 ? 'attached. making another' : `attaching to heart ${Math.floor(s.p * 100)}%`, w / 2, h - 22, 12, P.dim, w - 20);
+        g.textAlign = 'left';
+      },
+    },
+    wall: {
+      w: 290, h: 170, title: () => 'wall.bmp - Paint',
+      init: () => ({ v: Array.from({ length: 5 }, () => [Math.random(), Math.random(), Math.floor(Math.random() * 5), ovPick(['was here', 'me too', 'hi', '<3', ':)', 'x2', 'gone', '445'])]) }),
+      paint(g, s, w, h, P) {
+        g.fillStyle = P.line;
+        for (let y = 0, r = 0; y < h; y += 16, r++) {
+          g.fillRect(0, y, w, 1);
+          for (let x = r % 2 ? 18 : 0; x < w; x += 36) g.fillRect(x, y, 1, 16);
+        }
+        s.v.forEach(([x, y, c, t]) => ovText(g, t, 12 + x * (w - 96), 28 + y * (h - 44), 22, P.cols[c], 90, { w: 700 }));
+      },
+    },
+    luck: {
+      w: 310, h: 170, title: () => 'luck, remaining',
+      init: () => ({ v: Array.from({ length: 48 }, () => 0.9) }),
+      tick: s => { s.v.shift(); s.v.push(Math.max(0, s.v.at(-1) - Math.random() * 0.03)); },
+      paint(g, s, w, h, P) {
+        g.beginPath();
+        s.v.forEach((v, i) => g.lineTo(i / 47 * w, h - 4 - v * (h - 44)));
+        g.strokeStyle = P.cols[4]; g.lineWidth = 2; g.stroke();
+        const v = s.v.at(-1);
+        ovText(g, v > 0 ? `${Math.ceil(v * 100)}%` : 'none left', 10, 26, 20, P.text, w - 20, { w: 600 });
+      },
+    },
+    lock: {
+      w: 280, h: 124, title: () => 'feelings.zip',
+      init: () => ({ n: 100 + Math.floor(Math.random() * 500) }),
+      tick: s => { if (s.n > 0) s.n--; },
+      paint(g, s, w, h, P) {
+        g.strokeStyle = P.accent; g.lineWidth = 5;
+        g.beginPath(); g.arc(42, 36, 12, Math.PI, 0); g.stroke();
+        g.fillStyle = P.accent; g.fillRect(24, 36, 36, 30);
+        g.fillStyle = P.win; g.fillRect(40, 45, 4, 12);
+        ovText(g, 'Bottled up and locked', 78, 38, 13, P.text, w - 88, { w: 600 });
+        ovText(g, `opens by itself in ${(s.n / 4).toFixed(0)}s`, 78, 60, 12, P.dim, w - 88);
+      },
+    },
+  });
+  const OV_NAMES = Object.keys(OV_KINDS);
+
+  /* The last window: once the pile has closed, one note types itself in the
+     quiet, the blob comes over to sit with it, and it closes without saving.
+     Not in OV_NAMES on purpose, it never opens among the others. */
+  const OV_NOTES = [
+    'that was a lot.\nyou can breathe now.',
+    'i opened every door\nand nobody was home.',
+    'if you are reading this,\ni am glad it was you.',
+    'you do not have to answer\nall of them.',
+    'it got quiet.\ni think i like it here.',
+    'i made a thousand copies of me.\nnone of them were company.',
+    'nothing here is urgent.\ni checked.',
+    'i only wanted\nto leave something nice.',
+    'some things are allowed\nto stay unsaved.',
+    'still here?\nme too.',
+  ];
+  OV_KINDS.note = {
+    w: 330, h: 132, title: () => 'untitled - Notepad',
+    init() {
+      const left = OV_NOTES.filter(x => x !== OV_KINDS.note.last);
+      return { x: OV_KINDS.note.last = ovPick(left), n: 0 };
+    },
+    paint(g, s, w, h, P) {
+      const lines = s.x.slice(0, s.n).split('\n');
+      lines.forEach((l, i) => ovText(g, l, 16, 34 + i * 24, 16, P.text, w - 32));
+      const end = Math.min(g.measureText(lines.at(-1)).width, w - 32); // same font as the last line
+      g.fillStyle = P.accent; g.fillRect(18 + end, 20 + (lines.length - 1) * 24, 2, 18);
+    },
+  };
+  function openOvNote() {
+    const w = openOvWindow('note', { s: OV_KINDS.note.init(), z: 1, x: 0, y: 0 });
+    // it stands on the ground, with room for the blob on its right
+    w.x = Math.max(8, Math.min(W / 2 - w.w / 2, W - w.w - 64));
+    w.y = H - 50 - w.h;
+    return w;
+  }
+
+  /* How each look builds a window: title height, corner radius, shadow and the
+     frame itself. `on` is the front window: like the search box, only that one
+     gets the colored bar. Fonts are used when the look is pinned to a style
+     other than the page's own; otherwise the page's font wins. */
+  const OV_SERIF = 'Fraunces, Georgia, serif', OV_JB = '"JetBrains Mono", Consolas, monospace';
+  function ovButtons(g, w, mid, color) {
+    g.strokeStyle = color; g.lineWidth = 1;
+    g.beginPath();
+    g.moveTo(w - 72, mid + 0.5); g.lineTo(w - 62, mid + 0.5);
+    g.rect(w - 46.5, mid - 4.5, 9, 9);
+    g.moveTo(w - 21, mid - 4.5); g.lineTo(w - 11, mid + 5.5); g.moveTo(w - 11, mid - 4.5); g.lineTo(w - 21, mid + 5.5);
+    g.stroke();
+  }
+  const ovFrame = (g, w, h, color, t) => { g.strokeStyle = color; g.lineWidth = t; g.strokeRect(t / 2, t / 2, w - t, h - t); };
+  const OV_LOOKS = {
+    desktop: {
+      font: OV_UI, bar: 28, shadow: 'soft',
+      frame(g, w, h, title, on, P) {
+        if (on) { g.fillStyle = P.bar; g.fillRect(0, 0, w, 28); }
+        ovText(g, title, 10, 18, 12, on ? P.barFg : P.dim, w - 96);
+        ovButtons(g, w, 14, on ? P.barFg : P.dim);
+        ovFrame(g, w, h, on ? P.bar : P.line, 1);
+      },
+    },
+    amochi: { // spec sheet: ink frame, hard shadow, one square to close
+      font: 'Archivo, system-ui, sans-serif', bar: 28, shadow: 'hard',
+      frame(g, w, h, title, on, P) {
+        g.fillStyle = on ? P.accent : P.text; g.fillRect(0, 0, w, 28);
+        ovText(g, title.toUpperCase(), 10, 19, 11, P.win, w - 50, { w: 700, mono: true });
+        g.fillStyle = P.win; g.fillRect(w - 21, 9, 10, 10);
+        ovFrame(g, w, h, P.text, 2);
+      },
+    },
+    cloud: { // soft card with three beads
+      font: 'Inter, system-ui, sans-serif', bar: 30, r: 16, shadow: 'round',
+      frame(g, w, h, title, on, P) {
+        for (let i = 0; i < 3; i++) {
+          g.fillStyle = on ? P.cols[i] : P.line;
+          g.beginPath(); g.arc(18 + i * 14, 16, 4.5, 0, 7); g.fill();
+        }
+        ovText(g, title, 62, 20, 12, on ? P.text : P.dim, w - 76, { w: 500 });
+        g.strokeStyle = on ? P.accent : P.line; g.lineWidth = 1;
+        g.beginPath(); g.roundRect(0.5, 0.5, w - 1, h - 1, 16); g.stroke();
+      },
+    },
+    pixel: { // drawn bigger: this canvas has a third of the resolution
+      font: '"Pixelify Sans", Silkscreen, monospace', mono: 'Silkscreen, monospace', bar: 26, zoom: 1.6, shadow: 'hard',
+      frame(g, w, h, title, on, P) {
+        g.fillStyle = on ? P.bar : P.line; g.fillRect(0, 0, w, 26);
+        ovText(g, title, 10, 19, 14, on ? P.barFg : P.text, w - 44);
+        g.fillStyle = on ? P.barFg : P.text; g.fillRect(w - 22, 8, 10, 10);
+        ovFrame(g, w, h, on ? P.bar : P.mute, 4);
+        for (const [x, y] of [[0, 0], [w - 4, 0], [0, h - 4], [w - 4, h - 4]]) g.clearRect(x, y, 4, 4); // notched corners
+      },
+    },
+    terminal: { // a pane: the title sits in the top rule
+      font: OV_JB, mono: OV_JB, bar: 22,
+      frame(g, w, h, title, on, P) {
+        g.strokeStyle = on ? P.accent : P.mute; g.lineWidth = 1;
+        g.strokeRect(4.5, 10.5, w - 9, h - 15);
+        const s = `[ ${title.toLowerCase()} ]`;
+        g.font = `700 12px ${P.mono}`;
+        const tw = Math.min(g.measureText(s).width, w - 40);
+        g.fillStyle = P.win; g.fillRect(14, 2, tw + 8, 16);
+        ovText(g, s, 18, 15, 12, on ? P.accent : P.dim, tw, { w: 700, mono: true });
+      },
+    },
+    editorial: { // a clipping: thick and thin rules, an italic headline
+      font: OV_SERIF, bar: 38,
+      frame(g, w, h, title, on, P) {
+        g.fillStyle = on ? P.accent : P.text; g.fillRect(0, 0, w, 4);
+        g.fillStyle = P.text; g.fillRect(0, 6, w, 1); g.fillRect(10, 36, w - 20, 1);
+        g.textAlign = 'center';
+        ovText(g, title, w / 2, 28, 17, P.text, w - 24, { w: 'italic 500' });
+        g.textAlign = 'left';
+      },
+    },
+    paper: { // an index card
+      font: OV_SERIF, bar: 30, shadow: 'soft',
+      frame(g, w, h, title, on, P) {
+        ovText(g, title, 14, 21, 14, on ? P.accent : P.text, w - 28);
+        g.fillStyle = on ? P.accent : P.line; g.fillRect(8, 29, w - 16, 1);
+        ovFrame(g, w, h, P.mute, 1);
+        g.strokeStyle = P.line; g.strokeRect(3.5, 3.5, w - 7, h - 7);
+      },
+    },
+  };
+  const ovLookName = () => Object.keys(BG_STYLES).find(k => BG_STYLES[k] === ST) || 'desktop';
+
+  // The page's own colors and font, resolved through hidden probes: whatever
+  // theme, phase or custom colors are on, the windows match the search box.
+  let ovPal = null, ovProbes = null, ovPalAt = -1e9;
+  function readOvPalette(t) {
+    if (ovPal && t - ovPalAt < 500) return false;
+    ovPalAt = t;
+    const hue = d => `oklch(from var(--accent) l c calc(h + ${d}))`;
+    const want = {
+      win: 'rgb(from var(--suggest-bg) r g b / 1)', deep: 'oklch(from var(--suggest-bg) calc(l * 0.8) c h / 1)',
+      text: 'var(--text)', dim: 'var(--text-2)', mute: 'var(--text-3)', line: 'var(--border)',
+      accent: 'var(--accent)', bar: 'var(--submit-bg)', barFg: 'var(--submit-fg)',
+      c0: 'var(--accent)', c1: hue(45), c2: hue(-50), c3: hue(100), c4: hue(180),
+    };
+    if (!ovProbes) {
+      const box = document.createElement('div');
+      box.hidden = true;
+      document.body.append(box);
+      ovProbes = Object.entries(want).map(([k, v]) => {
+        const i = document.createElement('i');
+        i.style.color = v;
+        box.append(i);
+        return [k, i];
+      });
+    }
+    const P = Object.fromEntries(ovProbes.map(([k, el]) => [k, getComputedStyle(el).color]));
+    P.cols = [P.c0, P.c1, P.c2, P.c3, P.c4];
+    P.look = ovLookName();
+    const L = OV_LOOKS[P.look];
+    P.ui = document.body.dataset.style === P.look ? getComputedStyle(document.body).fontFamily : L.font;
+    P.mono = L.mono || OV_MONO;
+    const same = ovPal && JSON.stringify(P) === JSON.stringify(ovPal);
+    ovPal = P;
+    return !same;
+  }
+
+  function paintOvWindow(w, on) {
+    const k = renderScale() * w.z, g = w.g, K = OV_KINDS[w.kind], P = ovPal, L = OV_LOOKS[P.look];
+    w.on = on;
+    g.setTransform(k, 0, 0, k, 0, 0);
+    g.clearRect(0, 0, K.w, K.h);
+    g.save();
+    if (L.r) { g.beginPath(); g.roundRect(0, 0, K.w, K.h, L.r); g.clip(); }
+    g.fillStyle = P.win; g.fillRect(0, 0, K.w, K.h);
+    const pad = P.look === 'desktop' ? 1 : 6;
+    g.save();
+    g.beginPath(); g.rect(pad, L.bar, K.w - pad * 2, K.h - L.bar - pad); g.clip();
+    if (K.deep) { g.fillStyle = P.deep; g.fillRect(0, L.bar, K.w, K.h); }
+    g.translate(pad, L.bar);
+    K.paint(g, w.s, K.w - pad * 2, K.h - L.bar - pad, P);
+    g.restore();
+    L.frame(g, K.w, K.h, w.title, on, P);
+    g.restore();
+  }
+  function openOvWindow(kind, at) {
+    const K = OV_KINDS[kind], rs = renderScale(), s = at ? at.s : K.init();
+    const z = Math.min((at ? at.z : 0.75 + Math.random() * 0.5) * (OV_LOOKS[ovPal.look].zoom || 1), W * 0.8 / K.w);
+    const w = K.w * z, h = K.h * z;
+    const c = document.createElement('canvas');
+    c.width = Math.ceil(w * rs); c.height = Math.ceil(h * rs);
+    return {
+      kind, s, z, w, h, img: c, g: c.getContext('2d'), title: K.title(s), k: 0, closing: false, next: 0, on: null,
+      x: at ? at.x : Math.random() * (W + 160 - w) - 80,
+      y: at ? at.y : Math.random() ** 0.7 * Math.max(40, H - h * 0.8) - 20,
+    };
+  }
+
+  function drawOvWindow(w, e) {
+    const L = OV_LOOKS[ovPal.look], z = 0.94 + 0.06 * e;
+    const ww = w.w * z, hh = w.h * z, x = w.x + (w.w - ww) / 2, y = w.y + (w.h - hh) / 2;
+    ctx.globalAlpha = e;
+    if (L.shadow === 'hard') {
+      ctx.fillStyle = w.on ? ovPal.accent : 'rgba(0,0,0,0.35)';
+      ctx.fillRect(x + 6, y + 6, ww, hh);
+    } else if (L.shadow) {
+      ctx.fillStyle = 'rgba(0,0,0,0.22)';
+      ctx.beginPath(); ctx.roundRect(x + 4, y + 6, ww, hh, (L.r || 0) * w.z); ctx.fill();
+    }
+    if (ST.scale && e === 1) { // Pixel: whole canvas pixels, or the text smears
+      const rs = renderScale();
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(w.img, Math.round(x * rs) / rs, Math.round(y * rs) / rs, w.img.width / rs, w.img.height / rs);
+    } else {
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(w.img, x, y, ww, hh);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawOverload(t, dt) {
+    if (!overloadOk) return;
+    const recolor = readOvPalette(t);
+    const o = modeState.ov || (modeState.ov = { wins: [], age: 0, open: 0, trails: [] });
+    const zoom = OV_LOOKS[ovPal.look].zoom || 1;
+    const max = Math.round(Math.max(7, Math.min(52, W * H / 23000)) / zoom);
+    if (reduced) { // one still pile, nothing moving
+      if (!o.wins.length) o.wins = Array.from({ length: Math.min(14, max) }, (_, i) => openOvWindow(OV_NAMES[i % OV_NAMES.length]));
+      if (!o.note) { o.note = openOvNote(); o.note.s.n = 99; o.wins.push(o.note); }
+      o.wins.forEach((w, i) => { paintOvWindow(w, i === o.wins.length - 1); drawOvWindow(w, 1); });
+      return;
+    }
+    // 42 s of piling up, ~3 s of closing, then one note alone for ~13 s
+    o.age = (o.age + dt) % 58000;
+    const quiet = o.age > 42000;
+    o.open -= dt;
+    const live = o.wins.filter(w => !w.closing);
+    if (quiet) {
+      o.trails = [];
+      if (o.open <= 0) {
+        for (const w of live.filter(x => x !== o.note).slice(0, 2)) w.closing = true;
+        o.open = 110;
+      }
+      if (!o.note && !o.wins.length && o.age < 48000) {
+        o.note = openOvNote();
+        o.noteAt = o.age + 900;
+        o.wins.push(o.note);
+      }
+      if (o.note) {
+        const n = Math.max(0, Math.min(o.note.s.x.length, Math.floor((o.age - o.noteAt) / 75)));
+        if (n !== o.note.s.n) { o.note.s.n = n; o.note.on = null; } // null: repaint below
+        if (o.age > 57000) o.note.closing = true;
+        if (modeState.blob) modeState.blob.sit = o.note.closing ? null : o.note.x + o.note.w + 26;
+      }
+    } else {
+      if (o.note) { o.note.closing = true; o.note = null; }
+      if (modeState.blob) modeState.blob.sit = null;
+      if (o.open <= 0) {
+        const kind = ovPick(OV_NAMES);
+        if (o.trails.length < 2 && Math.random() < 0.09) {
+          // a hung window: every step of its wandering leaves a copy behind
+          const tk = Math.random() < 0.6 ? ovPick(['dialog', 'dialog', 'charm']) : kind, a = Math.random() * 6.28;
+          o.trails.push({
+            kind: tk, s: OV_KINDS[tk].init(), z: 0.7 + Math.random() * 0.3, n: 8 + Math.floor(Math.random() * 9), wait: 0,
+            x: W * (0.1 + Math.random() * 0.5), y: H * (0.05 + Math.random() * 0.5), a, turn: (Math.random() - 0.5) * 0.5,
+          });
+        } else o.wins.push(openOvWindow(kind));
+        o.open = 150 + Math.random() * 260;
+        // now and then an old window is clicked back to the front
+        if (live.length > 6 && Math.random() < 0.12) {
+          const w = live[Math.floor(Math.random() * live.length)];
+          o.wins.splice(o.wins.indexOf(w), 1);
+          o.wins.push(w);
+        }
+      }
+      for (const a of o.trails) {
+        a.wait -= dt;
+        if (a.wait > 0) continue;
+        a.wait = 130;
+        a.a += a.turn;
+        // bounce off the edges, so a trail never wanders out of sight
+        if ((a.x < 0 && Math.cos(a.a) < 0) || (a.x > W * 0.75 && Math.cos(a.a) > 0)) a.a = Math.PI - a.a;
+        if ((a.y < 0 && Math.sin(a.a) < 0) || (a.y > H * 0.7 && Math.sin(a.a) > 0)) a.a = -a.a;
+        a.x += Math.cos(a.a) * 26; a.y += Math.sin(a.a) * 22;
+        o.wins.push(openOvWindow(a.kind, a));
+        a.n--;
+      }
+      o.trails = o.trails.filter(a => a.n > 0);
+      for (let i = 0; i < live.length - max; i++) live[i].closing = true;
+    }
+    o.wins = o.wins.filter(w => !(w.closing && w.k <= 0));
+    const front = o.wins.findLast(w => !w.closing);
+    for (const w of o.wins) {
+      w.k = Math.max(0, Math.min(1, w.k + (w.closing ? -1 : 1) * dt / 260));
+      const on = w === front, K = OV_KINDS[w.kind];
+      const due = K.tick && t > w.next; // contents move ~4 times a second, staggered
+      if (due) { K.tick(w.s); w.next = t + 200 + Math.random() * 120; }
+      if (due || recolor || w.on !== on) paintOvWindow(w, on);
+      drawOvWindow(w, 1 - (1 - w.k) ** 3);
     }
   }
 
@@ -1225,7 +1988,7 @@ const bgApi = (function background() {
   // wallpaper modes use a still frame, so don't burn CPU decoding it there
   function syncVideoPlayback() {
     if (!wallpaperVideo) return;
-    if (bgMode === 'photo' && !reduced) wallpaperVideo.play().catch(() => { });
+    if (showsPhoto() && !reduced) wallpaperVideo.play().catch(() => { });
     else wallpaperVideo.pause();
   }
 
@@ -1258,7 +2021,7 @@ const bgApi = (function background() {
     const p = modeState.photo;
     if (!p) return;
     const pw = W * p.over, ph = H * p.over;
-    const drift = reduced ? 0 : 1;
+    const drift = reduced || bgMode === 'overload' ? 0 : 1; // a desktop's wallpaper holds still
     const ox = (pw - W) / 2 * (1 + 0.9 * Math.sin(t / 23000) * drift);
     const oy = (ph - H) / 2 * (1 + 0.9 * Math.sin(t / 31000 + 1.3) * drift);
     ctx.imageSmoothingEnabled = true;
@@ -2091,7 +2854,7 @@ const bgApi = (function background() {
     modeState = { meteor: null };
     if (isHalftone()) buildHalftoneSample();
     if (bgMode === 'dither') buildDither();
-    if (bgMode === 'photo') buildPhoto();
+    if (showsPhoto()) buildPhoto();
     if (bgMode === 'lamp') {
       buildLamp();
       // motes are seeded per mode-switch/resize; the cone rebuild in
@@ -2528,13 +3291,13 @@ const bgApi = (function background() {
       }
       if (isHalftone()) buildHalftoneSample();
       if (bgMode === 'dither') buildDither();
-      if (bgMode === 'photo') buildPhoto();
+      if (showsPhoto()) buildPhoto();
       if (reduced) draw(0);
     },
     // blur/brightness over wallpaper modes, set from Settings → Look
     setFilters(blur, bright) {
       filters = { blur: Math.max(0, Math.min(24, +blur || 0)), bright: Math.max(0.5, Math.min(1.5, +bright || 1)) };
-      if (bgMode === 'photo') buildPhoto();
+      if (showsPhoto()) buildPhoto();
       if (isHalftone()) buildHalftoneSample();
       if (bgMode === 'dither') buildDither();
       if (reduced) draw(0);
@@ -2552,6 +3315,16 @@ const bgApi = (function background() {
       if (ripples.length > 4) ripples.shift();
     },
     // the search box is focused: lamp warms up a touch
+    // Overload's backdrop: 'dusk' or 'photo'
+    setBackdrop(v) {
+      if (v === ovBack) return;
+      ovBack = v;
+      if (showsPhoto()) buildPhoto();
+      syncVideoPlayback();
+      if (reduced) draw(0);
+    },
+    // the Overload warning was accepted: let its windows open
+    setOverload(ok) { overloadOk = !!ok; if (reduced) draw(0); },
     setFocus(on) { focusTarget = on ? 1 : 0; },
     setDotSize(v) {
       const n = Math.max(8, Math.min(26, Math.round(v) || 14));
@@ -2886,20 +3659,38 @@ const bgApi = (function background() {
 
   // background style
   const bgSelect = document.getElementById('bg-select');
-  const VALID_BGS = ['scene', 'aurora', 'grid', 'lamp', 'noise', 'particles', 'retro', 'shooting', 'grain', 'halftone', 'halftone-color', 'dither', 'photo', 'solid'];
+  const VALID_BGS = ['scene', 'aurora', 'grid', 'lamp', 'noise', 'particles', 'retro', 'shooting', 'grain', 'halftone', 'halftone-color', 'dither', 'photo', 'solid', 'dusk', 'overload'];
   const WALL_BGS = ['halftone', 'halftone-color', 'dither', 'photo']; // modes that draw the wallpaper
+  // Overload can sit on the wallpaper too (Background → Behind)
+  const ovBackdrop = () => (loadStored('home:ovBack') === 'photo' ? 'photo' : 'dusk');
+  const usesWall = () => WALL_BGS.includes(currentBg()) || (currentBg() === 'overload' && ovBackdrop() === 'photo');
   function currentBg() {
     const b = loadStored('home:bg');
     return VALID_BGS.includes(b) ? b : 'scene';
   }
+  const ovBackOpts = document.getElementById('ov-back-opts');
+  function setBackdrop(v) {
+    store('home:ovBack', v);
+    bgApi.setBackdrop(v);
+    renderBgOpts();
+  }
+  ovBackOpts.addEventListener('click', e => {
+    const b = e.target.closest('button[data-back]');
+    if (!b) return;
+    setBackdrop(b.dataset.back);
+    if (b.dataset.back === 'photo' && !hasWallpaper) setWallModal(true); // nothing to show yet
+  });
+  bgApi.setBackdrop(ovBackdrop());
   function renderBgOpts() {
     const cur = currentBg();
     bgSelect.value = cur;
     // only show the knobs that do something in the current mode
-    document.getElementById('wall-row').hidden = !WALL_BGS.includes(cur);
+    document.getElementById('wall-row').hidden = !usesWall();
     document.getElementById('dots-row').hidden = !cur.startsWith('halftone');
     document.getElementById('solid-row').hidden = cur !== 'solid';
-    const wallKnobs = WALL_BGS.includes(cur);
+    const wallKnobs = usesWall();
+    document.getElementById('ov-back-row').hidden = cur !== 'overload';
+    for (const b of ovBackOpts.children) b.classList.toggle('active', b.dataset.back === ovBackdrop());
     document.getElementById('bg-blur-row').hidden = !wallKnobs;
     document.getElementById('bg-bright-row').hidden = !wallKnobs;
   }
@@ -2907,6 +3698,29 @@ const bgApi = (function background() {
     store('home:bg', mode);
     bgApi.setMode(mode);
     renderBgOpts();
+    askOverload();
+  }
+
+  // Overload asks before it runs. The answer is kept outside the 'home:' keys
+  // on purpose: a synced, imported or shared setup must ask on each device.
+  function askOverload() {
+    if (currentBg() !== 'overload') return;
+    let ok = false;
+    try { ok = localStorage.getItem('overload:ok') === '1'; } catch (e) { }
+    if (ok) { bgApi.setOverload(true); return; }
+    const dlg = document.getElementById('ov-warn');
+    if (!dlg.open) dlg.showModal();
+  }
+  {
+    const dlg = document.getElementById('ov-warn');
+    dlg.addEventListener('keydown', e => e.stopPropagation()); // no page shortcuts behind it
+    dlg.addEventListener('close', () => {
+      if (dlg.returnValue === 'run') {
+        try { localStorage.setItem('overload:ok', '1'); } catch (e) { }
+        bgApi.setOverload(true);
+      } else setBg('dusk'); // Don't run, × and Esc
+      dlg.returnValue = '';
+    });
   }
   bgSelect.addEventListener('change', () => setBg(bgSelect.value));
   renderBgOpts();
@@ -2920,6 +3734,7 @@ const bgApi = (function background() {
     bgApi.setStyle(activeStyle());
   });
   bgApi.setMode(currentBg());
+  askOverload();
 
   // pointer glow / click ripples
   const motionOpts = document.getElementById('motion-opts');
@@ -3233,7 +4048,7 @@ const bgApi = (function background() {
     wallChangedAt = Date.now();
     store('home:wallLast', String(i));
     renderWallStrip();
-    const shot = fade && hasWallpaper && WALL_BGS.includes(currentBg()) ? snapshotBg() : null;
+    const shot = fade && hasWallpaper && usesWall() ? snapshotBg() : null;
     const ok = await applyWallpaper(walls[i]);
     if (shot) releaseFade(shot);
     scheduleReady();
@@ -3499,7 +4314,9 @@ const bgApi = (function background() {
   // a new wallpaper on a mode that ignores it would look like nothing
   // happened — hop to Photo so the pick is visible right away
   function showWallpaperMode() {
-    if (!WALL_BGS.includes(currentBg())) setBg('photo');
+    if (usesWall()) return;
+    if (currentBg() === 'overload') setBackdrop('photo');
+    else setBg('photo');
   }
 
   async function addWallpaper(src) {
@@ -6131,6 +6948,7 @@ const bgApi = (function background() {
     ['Quick bar', 'tabs-opts', undefined, 'links tabs'],
     ['Clock', 'clock-size-opts'],
     ['Clock', 'clock-opts', undefined, 'hour format'],
+    ['Behind the windows', 'ov-back-opts', undefined, 'overload wallpaper'],
     ['Pointer effects', 'motion-opts', undefined, 'motion'],
     ['Weather', 'wx-opts'],
     ['Weather', 'wx-sky-opts', undefined, 'sky'],
@@ -6753,6 +7571,12 @@ const bgApi = (function background() {
     return { h: p.hour % 24, m: p.minute, s: p.second };
   }
   const zoneLabel = tz => tz ? tz.split('/').pop().replace(/_/g, ' ') : '';
+  // Desktop style only: the clock's shape in the taskbar
+  const TRAY_CLOCKS = ['dmy', 'mdy', 'ymd', 'one'];
+  function trayClock() {
+    const v = loadStored('home:trayClock');
+    return TRAY_CLOCKS.includes(v) ? v : 'dmy';
+  }
   function tick() {
     const now = new Date();
     const c = clockCfg();
@@ -6797,11 +7621,23 @@ const bgApi = (function background() {
       clock.textContent = now.toLocaleTimeString([], { ...opts, ...(c.sec ? { second: '2-digit' } : {}) })
         + (c.tz ? ' ' + zoneLabel(c.tz) : '');
     }
-    date.textContent = now.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', ...tzOpt });
+    const tray = document.body.dataset.style === 'desktop' ? trayClock() : 'one';
+    document.body.dataset.tray = tray;
+    if (tray === 'one') date.textContent = now.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', ...tzOpt });
+    else {
+      // Windows-style: time over a numeric date, in the order picked in
+      // settings (the browser's language often disagrees with the system's)
+      const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', ...tzOpt })
+        .formatToParts(now).map(x => [x.type, x.value]));
+      date.textContent = tray === 'ymd' ? `${p.year}-${p.month}-${p.day}`
+        : tray === 'mdy' ? `${p.month}/${p.day}/${p.year}` : `${p.day}/${p.month}/${p.year}`;
+      clock.textContent = clock.textContent.replace(/\b[AP]M\b/, m => m.toLowerCase());
+    }
     renderTabTitle();
   }
   function renderClockOpts() {
     const c = clockCfg();
+    document.getElementById('tray-clock').value = trayClock();
     for (const b of clockOpts.children) b.classList.toggle('active', (b.dataset.clock === '12') === c.h12);
     for (const b of document.getElementById('clock-size-opts').children) b.classList.toggle('active', b.dataset.csize === c.size);
     for (const b of document.getElementById('clock-face-opts').children) b.classList.toggle('active', b.dataset.cface === c.face);
@@ -6841,6 +7677,7 @@ const bgApi = (function background() {
     const b = e.target.closest('button[data-cface]');
     if (b) setClock('home:clockFace', b.dataset.cface);
   });
+  document.getElementById('tray-clock').addEventListener('change', e => { store('home:trayClock', e.target.value); tick(); });
   document.getElementById('clock-sec').addEventListener('change', e => setClock('home:clockSec', e.target.checked ? '1' : '0'));
   (function wireZone() {
     const on = document.getElementById('tz-on');
@@ -8859,11 +9696,19 @@ const bgApi = (function background() {
         'home:theme': 'bright', 'home:phase': 'day', 'home:bg': 'grid', 'home:motion': 'off',
         'home:show': JSON.stringify({ ...DEFAULT_SHOW, pulse: false }),
       },
+      overload: {
+        'home:style': 'desktop', 'home:styleV': '2', 'home:theme': 'dusk', 'home:phase': 'evening',
+        'home:bg': 'overload', 'home:bgLook': 'auto', 'home:frame': 'auto',
+      },
+      logon: {
+        'home:style': 'desktop', 'home:styleV': '2', 'home:theme': 'dusk', 'home:phase': 'evening',
+        'home:bg': 'dusk', 'home:bgLook': 'auto', 'home:frame': 'auto',
+      },
     };
     document.getElementById('profile-opts').addEventListener('click', e => {
       const b = e.target.closest('button[data-profile]');
       if (!b || !STARTERS[b.dataset.profile]) return;
-      if (!confirm(`Apply the “${b.textContent}” starter? It changes your theme, phase and background.`)) return;
+      if (!confirm(`Apply the “${b.textContent}” starter? It changes your ${STARTERS[b.dataset.profile]['home:style'] ? 'style, ' : ''}theme, phase and background.`)) return;
       applyPreset(STARTERS[b.dataset.profile], true);
     });
   })();
