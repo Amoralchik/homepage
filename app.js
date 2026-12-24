@@ -648,7 +648,10 @@ function tintPalette(pal, themeKey) {
 
 const bgApi = (function background() {
   const canvas = document.getElementById('bg');
-  const ctx = canvas.getContext('2d');
+  let ctx = canvas.getContext('2d'); // onFx() points it at the front layer for a moment
+  // a second, see-through canvas in front of the page: see "touch" below
+  const fxCanvas = document.getElementById('fx');
+  const fxCtx = fxCanvas.getContext('2d');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const LEVELS = 32;  // opacity quantization for cached colors
@@ -1022,6 +1025,8 @@ const bgApi = (function background() {
     pointer.k += (want - pointer.k) * Math.min(1, dt / 180);
     focusBoost += (focusTarget - focusBoost) * Math.min(1, dt / 400);
     if (ripples.length) ripples = ripples.filter(r => t - r.t0 < 1400);
+    trackSurfaces();
+    clearFx();
 
     // base sky for every mode
     const g = ctx.createLinearGradient(0, 0, 0, H);
@@ -1036,6 +1041,7 @@ const bgApi = (function background() {
     drawWeather(t, dt);
     if (bgMode === 'overload') drawOverload(t, dt);
     drawFinish();
+    drawTouch(t, dt);
   }
 
   // the style's finish over everything: CRT scanlines + vignette for
@@ -2087,6 +2093,15 @@ const bgApi = (function background() {
     return cols.map((c, i) => tintRGB(c, t.hue ? { ...t, hue: (t.hue + fan[i % 4] + 360) % 360 || 360 } : t));
   }
 
+  // curtain i at x: its opacity, how it folds and how bright this ray is
+  function auroraAt(x, i, t) {
+    const T = t / 1000, ph = i * 2.1, u = x / W * 6.28;
+    const fold = Math.sin(u * 0.9 + T * 0.11 + ph) + 0.5 * Math.sin(u * 2.3 - T * 0.17 + ph * 1.7);
+    const ray = 0.72 + 0.28 * Math.sin(u * 13 + fold * 5 + T * 0.35 + ph);
+    const body = 0.5 + 0.5 * Math.sin(u * 0.7 - T * 0.08 + ph * 2.3); // where this curtain is lit
+    return { a: (pal.light ? 0.34 : 0.3) * ray * body, fold, ray };
+  }
+
   /* aurora — three curtains of light: each a run of vertical rays with a
      bright lower hem fading upward, folding slowly on layered sines */
   function drawAurora(t) {
@@ -2094,7 +2109,8 @@ const bgApi = (function background() {
     // one color set per theme, as ray sprites, cached until the theme changes
     if (modeState.auroraFor !== themeKey) {
       modeState.auroraFor = themeKey;
-      modeState.auroraRays = themeFan([[64, 224, 160], [120, 96, 255], [36, 160, 255]]).map(c => {
+      modeState.auroraCols = themeFan([[64, 224, 160], [120, 96, 255], [36, 160, 255]]);
+      modeState.auroraRays = modeState.auroraCols.map(c => {
         const spr = document.createElement('canvas');
         spr.width = 1; spr.height = 128;
         const sc = spr.getContext('2d');
@@ -2108,19 +2124,12 @@ const bgApi = (function background() {
         return spr;
       });
     }
-    const T = t / 1000;
     const step = ST.mark === 'blob' ? 4 : Math.max(6, PITCH / 2);
-    const gain = pal.light ? 0.34 : 0.3;
     ctx.globalCompositeOperation = lightOp();
     ctx.imageSmoothingEnabled = true;
     modeState.auroraRays.forEach((spr, i) => {
-      const ph = i * 2.1;
       for (let x = 0; x < W; x += step) {
-        const u = x / W * 6.28;
-        const fold = Math.sin(u * 0.9 + T * 0.11 + ph) + 0.5 * Math.sin(u * 2.3 - T * 0.17 + ph * 1.7);
-        const ray = 0.72 + 0.28 * Math.sin(u * 13 + fold * 5 + T * 0.35 + ph);
-        const body = 0.5 + 0.5 * Math.sin(u * 0.7 - T * 0.08 + ph * 2.3); // where this curtain is lit
-        const a = gain * ray * body;
+        const { a, fold, ray } = auroraAt(x, i, t);
         if (a < 0.01) continue;
         const hem = H * (0.36 + 0.09 * i + 0.07 * fold);
         const h = H * (0.34 + 0.08 * ray);
@@ -2198,6 +2207,7 @@ const bgApi = (function background() {
     night:   { cone: [255, 197, 132], a: 1 },
   };
   const LAMP_CORE = [255, 243, 217];
+  const LAMP_Y = -10;
 
   function lampNow() {
     const A = LAMP_PHASES[pal.phase] || LAMP_PHASES.night;
@@ -2233,6 +2243,41 @@ const bgApi = (function background() {
     oc.closePath();
     oc.fill();
     modeState.lamp = c;
+    modeState.lampKey = null;
+  }
+
+  // the cone with the panels' shadows cut out of it: whatever hangs in the
+  // beam keeps the light off the wall behind and below it. Half resolution is
+  // plenty for something this soft, and it is redone only when a panel moves.
+  function lampBeam() {
+    const blocks = surfaces.filter(blocksLight);
+    if (!blocks.length) return modeState.lamp;
+    if (modeState.lampKey === surfKey) return modeState.lampLit;
+    modeState.lampKey = surfKey;
+    const c = modeState.lampLit || (modeState.lampLit = document.createElement('canvas'));
+    c.width = Math.ceil(W / 2); c.height = Math.ceil(H / 2);
+    const o = c.getContext('2d');
+    o.scale(0.5, 0.5);
+    o.drawImage(modeState.lamp, 0, 0, W, H);
+    o.globalCompositeOperation = 'destination-out';
+    o.filter = 'blur(5px)';
+    for (const s of blocks) {
+      // the shape's outline swept away from the bulb
+      const pts = [];
+      for (const [x, y] of [[s.x, s.y], [s.x + s.w, s.y], [s.x, s.y + s.h], [s.x + s.w, s.y + s.h]]) {
+        const k = (H * 1.6 - LAMP_Y) / Math.max(1, y - LAMP_Y);
+        pts.push([x, y], [W / 2 + (x - W / 2) * k, LAMP_Y + (y - LAMP_Y) * k]);
+      }
+      // darkest right under the panel, filling in with stray light further down
+      const g = o.createLinearGradient(0, s.y + s.h, 0, Math.max(H, s.y + s.h + 1));
+      g.addColorStop(0, 'rgba(0,0,0,0.8)');
+      g.addColorStop(1, 'rgba(0,0,0,0.3)');
+      o.fillStyle = g;
+      o.beginPath();
+      hull(pts).forEach(([x, y], i) => (i ? o.lineTo(x, y) : o.moveTo(x, y)));
+      o.fill();
+    }
+    return c;
   }
 
   function drawLamp(t, dt = 16) {
@@ -2240,12 +2285,13 @@ const bgApi = (function background() {
     // gentler than the old ±6%: a bulb settles, it doesn't sputter
     const flick = reduced ? 1 : 0.975 + 0.025 * Math.sin(t / 420) * Math.sin(t / 173);
     if (modeState.lamp) {
+      const beam = lampBeam();
       ctx.globalAlpha = flick;
-      ctx.drawImage(modeState.lamp, 0, 0, W, H);
+      ctx.drawImage(beam, 0, 0, W, H);
       // search-focus warmth: the lamp brightens ~15% while you type
       if (focusBoost > 0.01) {
         ctx.globalAlpha = 0.15 * focusBoost;
-        ctx.drawImage(modeState.lamp, 0, 0, W, H);
+        ctx.drawImage(beam, 0, 0, W, H);
       }
       ctx.globalAlpha = 1;
     }
@@ -2264,11 +2310,13 @@ const bgApi = (function background() {
         const x = W / 2 + (m.fx + 0.06 * Math.sin(t / 1000 * m.sw + m.ph)) * half;
         const y = m.fy * H;
         const tw = 0.55 + 0.45 * Math.sin(t / 1000 * m.w + m.ph);
-        blot(x, y, m.s, LAMP_CORE, +(m.a * tw * a).toFixed(3), '·');
+        const seen = lampReaches(x, y) ? 1 : 0.2; // dust in a panel's shadow goes dark
+        m.lit = (m.lit ?? seen) + (seen - (m.lit ?? seen)) * Math.min(1, dt / 300);
+        blot(x, y, m.s, LAMP_CORE, +(m.a * tw * a * m.lit).toFixed(3), '·');
       }
     }
 
-    const lx = W / 2, ly = -10;
+    const lx = W / 2, ly = LAMP_Y;
     const rg = ctx.createRadialGradient(lx, ly + 24, 0, lx, ly + 24, 130);
     rg.addColorStop(0, rgba(LAMP_CORE, Math.min(1, 0.8 * a * flick * (1 + 0.15 * focusBoost))));
     rg.addColorStop(1, rgba(cone, 0));
@@ -2313,6 +2361,14 @@ const bgApi = (function background() {
       if (p.y < -6) { p.y = H + 6; p.x = Math.random() * W; }
       if (p.x < -6) p.x = W + 6;
       if (p.x > W + 6) p.x = -6;
+      // a panel in the way: slide along its underside and up around the side
+      for (const s of surfaces) {
+        if (p.x < s.x - 3 || p.x > s.x + s.w + 3 || p.y < s.y || p.y > s.y + s.h + 3) continue;
+        const side = p.x < s.x + s.w / 2 ? -1 : 1;
+        const deep = s.y + s.h + 3 - p.y;
+        if (deep < 8) p.y += Math.min(deep, (p.sp * dt) / 1000 + 0.2);
+        p.x += side * (p.sp * 1.6 * dt) / 1000;
+      }
     }
     const LINK = 96;
     ctx.lineWidth = ST.mark === 'ink' || ST.mark === 'dash' ? 0.6 : HAIR;
@@ -2453,6 +2509,15 @@ const bgApi = (function background() {
     if (m.life <= 0 || m.y > H + 40 || m.x < -60 || m.x > W + 60) modeState.meteor = null;
   }
 
+  function grainBlob(i, t) {
+    const ph = i * 1.7;
+    return {
+      x: W * (0.2 + 0.2 * i) + Math.sin(t / 7000 + ph) * W * 0.16,
+      y: H * (0.3 + 0.1 * Math.sin(t / 5200 + ph * 1.4)),
+      r: Math.min(W, H) * (0.38 + 0.08 * Math.sin(t / 4500 + ph)),
+    };
+  }
+
   function drawGrain(t, dt) {
     // vivid drifting blobs, like a living gradient wallpaper
     if (modeState.grainFor !== themeKey) {
@@ -2461,10 +2526,7 @@ const bgApi = (function background() {
     }
     ctx.globalCompositeOperation = lightOp();
     modeState.grainCols.forEach((c, i) => {
-      const ph = i * 1.7;
-      const x = W * (0.2 + 0.2 * i) + Math.sin(t / 7000 + ph) * W * 0.16;
-      const y = H * (0.3 + 0.1 * Math.sin(t / 5200 + ph * 1.4));
-      const r = Math.min(W, H) * (0.38 + 0.08 * Math.sin(t / 4500 + ph));
+      const { x, y, r } = grainBlob(i, t);
       const g = ctx.createRadialGradient(x, y, 0, x, y, r);
       g.addColorStop(0, rgba(c, pal.light ? 0.5 : 0.3));
       g.addColorStop(1, rgba(c, 0));
@@ -3294,6 +3356,7 @@ const bgApi = (function background() {
         len: wxFx === 'drizzle' ? 2 + Math.random() * 3 : wxFx === 'storm' ? 6 + Math.random() * 6 : 4 + Math.random() * 5,
         sp: wxFx === 'drizzle' ? 340 + Math.random() * 140 : 520 + Math.random() * (wxFx === 'storm' ? 260 : 160),
         a: 0.14 + Math.random() * 0.22,
+        far: Math.random() < 0.35, // falls behind the page; the rest lands on it
       });
     } else if (wxFx === 'snow') {
       const count = Math.round(scale * 85);
@@ -3306,6 +3369,7 @@ const bgApi = (function background() {
         w: 0.3 + Math.random() * 0.9,
         ph: Math.random() * Math.PI * 2,
         a: 0.3 + Math.random() * 0.4,
+        far: Math.random() < 0.35,
       });
     } else if (wxFx === 'clouds') {
       for (let i = 0; i < 6; i++) wxClouds.push({
@@ -3339,10 +3403,17 @@ const bgApi = (function background() {
       if (k === 'blob') { ctx.lineCap = 'round'; ctx.lineWidth = 2; }
       if (k === 'ink' || k === 'dash') ctx.lineWidth = 0.7;
       for (const p of wxParts) {
+        const tip = k === 'square' ? p.len : k === 'glyph' ? 10 : 0; // where the drop's lower end is
+        const was = p.y + tip;
         p.y += (p.sp * dt) / 1000;
         p.x += (wind * dt) / 1000;
-        if (p.y > H + 12) { p.y = -12 - Math.random() * 60; p.x = Math.random() * (W + 100) - 50; }
+        if (p.y > H + 12) { p.y = -12 - Math.random() * 60; p.x = Math.random() * (W + 100) - 50; p.dry = false; }
         if (p.x > W + 12) p.x -= W + 24;
+        if (!p.far && !p.dry && !reduced) {
+          const s = surfaceHit(p.x, was, p.y + tip);
+          if (s) { rainOn(s, p.x, wind); p.dry = !isHigh(s); }
+        }
+        if (p.dry) continue; // it landed: the ground under a panel stays dry
         switch (k) {
           case 'glyph': // falling | / ' characters
             ctx.globalAlpha = Math.min(1, p.a * 2.2);
@@ -3366,9 +3437,15 @@ const bgApi = (function background() {
       }
     } else if (wxFx === 'snow') {
       for (const p of wxParts) {
+        const was = p.y;
         p.y += (p.sp * dt) / 1000;
-        if (p.y > H + 4) { p.y = -4; p.x = Math.random() * W; }
+        if (p.y > H + 4) { p.y = -4; p.x = Math.random() * W; p.dry = false; }
         const sway = Math.sin(t / 1000 * p.w + p.ph) * p.sw;
+        if (!p.far && !p.dry && !reduced) {
+          const s = surfaceHit(p.x + sway, was, p.y);
+          if (s && !(isHigh(s) && Math.random() < 0.6)) { snowOn(s, p.x + sway, p.s); p.dry = true; }
+        }
+        if (p.dry) continue;
         blot(p.x + sway, p.y, p.s * (ST.mark === 'glyph' ? 1.4 : 1), pal.star, p.a, '*');
       }
     } else if (wxFx === 'clouds') {
@@ -3385,22 +3462,23 @@ const bgApi = (function background() {
     } else if (wxFx === 'fog') {
       const span = W + 400;
       const k = ST.mark;
-      for (const b of wxFogs) {
+      const puff = (b, thin) => {
+        const a = b.a * thin;
         const x = (((b.x0 + (t / 1000) * b.sp) % span) + span) % span - 200;
         if (k === 'glyph') {
           // drifting rows of ~ characters
           ctx.font = `700 13px ${MONO}`;
-          ctx.fillStyle = rgba(pal.star, Math.min(1, b.a * 2.4));
+          ctx.fillStyle = rgba(pal.star, Math.min(1, a * 2.4));
           const str = '~  '.repeat(Math.ceil((b.r * 2) / 24));
           ctx.fillText(str, x - b.r, b.y);
           ctx.fillText(str, x - b.r + 12, b.y + 15);
-          continue;
+          return;
         }
         if (k === 'ink' || k === 'dash') {
           // a band of hatched hairlines fading out at both ends
           const g = ctx.createLinearGradient(x - b.r, 0, x + b.r, 0);
           g.addColorStop(0, rgba(pal.star, 0));
-          g.addColorStop(0.5, rgba(pal.star, Math.min(1, b.a * 3)));
+          g.addColorStop(0.5, rgba(pal.star, Math.min(1, a * 3)));
           g.addColorStop(1, rgba(pal.star, 0));
           ctx.strokeStyle = g;
           ctx.lineWidth = 0.8;
@@ -3410,14 +3488,19 @@ const bgApi = (function background() {
             ctx.moveTo(x - b.r * f, y); ctx.lineTo(x + b.r * f, y);
           }
           ctx.stroke();
-          continue;
+          return;
         }
         const g = ctx.createRadialGradient(x, b.y, 20, x, b.y, b.r);
-        g.addColorStop(0, rgba(pal.star, b.a));
+        g.addColorStop(0, rgba(pal.star, a));
         g.addColorStop(1, rgba(pal.star, 0));
         ctx.fillStyle = g;
         ctx.fillRect(x - b.r, b.y - b.r, b.r * 2, b.r * 2);
-      }
+      };
+      // every third bank drifts in front of the page, thin enough to read through
+      wxFogs.forEach((b, i) => {
+        if (touch && i % 3 === 0) onFx(() => puff(b, 0.6));
+        else puff(b, 1);
+      });
     }
     if (wxFx === 'storm') {
       if (t >= wxNextFlash) {
@@ -3433,6 +3516,447 @@ const bgApi = (function background() {
     ctx.restore();
   }
 
+  /* ---------- touch: the scene acts on the page ----------
+     The page's panels are known here as plain rectangles ("surfaces"), so rain
+     can break on them, snow can settle, dust can drift around them and lights
+     can catch their edges. What belongs in front of the page goes on #fx, a
+     second canvas over the panels that never takes a click; it is hidden
+     whenever there is nothing on it. */
+
+  let touch = true;
+  let surfaces = [], surfKey = '', lastTrack = -1e9, hotUntil = 0, pressed = false;
+  const surfMemo = new WeakMap();
+  let covers = [];    // open lists hanging off the search box: kept clear
+  let drops = [];     // splashes, drips and knocked-off snow, in flight
+  let trickles = [];  // water running down a panel's face
+  const LIT = '.search, .pill, .hint, .tab-strip, .mod-card.mod-float';
+  const SOLID = LIT + ', .settings, .settings-btn, .mod-tab, .mod-layer, .mod-alerts .mod-alert';
+
+  addEventListener('pointerdown', () => { pressed = true; }, { passive: true, capture: true });
+  for (const ev of ['pointerup', 'pointercancel', 'blur']) addEventListener(ev, () => { pressed = false; }, { passive: true, capture: true });
+
+  // Reading layout is not free, so look five times a second, and every frame
+  // only while something is moving or a button is held (a widget being dragged)
+  function trackSurfaces() {
+    if (!touch) return;
+    const now = performance.now();
+    if (!reduced && !pressed && now > hotUntil && now - lastTrack < 200) return;
+    lastTrack = now;
+    const style = document.body.dataset.style;
+    const next = [];
+    for (const el of document.querySelectorAll(SOLID)) {
+      if (style === 'desktop' && el.matches('.pill, .hint, .settings-btn, .mod-tab')) continue; // on the taskbar, below
+      const b = el.getBoundingClientRect();
+      if (b.width < 8 || b.height < 8 || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+      let s = surfMemo.get(el);
+      if (!s) surfMemo.set(el, s = { el, lit: el.matches(LIT), wet: 0, snow: null });
+      const cs = getComputedStyle(el), rad = cs.borderTopLeftRadius;
+      // Pixel's frame is a box-shadow outside the box; Desktop's search has a title bar on top
+      const out = style === 'pixel' ? parseFloat(cs.getPropertyValue('--px')) || 0 : 0;
+      const bar = style === 'desktop' && el.id === 'search' ? 32 : 0;
+      place(s, b.left - out, b.top - out - bar, b.width + out * 2, b.height + out * 2 + bar,
+        parseFloat(rad) * (rad.includes('%') ? b.width / 100 : 1) || 0);
+      // Amochi's label stands on the box's right end: things land on it, not over it
+      const tag = style === 'amochi' && el.id === 'search' ? getComputedStyle(el, '::before') : null;
+      s.tag = tag && tag.content !== 'none' ? { w: tag.boxSizing === 'border-box' ? parseFloat(tag.width) : parseFloat(tag.width) + parseFloat(tag.paddingLeft) + parseFloat(tag.paddingRight), up: b.top + el.clientTop + (parseFloat(tag.top) || 0) } : null;
+      next.push(s);
+    }
+    if (style === 'desktop') {
+      const h = parseFloat(getComputedStyle(document.body).getPropertyValue('--bar')) || 40;
+      let s = surfMemo.get(document.body);
+      if (!s) surfMemo.set(document.body, s = { el: document.body, lit: true, wet: 0, snow: null });
+      place(s, 0, H - h, W, h, 0);
+      next.push(s);
+    }
+    surfaces = next;
+    trickles = trickles.filter(d => surfaces.includes(d.s));
+    covers = [...document.querySelectorAll('.search.suggest-open .suggest, .provider-wrap.open .menu')].map(el => el.getBoundingClientRect());
+    const key = surfaces.map(s => [s.x, s.y, s.w, s.h].map(Math.round).join()).join('|');
+    if (key !== surfKey) { surfKey = key; hotUntil = Math.max(hotUntil, now + 400); }
+  }
+
+  function place(s, x, y, w, h, rad) {
+    // a panel that jerks away leaves its snow behind
+    if (s.snow && Math.hypot(x - s.x, y - s.y) > 3) shed(s);
+    const n = Math.ceil(w / SNOW_W);
+    if (!s.snow || s.snow.length !== n) {
+      const old = s.snow;
+      s.snow = new Float32Array(n);
+      if (old) for (let i = 0; i < n; i++) s.snow[i] = old[Math.floor(i / n * old.length)];
+    }
+    s.x = x; s.y = y; s.w = w; s.h = h;
+    s.rad = Math.min(rad, w / 2, h / 2);
+  }
+
+  // the upper edge at x, following round corners
+  function topAt(s, x) {
+    if (s.tag && x > s.x + s.w - s.tag.w) return Math.min(s.y, s.tag.up);
+    const d = Math.max(0, Math.min(x - s.x, s.x + s.w - x));
+    return d >= s.rad ? s.y : s.y + s.rad - Math.sqrt(s.rad ** 2 - (s.rad - d) ** 2);
+  }
+  // the first panel a thing falling from y0 to y1 lands on
+  function surfaceHit(x, y0, y1) {
+    let hit = null, best = Infinity;
+    for (const s of surfaces) {
+      if (x < s.x || x > s.x + s.w) continue;
+      const top = topAt(s, x);
+      if (y0 <= top && y1 >= top && top < best) { best = top; hit = s; }
+    }
+    return hit;
+  }
+  // the tab strip hugs the top edge: it gets wet, but it is no roof, or
+  // nothing would ever reach the page below
+  const isHigh = s => s.y < 90;
+  const blocksLight = s => s.lit && !isHigh(s);
+
+  function hull(pts) {
+    pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const half = list => {
+      const out = [];
+      for (const p of list) {
+        while (out.length > 1) {
+          const [a, b] = out.slice(-2);
+          if ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) > 0) break;
+          out.pop();
+        }
+        out.push(p);
+      }
+      return out.slice(0, -1);
+    };
+    return [...half(pts), ...half(pts.slice().reverse())];
+  }
+
+  // does the lamp shine on this point, or is a panel in between?
+  function lampReaches(x, y, self) {
+    const dx = x - W / 2, dy = y - LAMP_Y;
+    for (const s of surfaces) {
+      if (s === self || !blocksLight(s)) continue;
+      let a = 0, b = 1;
+      for (const [d, lo, hi] of [[dx, s.x - W / 2, s.x + s.w - W / 2], [dy, s.y - LAMP_Y, s.y + s.h - LAMP_Y]]) {
+        if (Math.abs(d) < 1e-6) { if (lo > 0 || hi < 0) b = -1; continue; }
+        a = Math.max(a, Math.min(lo / d, hi / d));
+        b = Math.min(b, Math.max(lo / d, hi / d));
+      }
+      if (a < b) return false;
+    }
+    return true;
+  }
+
+  let fxUsed = false;
+  function onFx(fn) {
+    const back = ctx;
+    ctx = fxCtx;
+    fxUsed = true;
+    fn();
+    ctx = back;
+  }
+  function clearFx() {
+    if (!fxUsed) return;
+    fxUsed = false;
+    fxCtx.clearRect(0, 0, W, H);
+  }
+
+  // water and light marks: the rain's own color, or ink on a light page
+  const wetInk = () => (pal.light ? pal.gridBright : pal.star);
+
+  function splash(x, y, n, push = 0) {
+    for (let i = 0; i < n && drops.length < 260; i++) drops.push({
+      x, y: y - 1, vx: (Math.random() - 0.5) * 130 + push, vy: -50 - Math.random() * 100,
+      s: 1, a: 0.35 + Math.random() * 0.35, life: 420,
+    });
+  }
+
+  function rainOn(s, x, wind) {
+    if (isHigh(s) && Math.random() < 0.6) return;
+    splash(x, topAt(s, x), wxFx === 'drizzle' ? 1 : wxFx === 'storm' ? 3 : 2, wind * 0.3);
+    s.wet = Math.min(1, s.wet + 6 / s.w);
+    for (let i = 0; i < s.snow.length; i++) s.snow[i] *= 0.98; // rain washes old snow away
+    // now and then a drop runs down the face; few, so text stays readable
+    if (s.lit && s.w > 90 && s.h > 24 && Math.random() < 0.05 && trickles.filter(d => d.s === s).length < Math.min(4, s.w / 150)) {
+      const u = Math.max(s.rad, Math.min(s.w - s.rad, x - s.x));
+      trickles.push({ s, u, v: 0, sp: 20, len: 0, wait: 0 });
+    }
+  }
+
+  const SNOW_W = 3; // CSS px per column of settled snow
+  // thinner toward the ends, so a cap looks heaped rather than sliced off
+  const snowMax = (s, i) => Math.min(11, s.w * 0.14) * Math.min(1, Math.sqrt((Math.min(i, s.snow.length - 1 - i) + 0.5) * SNOW_W / 26));
+
+  function snowOn(s, x, size) {
+    const mid = Math.floor((x - s.x) / SNOW_W);
+    for (let k = -4; k <= 4; k++) {
+      const i = mid + k;
+      if (i < 0 || i >= s.snow.length) continue;
+      s.snow[i] = Math.min(snowMax(s, i), s.snow[i] + (1 - Math.abs(k) / 5) * (size > 1 ? 1.3 : 0.8));
+    }
+  }
+
+  // shake the snow off a panel, all of it or only around x
+  function shed(s, x = null, reach = 0) {
+    if (!s.snow) return;
+    for (let i = 0; i < s.snow.length; i++) {
+      const cx = s.x + (i + 0.5) * SNOW_W;
+      if (s.snow[i] < 0.8 || (x !== null && Math.abs(cx - x) > reach)) continue;
+      if (i % 3 === 0 && drops.length < 260 && !reduced) drops.push({
+        x: cx, y: topAt(s, cx) - s.snow[i], vx: (Math.random() - 0.5) * 90, vy: -20 - Math.random() * 70,
+        s: 1 + Math.random() * 1.6, a: 0.85, life: 1500, snow: true,
+      });
+      s.snow[i] *= 0.1;
+    }
+  }
+
+  // where the light comes from in this scene. reach: how far it carries;
+  // near: a small light that makes a pool instead of washing a whole side
+  function lightsNow(t) {
+    const L = [];
+    const th = THEMES[themeKey] || THEMES.classic;
+    const scene = bgMode === 'scene' || (bgMode === 'photo' && !modeState.photo);
+    const far = Math.hypot(W, H);
+    if (scene && pal.sun) L.push({ x: sunAt.x * W, y: sunAt.y * H, c: pal.sunGlow, k: 0.75, reach: far });
+    else if (scene && pal.moon) L.push({ x: moonAt.x * W, y: moonAt.y * H, c: th.glow, k: 0.75, reach: far });
+    else if (bgMode === 'lamp') {
+      const { cone, a } = lampNow();
+      const flick = reduced ? 1 : 0.975 + 0.025 * Math.sin(t / 420) * Math.sin(t / 173);
+      L.push({ x: W / 2, y: LAMP_Y, c: cone, k: a * flick * (1 + 0.15 * focusBoost), reach: far * 1.3, lamp: true });
+    } else if (bgMode === 'retro' && (pal.sun || pal.moon)) {
+      L.push({ x: W / 2, y: H * 0.44 - Math.min(W, H) * 0.05, c: pal.sun ? pal.sunGlow : th.glow, k: 0.7, reach: far * 0.7 });
+    } else if (bgMode === 'dusk' || (bgMode === 'overload' && !(showsPhoto() && modeState.photo))) {
+      L.push({ x: W * 0.7, y: H * 0.84, c: pal.sunGlow, k: pal.sun ? 0.8 : 0.4, reach: far * 0.7 });
+    } else if (bgMode === 'shooting' && modeState.meteor) {
+      const m = modeState.meteor;
+      L.push({ x: m.x, y: m.y, c: dust(), k: 0.9 * Math.max(0, Math.min(1, m.life / 500)), reach: 300, near: true });
+    } else if (bgMode === 'grain' && modeState.grainCols) {
+      modeState.grainCols.forEach((c, i) => { const b = grainBlob(i, t); L.push({ x: b.x, y: b.y, c, k: 0.7, reach: b.r, near: true }); });
+    } else if (bgMode === 'noise') {
+      L.push({ x: W * (0.5 + 0.18 * Math.sin(t / 17000)), y: H * (0.42 + 0.08 * Math.cos(t / 13000)), c: pal.gridBright, k: 0.35, reach: far * 0.5, near: true });
+    }
+    if (pointer.k > 0.01) L.push({ x: pointer.x, y: pointer.y, c: pal.gridBright, k: 0.55 * pointer.k, reach: POINTER_R * 1.3, near: true });
+    // a click's ring lights the edges it passes, in the scenes that draw one
+    if (scene || bgMode === 'grid' || isHalftone()) for (const r of ripples) {
+      const age = Math.max(0, performance.now() - r.t0) / 1000;
+      L.push({ x: r.x, y: r.y, c: pal.gridBright, k: 0.9 * Math.max(0, 1 - age / 1.4), reach: age * 520 + 40, ring: age * 520 });
+    }
+    if (wxFx === 'storm' && wxFlash > 0) L.push({ x: W / 2, y: -H, c: [255, 255, 255], k: Math.min(0.8, wxFlash), reach: far * 3 });
+    return L;
+  }
+
+  function lightPanel(s, l, path) {
+    const nx = Math.max(s.x, Math.min(s.x + s.w, l.x)), ny = Math.max(s.y, Math.min(s.y + s.h, l.y));
+    const d = Math.hypot(nx - l.x, ny - l.y);
+    if (d >= l.reach) return;
+    let k = l.k, r0 = 0, r1 = l.reach;
+    if (l.ring != null) r0 = Math.max(0, l.ring - 40);
+    else if (!l.near) {
+      // brightest on the side that faces the light, gone by the far one
+      const ux = Math.abs(s.x + s.w / 2 - l.x), uy = Math.abs(s.y + s.h / 2 - l.y), u = Math.hypot(ux, uy) || 1;
+      r0 = d; r1 = d + Math.max(70, (ux * s.w + uy * s.h) / u);
+      k *= 1 - 0.8 * d / l.reach;
+    }
+    if (l.lamp && !isHigh(s)) {
+      let open = 0;
+      for (let i = 0; i < 5; i++) if (lampReaches(s.x + s.w * (0.1 + 0.2 * i), s.y, s)) open++;
+      s.open = s.open == null ? open / 5 : s.open + (open / 5 - s.open) * 0.15;
+      k *= 0.15 + 0.85 * s.open; // a panel in another one's shadow
+    }
+    if (k < 0.01) return;
+    const wash = a => {
+      const g = ctx.createRadialGradient(l.x, l.y, r0, l.x, l.y, r1);
+      if (l.ring != null) { g.addColorStop(0, rgba(l.c, 0)); g.addColorStop(0.5, rgba(l.c, a)); }
+      else { g.addColorStop(0, rgba(l.c, a)); g.addColorStop(0.45, rgba(l.c, a * 0.4)); }
+      g.addColorStop(1, rgba(l.c, 0));
+      return g;
+    };
+    ctx.fillStyle = wash(Math.min(1, k * (l.lamp ? 0.3 : 0.17)));
+    ctx.fill(path);
+    ctx.strokeStyle = wash(Math.min(1, k * 0.95));
+    ctx.stroke(path);
+  }
+
+  // the curtains' colors along a panel, as they hang above it right now
+  function auroraPanel(s, path, t) {
+    if (!modeState.auroraCols) return;
+    const g = ctx.createLinearGradient(s.x, 0, s.x + s.w, 0), n = 12;
+    for (let j = 0; j <= n; j++) {
+      const c = [0, 0, 0];
+      let sum = 0;
+      modeState.auroraCols.forEach((col, i) => {
+        const a = auroraAt(s.x + s.w * j / n, i, t).a;
+        sum += a;
+        for (let q = 0; q < 3; q++) c[q] += col[q] * a;
+      });
+      g.addColorStop(j / n, rgba(c.map(v => Math.round(v / (sum || 1))), Math.min(1, sum * 1.5)));
+    }
+    ctx.strokeStyle = ctx.fillStyle = g;
+    ctx.stroke(path);
+    ctx.globalAlpha = 0.16;
+    ctx.fill(path);
+    ctx.globalAlpha = 1;
+  }
+
+  // settled snow, in the hand of the current look
+  function drawSnow(s) {
+    const h = s.snow, k = ST.mark;
+    let any = false;
+    for (let i = 0; i < h.length && !any; i++) any = h[i] > 0.4;
+    if (!any) return;
+    const white = [0, 1, 2].map(j => Math.round(248 * 0.8 + pal.star[j] * 0.2));
+    const at = i => s.x + (i + 0.5) * SNOW_W;
+    if (k === 'glyph') {
+      ctx.font = `700 11px ${MONO}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = rgba(white, 0.9);
+      for (let i = 1; i < h.length; i += 2) {
+        const ch = h[i] > 6 ? '#' : h[i] > 3.2 ? '*' : h[i] > 1 ? '.' : '';
+        if (ch) ctx.fillText(ch, at(i), topAt(s, at(i)) + (ch === '*' ? 3 : 0));
+      }
+      return;
+    }
+    ctx.fillStyle = rgba(white, 0.95);
+    if (k === 'square') {
+      const q = HAIR > 1 ? HAIR : 1 / renderScale(), snap = v => Math.round(v / q) * q; // whole pixels, so no seams
+      for (let i = 0; i < h.length; i++) {
+        const up = snap(h[i]), x = snap(s.x + i * SNOW_W);
+        const x1 = snap(Math.min(s.x + s.w, s.x + (i + 1) * SNOW_W));
+        if (up > 0) ctx.fillRect(x, snap(topAt(s, at(i))) - up, x1 - x, up);
+      }
+      return;
+    }
+    const heap = new Path2D(), n = h.length;
+    heap.moveTo(at(0), topAt(s, at(0)));
+    for (let i = 0; i < n; i++) heap.lineTo(at(i), topAt(s, at(i)) - h[i]);
+    for (let i = n - 1; i >= 0; i--) heap.lineTo(at(i), topAt(s, at(i)) + Math.min(1, h[i]));
+    heap.closePath();
+    ctx.fill(heap);
+    if (k === 'blob' && !pal.light) return;
+    ctx.strokeStyle = rgba(wetInk(), 0.5);
+    ctx.lineWidth = 0.7;
+    ctx.beginPath(); // the outline, only where there is snow under it
+    for (let i = 1; i < n; i++) {
+      if (h[i] < 0.4 && h[i - 1] < 0.4) continue;
+      ctx.moveTo(at(i - 1), topAt(s, at(i - 1)) - h[i - 1]);
+      ctx.lineTo(at(i), topAt(s, at(i)) - h[i]);
+    }
+    ctx.stroke();
+    if (k !== 'dash') return;
+    ctx.save(); // Paper hatches everything
+    ctx.clip(heap);
+    ctx.beginPath();
+    for (let y = s.y - 12; y < s.y + s.rad; y += 3) { ctx.moveTo(s.x, y + 0.5); ctx.lineTo(s.x + s.w, y + 0.5); }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function stepTouch(t, dt) {
+    const sec = dt / 1000, snowing = wxFx === 'snow';
+    for (const s of surfaces) {
+      s.wet = Math.max(0, s.wet - sec * 0.12);
+      const h = s.snow;
+      const melt = sec * (snowing ? 0.012 : 0.5);
+      for (let i = 0; i < h.length; i++) {
+        if (h[i] <= 0) continue;
+        h[i] = Math.max(0, h[i] - melt);
+        // too steep to stand: slide to the neighbour
+        for (const j of [i - 1, i + 1]) {
+          if (j < 0 || j >= h.length || h[i] - h[j] < 1.4) continue;
+          const m = (h[i] - h[j] - 1.4) * 0.3;
+          h[i] -= m; h[j] += m;
+        }
+      }
+      // the cursor brushes snow aside
+      if (pointer.on && pointer.enabled && pointer.x > s.x - 10 && pointer.x < s.x + s.w + 10
+        && Math.abs(pointer.y - (topAt(s, pointer.x) - 5)) < 14) shed(s, pointer.x, 14);
+    }
+
+    for (const d of trickles) {
+      // water on glass: it sticks, then runs
+      d.wait -= dt;
+      if (d.wait <= 0) { d.wait = 120 + Math.random() * 500; d.sp = Math.random() < 0.35 ? 4 : 30 + Math.random() * 90; }
+      if (d.v < d.s.h) {
+        d.v = Math.min(d.s.h, d.v + d.sp * sec);
+        d.u += Math.sin(d.v / 9 + d.s.x) * 5 * sec;
+        d.len += (Math.min(34, 6 + d.sp * 0.35) - d.len) * Math.min(1, sec * 3);
+      } else if ((d.hang = (d.hang || 0) + dt) > 500) {
+        d.done = true;
+        drops.push({ x: d.s.x + d.u, y: d.s.y + d.s.h + 2, vx: 0, vy: 0, s: 2, a: 0.7, life: 3000, drip: true });
+      }
+    }
+    trickles = trickles.filter(d => !d.done);
+
+    for (const p of drops) {
+      const was = p.y;
+      p.vy += (p.snow ? 420 : 900) * sec;
+      p.x += p.vx * sec;
+      p.y += p.vy * sec;
+      p.life -= dt;
+      if (p.y > H + 6) p.life = 0;
+      if (p.drip) { // it can land on the next panel down
+        const s = surfaceHit(p.x, was, p.y);
+        if (s) { p.life = 0; p.hit = [p.x, topAt(s, p.x)]; }
+      }
+    }
+    const landed = drops.filter(p => p.hit);
+    drops = drops.filter(p => p.life > 0);
+    for (const p of landed) splash(p.hit[0], p.hit[1], 3);
+  }
+
+  function drawTouch(t, dt) {
+    if (touch) {
+      if (!reduced) stepTouch(t, dt);
+      const lights = lightsNow(t), aurora = bgMode === 'aurora';
+      const wx = surfaces.some(s => s.wet > 0.02 || s.snow.some(v => v > 0.4)) || (reduced && wxFx === 'snow');
+      if (surfaces.length && (lights.length || aurora || wx || drops.length || trickles.length)) onFx(() => paintTouch(t, lights, aurora));
+    }
+    fxCanvas.hidden = !fxUsed;
+  }
+
+  function paintTouch(t, lights, aurora) {
+    ctx.save();
+    for (const s of surfaces) {
+      if (s.lit && (lights.length || aurora || s.wet > 0.02)) {
+        const lw = 1.5 * HAIR, path = new Path2D();
+        path.roundRect(s.x + lw / 2, s.y + lw / 2, s.w - lw, s.h - lw, Math.max(0, s.rad - lw / 2));
+        ctx.lineWidth = lw;
+        if (aurora) auroraPanel(s, path, t);
+        for (const l of lights) lightPanel(s, l, path);
+        if (s.wet > 0.02) { // a wet sheen along the top
+          const g = ctx.createLinearGradient(0, s.y, 0, s.y + 9);
+          g.addColorStop(0, rgba(wetInk(), 0.5 * s.wet));
+          g.addColorStop(1, rgba(wetInk(), 0));
+          ctx.fillStyle = g;
+          ctx.fill(path);
+        }
+      }
+      if (reduced && wxFx === 'snow') for (let i = 0; i < s.snow.length; i++) s.snow[i] = snowMax(s, i) * (0.5 + 0.12 * Math.sin(i * 0.31) + 0.08 * Math.sin(i * 0.83));
+      if (!reduced || wxFx === 'snow') drawSnow(s);
+    }
+    for (const d of trickles) {
+      const x = d.s.x + d.u, y = d.s.y + d.v, y0 = Math.max(d.s.y, y - d.len);
+      const g = ctx.createLinearGradient(0, y0, 0, y + 0.01);
+      g.addColorStop(0, rgba(wetInk(), 0));
+      g.addColorStop(1, rgba(wetInk(), 0.4));
+      ctx.fillStyle = g;
+      ctx.fillRect(x - HAIR / 2, y0, HAIR, y - y0);
+      blot(x - 1, y - 1, 2, wetInk(), 0.6, '.');
+    }
+    for (const p of drops) {
+      const a = p.a * Math.min(1, p.life / 200);
+      if (p.drip && ST.mark !== 'glyph') { ctx.fillStyle = rgba(wetInk(), a); ctx.fillRect(p.x - HAIR / 2, p.y, Math.max(1.5, HAIR), Math.max(4, HAIR * 2)); }
+      else blot(p.x, p.y, p.s, p.snow ? [240, 245, 252] : wetInk(), a, p.snow ? '*' : '.');
+    }
+    // lists that hang over the box stay clean
+    for (const c of covers) ctx.clearRect(c.left, c.top, c.width, c.height);
+    ctx.restore();
+  }
+
+  // under reduced motion nothing runs by itself: redraw only if a panel moved
+  if (reduced) setInterval(() => {
+    if (!touch || document.hidden) return;
+    const was = surfKey;
+    trackSurfaces();
+    if (surfKey !== was) draw(0);
+  }, 500);
+
   // Everything here drifts slowly, so ~60 fps is plenty: on a 120-240 Hz
   // screen draw every 2nd-4th refresh, an even divisor so motion stays regular.
   let raf = null, last = 0, prevTick = 0, tickMs = 16.7, skipped = 0;
@@ -3443,7 +3967,7 @@ const bgApi = (function background() {
     if (tick > 2 && tick < 40) tickMs += (tick - tickMs) * 0.05;
     if (++skipped < Math.round(1000 / tickMs / 60)) return;
     skipped = 0;
-    const dt = Math.min(now - last, 100);
+    const dt = Math.max(0, Math.min(now - last, 100)); // a frame's time can precede start()
     last = now;
     // only the scene shows the grid (Photo falls back to it with no wallpaper)
     if (bgMode === 'scene' || (bgMode === 'photo' && !modeState.photo)) step(dt);
@@ -3476,9 +4000,16 @@ const bgApi = (function background() {
     canvas.height = Math.ceil(H * dpr);
     canvas.style.width = W + 'px';
     canvas.style.height = H + 'px';
+    fxCanvas.width = canvas.width;
+    fxCanvas.height = canvas.height;
+    fxCanvas.style.cssText = `width:${W}px;height:${H}px`;
+    fxCanvas.style.imageRendering = ST.scale ? 'pixelated' : '';
+    fxCanvas.hidden = true;
     // Pixel draws at a third of the resolution and scales up with hard edges
     canvas.style.imageRendering = ST.scale ? 'pixelated' : '';
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    hotUntil = performance.now() + 1500;
     buildGrid();
     buildStars();
     buildCelestial();
@@ -3600,7 +4131,16 @@ const bgApi = (function background() {
     setRuinsPic(v) { ruinsPic = v; if (reduced) draw(0); },
     // the Overload warning was accepted: let its windows open
     setOverload(ok) { overloadOk = !!ok; if (reduced) draw(0); },
-    setFocus(on) { focusTarget = on ? 1 : 0; },
+    setFocus(on) {
+      focusTarget = on ? 1 : 0;
+      if (on) for (const s of surfaces) if (s.el.id === 'search') shed(s); // knocks the snow off
+    },
+    // weather, light and drifting things act on the page's panels
+    setTouch(on) {
+      touch = !!on;
+      surfaces = []; surfKey = ''; lastTrack = -1e9; drops = []; trickles = [];
+      if (reduced) draw(0);
+    },
     setDotSize(v) {
       const n = Math.max(8, Math.min(26, Math.round(v) || 14));
       if (n === dotSize) return;
@@ -4080,6 +4620,20 @@ const bgApi = (function background() {
     renderMotionOpts();
   });
   renderMotionOpts();
+  // rain, snow and light land on the search box, pill and widgets
+  const touchOpts = document.getElementById('touch-opts');
+  const touchOn = () => loadStored('home:touch') !== 'off';
+  function renderTouchOpts() {
+    for (const b of touchOpts.children) b.classList.toggle('active', (b.dataset.touch === 'on') === touchOn());
+    bgApi.setTouch(touchOn());
+  }
+  touchOpts.addEventListener('click', e => {
+    const b = e.target.closest('button[data-touch]');
+    if (!b) return;
+    store('home:touch', b.dataset.touch);
+    renderTouchOpts();
+  });
+  renderTouchOpts();
   // a click on empty background sends a ripple through the scene
   document.querySelector('.page').addEventListener('pointerdown', e => {
     if (e.target.closest('.center-wrap')) return;
@@ -7291,6 +7845,7 @@ const bgApi = (function background() {
     ['Behind the windows', 'ov-back-opts', undefined, 'overload wallpaper'],
     ['Ruins picture', 'ruins-pic-opts', undefined, 'dots wallpaper'],
     ['Pointer effects', 'motion-opts', undefined, 'motion'],
+    ['Panels', 'touch-opts', undefined, 'rain snow light shadow react'],
     ['Weather', 'wx-opts'],
     ['Weather', 'wx-sky-opts', undefined, 'sky'],
     ['Weather', 'wx-units-opts', undefined, 'units temperature'],
