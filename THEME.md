@@ -686,3 +686,28 @@ style sets `--dd-r`, `--dd-border` and `--dd-shadow` on `select.set-input`.
 `if (!await ask('Delete it?', { yes: 'Delete', danger: true })) return;`.
 `danger` starts on Cancel and turns the button red; `no: null` makes a notice.
 One `<dialog class="ask">` serves them all. Desktop puts the title in a bar.
+
+---
+
+# 20. Touch: the scene acts on the page (2026-12-24)
+
+The panels are plain rectangles to the canvas (`surfaces`, read by
+`trackSurfaces` five times a second, every frame while something moves).
+Things in front of the page go on `#fx`, a second canvas that takes no clicks
+and is hidden when empty. `onFx(fn)` points the normal draw helpers at it.
+
+- **Rain** lands (`surfaceHit`), splashes and sometimes runs down the face.
+  About a third of the drops are `far` and fall behind the page. A drop that
+  landed is `dry` until it respawns, so the space under a panel stays dry.
+- **Snow** is a height per 3 px column, drawn in the look's own hand
+  (`drawSnow`). Focus, moving a panel or the cursor sheds it.
+- **Light**: a background that has a light source adds it to `lightsNow`. Edges
+  take most of it, the face a faint wash, so text keeps its contrast.
+- **Lamp** is the only scene that casts shadows (`lampBeam`).
+- Panels within 90 px of the top are no roof and cast no shadow, or the tab
+  strip would keep the whole page dry and dark.
+- A new boxed UI element goes into `LIT` or `SOLID`. A style that draws outside
+  the box (Pixel's frame, Desktop's title bar, Amochi's label) is handled in
+  `trackSurfaces`.
+- Reduced motion: light and a still snow cap, nothing falls or splashes.
+- `home:touch` = `off` turns all of it off.

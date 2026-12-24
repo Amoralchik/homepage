@@ -241,6 +241,19 @@ body {
   display: block;
 }
 
+/* what the scene does to the page: splashes, snow and light on the panels.
+   Over the pinned widgets (14), under Settings and the widget drawer (15,
+   later in the page). It follows the search box up when that opens a list. */
+#fx {
+  position: fixed;
+  inset: 0;
+  display: block;
+  z-index: 15;
+  pointer-events: none;
+}
+#fx[hidden] { display: none; }
+body:has(.search.suggest-open, .provider-wrap.open) #fx { z-index: 17; }
+
 /* soft glow behind the search area */
 body::before {
   content: "";

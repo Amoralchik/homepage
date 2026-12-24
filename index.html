@@ -25,6 +25,7 @@
 </head>
 <body>
   <canvas id="bg" aria-hidden="true"></canvas>
+  <canvas id="fx" aria-hidden="true" hidden></canvas>
 
   <nav class="tab-strip" id="tab-strip" aria-label="Tabs"></nav>
 
@@ -276,6 +277,13 @@
         <div class="phase-opts" id="motion-opts" role="group" aria-label="Pointer effects">
           <button type="button" data-motion="on">Pointer glow</button>
           <button type="button" data-motion="off">Off</button>
+        </div>
+      </div>
+      <div class="set-row">
+        <span class="set-name">Panels</span>
+        <div class="phase-opts" id="touch-opts" role="group" aria-label="Weather and light on panels">
+          <button type="button" data-touch="on" title="Rain, snow and light land on the search box and widgets">Weather &amp; light</button>
+          <button type="button" data-touch="off">Off</button>
         </div>
       </div>
 

@@ -238,6 +238,8 @@ Pick one in **Settings → Look → Style**. Every theme works with every style.
 Every background is theme- and phase-aware — except the Lamp, which ignores the theme picker like a real lamp would.
 **Pointer effects:** grids, dots, dither pixels and particles light up around the cursor and clicks send a ripple through the scene (off under **Look → Motion** or with `prefers-reduced-motion`).
 
+**The page is part of the scene:** rain breaks on the search box, pill and widgets, runs down their faces and leaves the space below them dry. Snow piles up on their edges until you click into the search box, move a widget or brush it off with the cursor. The Lamp lights the panels and throws their shadows, and the sun, moon, aurora, meteors, lightning and your cursor catch their edges. Turn it off under **Look → Panels**.
+
 </details>
 
 <details>
