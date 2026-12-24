@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Home</title>
-  <meta name="description" content="A tiny pixel world on your new tab: day/night cycle, 13 backgrounds, greeting, quotes, notes, pomodoro, custom links and multi-provider search. Free and open source; everything stays on your machine." />
+  <meta name="description" content="A tiny pixel world on your new tab: day/night cycle, 16 backgrounds, greeting, quotes, notes, pomodoro, custom links and multi-provider search. Free and open source; everything stays on your machine." />
   <script>
     // The extension keeps its short tab title; the served demo (Pages, file://) gets the findable one.
     if (location.protocol !== 'chrome-extension:') {
@@ -114,6 +114,7 @@
           <button type="button" data-style="terminal" title="All monospace, hairline rules and a prompt">Terminal</button>
           <button type="button" data-style="editorial" title="A newspaper page: serif type, rules, a dateline">Editorial</button>
           <button type="button" data-style="paper" title="Serif type in boxed hairline panels with soft paper shadows">Paper</button>
+          <button type="button" data-style="desktop" title="A 2017 desktop: flat windows, title bars and a taskbar">Desktop</button>
         </div>
       </div>
       <div class="set-row">
@@ -141,6 +142,7 @@
           <button type="button" data-theme="teal"><i class="sw" style="--sw:#22b3a8"></i>Teal</button>
           <button type="button" data-theme="blue"><i class="sw" style="--sw:#3f9af0"></i>Blue</button>
           <button type="button" data-theme="rose"><i class="sw" style="--sw:#e05a94"></i>Rose</button>
+          <button type="button" data-theme="dusk" title="Gray windows and system blue over a sunset"><i class="sw" style="--sw:linear-gradient(135deg,#dc8d62 50%,#1f5fae 50%)"></i>Dusk</button>
           <button type="button" data-theme="image" title="Colors taken from your wallpaper"><i class="sw sw-img" id="img-sw"></i>Image</button>
           <button type="button" class="opt-new" id="custom-new" title="Make your own theme from colors you pick">+ New</button>
         </div>
@@ -194,6 +196,8 @@
             <option value="retro">Retro</option>
             <option value="shooting">Shooting stars</option>
             <option value="grain">Grain</option>
+            <option value="dusk">Dusk — power lines</option>
+            <option value="overload">Overload — too many windows</option>
             <option value="solid">Solid gradient</option>
           </optgroup>
           <optgroup label="From your wallpaper">
@@ -214,9 +218,17 @@
           <option value="terminal">ASCII + scanlines — Terminal</option>
           <option value="editorial">Halftone + grain — Editorial</option>
           <option value="paper">Engraved lines — Paper</option>
+          <option value="desktop">Tiny pixels — Desktop</option>
         </select>
       </label>
       <div class="set-sub" id="bg-sub">
+        <div class="set-row" id="ov-back-row" hidden>
+          <span class="set-name">Behind</span>
+          <div class="phase-opts" id="ov-back-opts" role="group" aria-label="Behind the windows">
+            <button type="button" data-back="dusk" title="The sunset with power lines">Dusk</button>
+            <button type="button" data-back="photo" title="Your own picture or video">My wallpaper</button>
+          </div>
+        </div>
         <div class="set-row" id="wall-row">
           <span class="set-name">Image</span>
           <div class="wall-actions">
@@ -303,6 +315,15 @@
           </div>
           <label class="set-check"><input type="checkbox" id="clock-sec" /> Seconds</label>
         </div>
+        <label class="set-row" id="tray-row">
+          <span class="set-name">Taskbar</span>
+          <select class="set-input" id="tray-clock" aria-label="Clock in the taskbar">
+            <option value="dmy">Time over date · 24/12/2026</option>
+            <option value="mdy">Time over date · 12/24/2026</option>
+            <option value="ymd">Time over date · 2026-12-24</option>
+            <option value="one">One line · Thu, Dec 24</option>
+          </select>
+        </label>
         <div class="set-row" id="clock-scale-row">
           <span class="set-name">Scale</span>
           <input type="range" id="clock-scale" class="dot-slider" min="60" max="220" step="10" value="100" aria-label="Big clock size, percent" />
@@ -545,6 +566,8 @@
           <button type="button" data-profile="midnight">Midnight</button>
           <button type="button" data-profile="sunrise">Sunrise</button>
           <button type="button" data-profile="paper">Paper</button>
+          <button type="button" data-profile="logon" title="A lonely desktop at sunset">Desktop at dusk</button>
+          <button type="button" data-profile="overload" title="The same desktop with far too much open. Fast motion">Overload</button>
         </div>
       </div>
       <p class="set-note">A preset remembers how the page looks and behaves — not your notes, links or quotes.</p>
@@ -667,6 +690,22 @@
     </header>
     <div class="mod-body" id="mod-body"></div>
   </aside>
+
+  <dialog class="ov-warn" id="ov-warn" aria-labelledby="ov-warn-title" aria-describedby="ov-warn-text">
+    <form method="dialog">
+      <button class="ov-x" value="no" aria-label="Close">×</button>
+      <h2 id="ov-warn-title">Warning: this scene moves a lot</h2>
+      <div id="ov-warn-text">
+        <p>Windows open and close quickly, many at once. It has no strobe, but fast motion can still cause discomfort or trigger seizures in people with photosensitive epilepsy.</p>
+        <p>Please don’t run it if that could be you.</p>
+      </div>
+      <dl><dt>App:</dt><dd>overload.exe</dd><dt>Publisher:</dt><dd>Unknown</dd></dl>
+      <div class="ov-acts">
+        <button value="run">Run anyway</button>
+        <button value="no" autofocus>Don’t run</button>
+      </div>
+    </form>
+  </dialog>
 
   <div class="help-overlay" id="help-overlay" hidden>
     <div class="help-box" role="dialog" aria-label="Help and shortcuts">

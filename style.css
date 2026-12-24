@@ -130,6 +130,7 @@ body[data-theme="rose"] { --tone: #e05a94; --accent: var(--tone); }
 body[data-theme="amber"] { --tone: #f0a830; --accent: var(--tone); }
 body[data-theme="teal"] { --tone: #22b3a8; --accent: var(--tone); }
 body[data-theme="amochi"] { --tone: #c8ec2c; --accent: var(--tone); }
+body[data-theme="dusk"] { --tone: #2f7fd6; --base: #8b8a8d; --accent: var(--tone); }
 /* image: sampled from the wallpaper at runtime by setImageTheme() */
 body[data-theme="image"] { --tone: var(--img-accent, #6c8cff); --accent: var(--tone); }
 
@@ -3299,3 +3300,228 @@ body.wide-font :is(.mod-title, .wl-name, .p-name, .set-tabs button) {
 .hint { padding: 4px 14px; line-height: 2; }
 /* phone-width windows have no room (or keyboard) for it */
 @media (max-width: 620px) { .hint { display: none; } }
+
+/* ================= Desktop style — a computer left on, 2017 =================
+   Flat square windows with title bars over a black taskbar. The corner buttons
+   become Start and the action center, the pill is the tray clock, the hint
+   sits in the bar between them. The search box has a title bar in the theme's color;
+   the help dialog is a system-blue prompt. */
+
+body[data-style="desktop"] { --hit: var(--accent); --bar: 40px; --win: rgb(from var(--suggest-bg) r g b / 1); }
+html:not([style*="--font-text"]) body[data-style="desktop"] {
+  --font-text: "Segoe UI", "Selawik", "Open Sans", system-ui, sans-serif;
+  --font-pixel: "Segoe UI", "Selawik", "Open Sans", system-ui, sans-serif;
+}
+body[data-style="desktop"] *,
+body[data-style="desktop"] *::before,
+body[data-style="desktop"] *::after { border-radius: 0 !important; }
+
+/* windows: opaque, one hairline, a plain drop shadow */
+body[data-style="desktop"] :is(
+  .search, .settings, .menu, .suggest, .tab-menu, .mod-layer, .mod-add-menu,
+  .mod-card.mod-float, .mod-alert, .wx-pop, .ctx-menu
+) {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: var(--win);
+  border: 1px solid var(--border);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.38);
+}
+
+/* the search box is a window; its title bar always wears the theme's color */
+body[data-style="desktop"] .search {
+  animation: rise 0.25s ease-out both;
+  transition: border-color 0.12s;
+}
+body[data-style="desktop"] .search,
+body[data-style="desktop"] .search:focus-within { border-color: var(--submit-bg); }
+body[data-style="desktop"] .search::before {
+  content: "new tab";
+  position: absolute;
+  left: -1px;
+  right: -1px;
+  bottom: 100%;
+  height: 32px;
+  padding-left: 12px;
+  background: var(--submit-bg);
+  color: var(--submit-fg);
+  font: 400 12px/32px var(--font-text);
+}
+/* minimize, maximize, close: a picture of them, drawn in the title's color */
+body[data-style="desktop"] .search::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  width: 138px;
+  height: 31px;
+  background: var(--submit-fg);
+  -webkit-mask: var(--caption) center / 138px 31px no-repeat;
+  mask: var(--caption) center / 138px 31px no-repeat;
+  --caption: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='138' height='31' fill='none' stroke='%23000'%3E%3Cpath d='M18 15.5h10M64.5 10.5h9v9h-9zM110 10.5l10 10M120 10.5l-10 10'/%3E%3C/svg%3E");
+  pointer-events: none;
+}
+body[data-style="desktop"]:not(.no-input) .top-stack { bottom: calc(100% + 50px); }
+body[data-style="desktop"] #query,
+body[data-style="desktop"] .vanish-ph { font-weight: 400; }
+
+/* taskbar */
+body[data-style="desktop"]::after {
+  content: "";
+  position: fixed;
+  inset: auto 0 0;
+  height: var(--bar);
+  background: rgba(12, 12, 14, 0.95);
+  z-index: 12;
+}
+body[data-style="desktop"] :is(.pill, .hint, .settings-btn, .mod-tab) {
+  --text: #fff;
+  --hover: rgba(255, 255, 255, 0.12);
+  position: fixed;
+  bottom: 0;
+  height: var(--bar);
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: #e8e8ea;
+}
+body[data-style="desktop"] :is(.settings-btn, .mod-tab) { width: 48px; transform: none; transition: background 0.12s; }
+body[data-style="desktop"] .settings-btn { right: 0; }
+body[data-style="desktop"] .mod-tab { left: 0; }
+body[data-style="desktop"] :is(.settings-btn, .mod-tab):is(:hover, [aria-expanded="true"]) { background: rgba(255, 255, 255, 0.14); color: #fff; }
+body[data-style="desktop"] .pill {
+  top: auto;
+  left: auto;
+  right: 48px;
+  transform: none;
+  z-index: 13;
+  padding: 0 12px;
+  gap: 8px;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  font: 400 12px/1 var(--font-text);
+  letter-spacing: 0;
+}
+body[data-style="desktop"] .pill-dot { color: #a0a0a6; }
+body[data-style="desktop"] .hint {
+  left: 60px;
+  right: auto;
+  z-index: 13;
+  margin: 0;
+  padding: 0;
+  max-width: calc(100vw - 420px);
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: var(--bar);
+  color: #b4b4ba;
+}
+body[data-style="desktop"] .hint .key {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #fff;
+  font: 600 12px/1 var(--font-text);
+}
+@media (max-width: 1160px) { body[data-style="desktop"] .hint { display: none; } }
+
+/* Start menu, action center, weather flyout: flush against the bar */
+body[data-style="desktop"] .mod-layer { left: 0; bottom: var(--bar); }
+body[data-style="desktop"] .settings { right: 0; bottom: var(--bar); max-height: calc(100vh - var(--bar) - 24px); }
+body[data-style="desktop"] .wx-pop {
+  position: fixed;
+  top: auto;
+  left: auto;
+  right: 0;
+  bottom: var(--bar);
+  transform: none;
+  max-height: calc(100vh - var(--bar) - 24px);
+}
+
+/* controls: gray blocks, blue when chosen */
+body[data-style="desktop"] :is(.phase-opts button, .wall-btn) { border: 1px solid transparent; background: var(--hover); color: var(--text); }
+body[data-style="desktop"] :is(.phase-opts button, .wall-btn):hover { border-color: var(--text-3); }
+body[data-style="desktop"] .phase-opts button.active { background: var(--submit-bg); color: var(--submit-fg); }
+body[data-style="desktop"] :is(.set-tabs button, .set-sec, .mod-title, .suggest-head) { text-transform: none; letter-spacing: 0; font-size: 12px; }
+body[data-style="desktop"] .set-tabs button { font-size: 11.5px; }
+
+body[data-style="desktop"] .big-digits { font-weight: 300; letter-spacing: -0.02em; font-size: calc(clamp(56px, 10vw, 104px) * var(--clock-scale, 1)); }
+body[data-style="desktop"] .greeting { letter-spacing: 0; font-size: calc(17px * var(--greet-scale, 1)); }
+
+/* help: "do you want to allow this app…" blue */
+body[data-style="desktop"] .help-box {
+  --text: #fff;
+  --text-2: #fff;
+  --text-3: #dbe7f7;
+  --pill-text: #fff;
+  --key-fg: #fff;
+  --key-bg: rgba(255, 255, 255, 0.14);
+  --key-border: rgba(255, 255, 255, 0.35);
+  border: 0;
+  background: #1c5aa6;
+  color: #fff;
+}
+body[data-style="desktop"] :focus-visible { outline-color: var(--accent); }
+@media (prefers-reduced-motion: reduce) { body[data-style="desktop"] .search { animation: none; } }
+
+/* ---------- Overload's warning: a system-blue prompt in every style ---------- */
+.ov-warn {
+  margin: auto;
+  width: min(500px, 92vw);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: #1c5aa6;
+  color: #fff;
+  font: 400 15px/1.45 "Segoe UI", "Selawik", system-ui, sans-serif;
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.55);
+}
+.ov-warn::backdrop { background: rgba(0, 0, 0, 0.6); }
+.ov-warn form { position: relative; padding: 24px; }
+.ov-warn h2 { margin: 0 40px 16px 0; font-size: 24px; font-weight: 400; line-height: 1.25; }
+.ov-warn p { margin-bottom: 14px; }
+.ov-warn dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 4px 0 40px; font-size: 13px; }
+.ov-acts { display: flex; justify-content: flex-end; gap: 8px; }
+.ov-warn button { min-width: 118px; padding: 9px 16px; border: 0; background: #fff; color: #111; font: 600 14px/1.2 inherit; font-family: inherit; cursor: pointer; }
+.ov-warn button:hover { background: #dbe7f7; }
+.ov-warn .ov-x { position: absolute; top: 0; right: 0; min-width: 0; width: 44px; height: 34px; padding: 0; font-size: 18px; font-weight: 400; }
+.ov-warn button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* Desktop's tray clock, time over date like the real one (Layout → Taskbar) */
+body:not([data-style="desktop"]) #tray-row { display: none; }
+body[data-style="desktop"]:not([data-tray="one"]) .pill {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-content: center;
+  align-items: center;
+  gap: 4px 14px;
+}
+body[data-style="desktop"]:not([data-tray="one"]) .pill-dot { display: none; }
+body[data-style="desktop"]:not([data-tray="one"]) :is(#clock, #date) { grid-column: 2; text-align: center; font-variant-numeric: tabular-nums; }
+body[data-style="desktop"]:not([data-tray="one"]) #wx { grid-area: 1 / 1 / span 2; }
+body[data-style="desktop"]:is(.clock-big, .no-clock) #date { grid-row: 1 / span 2; }
+
+/* Desktop: a pinned widget is a window too — its header is the title bar */
+body[data-style="desktop"] .mod-card.mod-float { border-color: var(--submit-bg); }
+body[data-style="desktop"] .mod-card.mod-float .mod-card-head {
+  height: 30px;
+  margin: -10px -10px 10px;
+  padding-left: 10px;
+  background: var(--submit-bg);
+  color: var(--submit-fg);
+  font-weight: 400;
+  font-size: 12px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+body[data-style="desktop"] .mod-card.mod-float .mod-card-head :is(.mod-pin, .mod-remove) {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 30px;
+  margin-right: 0;
+  padding: 0;
+  color: var(--submit-fg);
+}
+body[data-style="desktop"] .mod-card.mod-float .mod-card-head :is(.mod-pin, .mod-remove):hover { background: rgb(from var(--submit-fg) r g b / 0.16); }
+body[data-style="desktop"] .mod-card.mod-float .mod-card-head :focus-visible { outline: 2px solid var(--submit-fg); outline-offset: -3px; }

@@ -19,8 +19,8 @@
 ## Highlights
 
 - **A sky that keeps time** — morning, day, evening and night palettes blend with the local clock; the pixel sun and moon arc across the screen.
-- **6 UI styles** — Amochi (the default, after [amochi.dev](https://amochi.dev)), Cloud, Pixel, Terminal, Editorial and Paper. Each one restyles the page and redraws the sky in its own look: squares, round dots, chunky pixels, ASCII, halftone or engraved lines.
-- **14 backgrounds × 14 themes** — Scene, Aurora, Retro, Lamp, Dither, Halftone (mono or colour), Particles, Solid and more, every one theme- and phase-aware — plus **your own colour themes** and your own **photos and videos** with blur / brightness controls.
+- **7 UI styles** — Amochi (the default, after [amochi.dev](https://amochi.dev)), Cloud, Pixel, Terminal, Editorial, Paper and Desktop. Each one restyles the page and redraws the sky in its own look: squares, round dots, chunky pixels, ASCII, halftone or engraved lines.
+- **16 backgrounds × 15 themes** — Scene, Aurora, Retro, Lamp, Dither, Halftone (mono or colour), Particles, Solid and more, every one theme- and phase-aware — plus **your own colour themes** and your own **photos and videos** with blur / brightness controls.
 - **An omnibox, not just a box** — autocomplete, bangs (`!yt`, `!gh`, …), recent searches, URL detection, an instant calculator, and your open tabs and bookmarks — bring your own engine with a `{q}` URL template.
 - **Live weather** — temperature in the pill (click it for feels-like, humidity, wind, sun times and the next hours) and rain, snow, fog or storms drawn into the scenery, via [Open-Meteo](https://open-meteo.com) with no API key.
 - **Widgets that work** — a greeting that knows your name, a quote of the day, Markdown-lite notes and to-dos, a pomodoro timer with focus mode and a tab-title countdown — pin any widget to the page and drag it wherever you like, snapping to a grid and to guide lines for the page centre and other widgets.

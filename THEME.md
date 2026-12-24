@@ -610,3 +610,45 @@ The Scene grid is ~11,000 cells on a 1440p window. Repainting them all cost
 - **`step()` runs only when the grid is visible.**
 - **Cloud's border pulse is stepped** to ~20 updates a second, because each one
   repaints a large blurred shadow.
+
+---
+
+# 17. Desktop at dusk (2026-12-24)
+
+After the "hurts to let go" fan MV: a cluttered 2017-2019 desktop with a sunset
+behind it. Three independent parts, and a starter (Settings → More) that sets
+them together at the evening phase.
+
+- **Desktop** (style): flat windows, a title bar on the search box in the
+  theme's color, the same on pinned widgets, and a black taskbar. Start is the widgets button, the action
+  center is settings, the pill is the tray clock. Help is a system-blue prompt.
+- **Dusk** (theme): neutral `--base`, system blue `--tone`, authored `skies`
+  from ink blue to peach. Warmth stays in the sky, never in the windows.
+- **Dusk** (background): poles, wires, tree line and town lights. Silhouettes
+  are baked per size and palette from a fixed seed; lights and the white blob
+  are the only things redrawn.
+
+The video strobes. This does not, on purpose: lights drift by a quarter of their
+brightness over many seconds, and reduced motion holds everything still.
+
+**Overload** (background, and a starter) is the video's other half: windows of
+charts, logs and trivia piling up over Dusk for 42 s, then a quiet one. A
+blue prompt asks first and "Don't run" falls back to Dusk. The answer lives in
+`overload:ok`, outside the synced `home:` keys, so every device asks. Clutter
+and motion carry it; do not add strobing, inversion or full-screen flashes.
+
+Its windows read their colors and font from the page (`readOvPalette`), and
+only the front one gets the colored bar, like the search box. `OV_LOOKS` draws
+the frame per look: title bars, spec sheets, soft cards, notched pixels, TUI
+panes, newspaper clippings, index cards. A new UI style needs an entry there.
+
+Some windows nod to the song (`charm`, `wall`, `luck`, `lock`, and a few
+dialogs, mails and log lines). They are our own words: the repo is public, so
+keep the actual lyrics out of it.
+
+**Behind** (`home:ovBack`) swaps Overload's Dusk for the user's wallpaper, held
+still. Without a wallpaper it falls back to Dusk.
+
+**The last window.** After the pile closes, one Notepad types a short line
+(`OV_NOTES`) for ~13 s while the blob sits beside it, then closes unsaved. It is
+the point of the scene: keep it slow, kind and alone on screen.
