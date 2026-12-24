@@ -1,7 +1,8 @@
 """Dev preview server for the homepage — serves the folder with no-cache headers."""
 import http.server
+import os
 
-PORT = 8419
+PORT = int(os.environ.get("PORT", 8419))
 
 
 class NoCacheHandler(http.server.SimpleHTTPRequestHandler):
