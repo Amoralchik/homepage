@@ -652,3 +652,37 @@ still. Without a wallpaper it falls back to Dusk.
 **The last window.** After the pile closes, one Notepad types a short line
 (`OV_NOTES`) for ~13 s while the blob sits beside it, then closes unsaved. It is
 the point of the scene: keep it slow, kind and alone on screen.
+
+---
+
+# 18. Ruins (2026-12-24)
+
+A background (`ruins`) and a starter, "Ruins at night" (red, night): a temple in
+the woods as an ordered-dither print, one ink on a 4 px grid of separate dots.
+Dither is the full-colour, wallpaper-only cousin; this one is about the empty
+space between dots.
+
+- `paintRuins` paints the scene small, in grayscale, from a fixed seed. No image
+  ships with it. Red is tone, green marks foliage, blue marks "not air".
+- **Ink** is the theme's `glow`, lifted to full brightness on dark skies and
+  deepened on light ones. On a light sky the tones flip: shadow gets the ink.
+- Dots are whole device pixels, so the grid stays even at any zoom.
+- The clock and search sit over a soft calm patch. Leaves whose tone is close to
+  their threshold fade in and out slowly; everything else is baked.
+- **Picture** (`home:ruinsPic`) prints the wallpaper instead, with its levels
+  stretched, because one ink cannot fall back on colour.
+
+---
+
+# 19. Dropdowns (2026-12-24)
+
+Settings dropdowns are real `<select>`s drawn with `appearance: base-select`
+(Chrome 135+), so the list, arrow and scrollbar are ours while keyboard,
+type-ahead and screen readers stay native. Older browsers fall back to the
+native list. Page selectors do not reach inside `::picker(select)`: a new UI
+style sets `--dd-r`, `--dd-border` and `--dd-shadow` on `select.set-input`.
+
+**Questions and notices** use `ask()` in app.js, never `confirm()` / `alert()`:
+`if (!await ask('Delete it?', { yes: 'Delete', danger: true })) return;`.
+`danger` starts on Cancel and turns the button red; `no: null` makes a notice.
+One `<dialog class="ask">` serves them all. Desktop puts the title in a bar.

@@ -1219,6 +1219,7 @@ const bgApi = (function background() {
       case 'halftone':
       case 'halftone-color': return drawHalftone(t);
       case 'dither': return drawDither();
+      case 'ruins': return drawRuins(t);
       case 'photo': return drawPhoto(t);
       case 'solid': return drawSolid(t);
       case 'dusk': return drawDusk(t, dt);
@@ -2682,27 +2683,28 @@ const bgApi = (function background() {
     return out;
   }
 
+  // the wallpaper cover-fitted to cols × rows RGBA, or null if there is none
+  function sampleWallpaper(cols, rows) {
+    const src = wallpaperImg;
+    if (!src || !src.width) return null;
+    const off = document.createElement('canvas');
+    off.width = cols; off.height = rows;
+    const oc = off.getContext('2d');
+    oc.imageSmoothingQuality = 'high';
+    oc.filter = filterCss(cols / W);
+    const scale = Math.max(cols / src.width, rows / src.height);
+    const dw = src.width * scale, dh = src.height * scale;
+    oc.drawImage(src, (cols - dw) / 2, (rows - dh) / 2, dw, dh);
+    // a cross-origin wallpaper without CORS taints the canvas
+    try { return oc.getImageData(0, 0, cols, rows).data; } catch (err) { return null; }
+  }
+
   function buildDither() {
     const dpr = Math.min(devicePixelRatio || 1, 2);
     const cols = Math.ceil(W / DITHER_CELL), rows = Math.ceil(H / DITHER_CELL);
     // a hidden/unlaid-out window reports 0×0; the next resize rebuilds
     if (!cols || !rows) { modeState.dither = null; return; }
-    // sample the source at one texel per dither pixel
-    let d = null;
-    const src = wallpaperImg;
-    if (src && src.width) {
-      const off = document.createElement('canvas');
-      off.width = cols; off.height = rows;
-      const oc = off.getContext('2d');
-      oc.imageSmoothingQuality = 'high';
-      oc.filter = filterCss(cols / W);
-      const scale = Math.max(cols / src.width, rows / src.height);
-      const dw = src.width * scale, dh = src.height * scale;
-      oc.drawImage(src, (cols - dw) / 2, (rows - dh) / 2, dw, dh);
-      // a cross-origin wallpaper without CORS taints the canvas
-      try { d = oc.getImageData(0, 0, cols, rows).data; } catch (err) { d = null; }
-    }
-    if (!d) d = ditherFallback(cols, rows);
+    const d = sampleWallpaper(cols, rows) || ditherFallback(cols, rows);
 
     // masks: opaque top third fading out by ~94% of the height, and a calm
     // ellipse behind the centre column (26% strength inside, full outside)
@@ -2761,7 +2763,11 @@ const bgApi = (function background() {
     ctx.globalAlpha = DITHER_OPACITY;
     ctx.drawImage(s.img, 0, 0, s.w, s.h);
     ctx.globalAlpha = 1;
-    // cursor: the same pixels again, added on top inside a soft circle
+    drawDotLamp(s, 'lighter');
+  }
+
+  // cursor: the same pixels again, added on top inside a soft circle
+  function drawDotLamp(s, op) {
     if (pointer.k > 0.01) {
       const { lamp, R, dpr } = s;
       const lc = lamp.getContext('2d');
@@ -2777,7 +2783,7 @@ const bgApi = (function background() {
       g.addColorStop(1, 'rgba(0,0,0,0)');
       lc.fillStyle = g;
       lc.fillRect(0, 0, lamp.width, lamp.height);
-      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalCompositeOperation = op;
       ctx.globalAlpha = 0.6 * pointer.k;
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(lamp, x0, y0, R * 2, R * 2);
@@ -2785,6 +2791,270 @@ const bgApi = (function background() {
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = 'source-over';
     }
+  }
+
+  /* ruins — a columned temple in the woods, printed in one ink: a grayscale
+     scene, painted small, then ordered-dithered onto a grid of separate dots.
+     Shadow is simply no dot, so the sky shows through. On a light sky the tones
+     flip and the dark parts are printed instead. The picture can also be the
+     user's own wallpaper (Background → Picture). Baked once per size, palette
+     and picture; only a few leaves at the edge of their threshold keep moving. */
+  const RUINS_CELL = 4; // CSS px from dot to dot
+  let ruinsPic = 'ruins'; // 'ruins' or 'photo'
+
+  // The scene in 16 × 10 units, cover-fitted. Red holds the tone, green marks
+  // foliage (gets leaf noise), blue marks anything that is not empty air.
+  function paintRuins(cols, rows) {
+    let seed = 4471; // fixed: a resize must not replant the trees
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+    const c = document.createElement('canvas');
+    c.width = cols; c.height = rows;
+    const d = c.getContext('2d', { willReadFrequently: true });
+    d.fillStyle = '#000';
+    d.fillRect(0, 0, cols, rows);
+    const k = Math.max(cols / 16, rows / 10);
+    d.setTransform(k, 0, 0, k, (cols - 16 * k) / 2, rows - 10 * k);
+    const tone = (v, leaf = 0) => `rgb(${Math.round(Math.max(0, Math.min(1, v)) * 255)},${leaf * 255},255)`;
+
+    // a crown is a heap of leaf clumps, each lit from the upper left
+    const crown = (cx, cy, rx, ry, lit) => {
+      const clumps = Array.from({ length: Math.round(rx * ry * 16) }, () => {
+        const a = rnd() * 6.283, r = Math.sqrt(rnd());
+        return { x: cx + Math.cos(a) * r * rx, y: cy + Math.sin(a) * r * ry, r: 0.22 + rnd() * 0.36 };
+      }).sort((a, b) => a.y - b.y);
+      for (const p of clumps) {
+        const up = 0.5 - (p.y - cy) / ry * 0.42 - (p.x - cx) / rx * 0.12;
+        const v = lit * (0.35 + up * 0.75) * (0.75 + rnd() * 0.5);
+        const g = d.createRadialGradient(p.x - p.r * 0.35, p.y - p.r * 0.45, 0, p.x, p.y, p.r);
+        g.addColorStop(0, tone(v, 1));
+        g.addColorStop(0.55, tone(v * 0.62, 1));
+        g.addColorStop(1, tone(v * 0.2, 1));
+        d.fillStyle = g;
+        d.beginPath();
+        d.arc(p.x, p.y, p.r, 0, 6.283);
+        d.fill();
+        // loose leaves, so the outline is ragged
+        d.fillStyle = tone(v * 0.8, 1);
+        for (let i = 0; i < 9; i++) {
+          const a = rnd() * 6.283, r = p.r * (0.85 + rnd() * 0.5);
+          d.fillRect(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, 0.05, 0.05);
+        }
+      }
+    };
+
+    const poly = (v, ...pts) => {
+      d.fillStyle = typeof v === 'number' ? tone(v) : v;
+      d.beginPath();
+      pts.forEach(p => d.lineTo(p[0], p[1]));
+      d.fill();
+    };
+
+    // a temple with its front left corner at (ox, oy), seen from the right.
+    // `whole` false leaves only broken columns and a piece of the lintel
+    const temple = (ox, oy, s, front, side, whole) => {
+      const vx = 16.5, vy = oy - 0.7 * s, D = 9;
+      const P = (X, Y, Z) => {
+        const f = D / (D + Z);
+        return [vx + (ox + X * s - vx) * f, vy + (oy - Y * s - vy) * f];
+      };
+      const gap = 1, w = (front - 1) * gap, z = (side - 1) * gap, H0 = 0.42, H1 = 2.85;
+      const slab = (y0, y1, o, face, flank, top) => {
+        poly(top, P(-o, y1, -o), P(w + o, y1, -o), P(w + o, y1, z + o), P(-o, y1, z + o));
+        poly(face, P(-o, y0, -o), P(w + o, y0, -o), P(w + o, y1, -o), P(-o, y1, -o));
+        poly(flank, P(w + o, y0, -o), P(w + o, y0, z + o), P(w + o, y1, z + o), P(w + o, y1, -o));
+      };
+      for (let i = 0; i < 3; i++) slab(i * 0.14, (i + 1) * 0.14 - 0.035, 0.75 - i * 0.16, 0.72, 0.34, 0.5);
+      const column = (X, Z, h, lit) => {
+        const f = D / (D + Z), a = P(X, H0, Z), b = P(X, H0 + h, Z), r = 0.23 * s * f;
+        const g = d.createLinearGradient(a[0] - r, 0, a[0] + r, 0);
+        g.addColorStop(0, tone(0.5 * lit));
+        g.addColorStop(0.3, tone(lit));
+        g.addColorStop(0.62, tone(0.5 * lit));
+        g.addColorStop(1, tone(0.12 * lit));
+        poly(g, [a[0] - r, a[1]], [a[0] + r, a[1]], [b[0] + r * 0.8, b[1]], [b[0] - r * 0.8, b[1]]);
+        if (h > H1 - H0 - 0.01) { // capital
+          poly(0.95 * lit, [b[0] - r * 1.35, b[1]], [b[0] + r * 1.35, b[1]], [b[0] + r * 0.8, b[1] + r * 0.75], [b[0] - r * 0.8, b[1] + r * 0.75]);
+        }
+      };
+      const full = H1 - H0;
+      if (whole) { // the dark hall behind the columns
+        poly(0.03, P(0, H0, 0.5), P(w, H0, 0.5), P(w, H1, 0.5), P(0, H1, 0.5));
+        poly(0.03, P(w, H0, 0), P(w, H0, z), P(w, H1, z), P(w, H1, 0));
+      }
+      for (let j = side - 1; j > 0; j--) column(w, j * gap, whole ? full : full * (0.3 + rnd() * 0.7), 0.55);
+      for (let i = 0; i < front; i++) column(i * gap, 0, whole || i < 2 ? full : full * (0.25 + rnd() * 0.6), 0.95);
+      if (!whole) {
+        poly(0.8, P(-0.3, H1, 0), P(1.35, H1, 0), P(1.2, H1 + 0.3, 0), P(-0.3, H1 + 0.38, 0));
+        return;
+      }
+      slab(H1, H1 + 0.26, 0.3, 0.62, 0.26, 0.2);
+      slab(H1 + 0.3, H1 + 0.56, 0.3, 0.86, 0.36, 0.3);
+      // triglyphs: a rhythm of dark notches in the frieze
+      for (let x = 0; x <= w; x += gap / 2) poly(0.3, P(x - 0.07, H1 + 0.32, -0.3), P(x + 0.07, H1 + 0.32, -0.3), P(x + 0.07, H1 + 0.5, -0.3), P(x - 0.07, H1 + 0.5, -0.3));
+      const e = H1 + 0.6, top = e + w * 0.2, m = w / 2;
+      poly(0.22, P(w + 0.45, e, -0.3), P(w + 0.45, e, z + 0.3), P(m, top, z + 0.3), P(m, top, -0.3)); // roof
+      poly(0.34, P(-0.4, e, -0.3), P(w + 0.4, e, -0.3), P(m, top, -0.3)); // pediment
+      poly(1, P(-0.5, e, -0.3), P(m, top + 0.16, -0.3), P(m, top, -0.3), P(-0.15, e, -0.3));
+      poly(0.8, P(w + 0.5, e, -0.3), P(m, top + 0.16, -0.3), P(m, top, -0.3), P(w + 0.15, e, -0.3));
+    };
+
+    crown(9.6, 3.5, 2.5, 2.2, 0.72);
+    crown(5.6, 5.0, 2.0, 1.2, 0.6);
+    crown(12.9, 4.9, 2.2, 1.6, 0.62);
+    crown(0.9, 4.6, 2.2, 1.7, 0.62);
+    crown(15.7, 4.2, 1.5, 2.3, 0.8);
+    crown(3.4, 5.7, 1.4, 0.7, 0.45);
+    // undergrowth along the far edge of the clearing
+    for (let x = -0.5; x < 17; x += 1.1) crown(x, 6.7 + rnd() * 0.2, 0.9, 0.45, 0.3 + rnd() * 0.25);
+    temple(1.2, 7.5, 0.72, 4, 3, false);
+    temple(5.35, 7.7, 0.98, 6, 7, true);
+    crown(11.9, 7.4, 0.8, 0.4, 0.5);
+    crown(4.4, 7.7, 0.5, 0.3, 0.55);
+
+    const px = d.getImageData(0, 0, cols, rows).data;
+    const n = vnoise(77), v = new Float32Array(cols * rows), solid = new Uint8Array(cols * rows), leaf = new Uint8Array(cols * rows);
+    for (let y = 0; y < rows; y++) {
+      const sy = (y - (rows - 10 * k)) / k;
+      for (let x = 0; x < cols; x++) {
+        const i = y * cols + x, sx = (x - (cols - 16 * k) / 2) / k;
+        let a = px[i * 4] / 255;
+        solid[i] = px[i * 4 + 2] > 127 ? 1 : 0;
+        if (px[i * 4 + 1] > 127) {
+          leaf[i] = 1;
+          // steep, so leaves gather in lit masses with real gaps between
+          a = a * (0.2 + 2.9 * fbm(n, sx * 2.3 + 40, sy * 2.3 + 40, 4)) - 0.07;
+        } else if (!solid[i] && sy > 7) {
+          // the clearing: flat tufts of grass, brightest by the steps
+          const near = (sy - 7) / 3;
+          const g = fbm(n, sx * 1.3 + 9, sy * 3.4 + 50, 4);
+          a = Math.max(0, g - 0.46 - near * 0.03) * (4.4 - near * 1.8);
+          if (a > 0) { solid[i] = 1; leaf[i] = 2; }
+        }
+        v[i] = Math.min(1, a);
+      }
+    }
+    return { v, solid, leaf };
+  }
+
+  // the wallpaper as tones, stretched to the full range: one ink has no
+  // colour to fall back on, so a flat photo would turn into an even screen
+  function photoTones(cols, rows) {
+    const d = sampleWallpaper(cols, rows);
+    if (!d) return null;
+    const v = new Float32Array(cols * rows), hist = new Uint32Array(256);
+    for (let i = 0; i < v.length; i++) {
+      const l = 0.2126 * d[i * 4] + 0.7152 * d[i * 4 + 1] + 0.0722 * d[i * 4 + 2];
+      v[i] = l;
+      hist[Math.round(l)]++;
+    }
+    const at = share => { let n = 0, i = 0; while (i < 255 && (n += hist[i]) < v.length * share) i++; return i; };
+    const lo = at(0.05), span = Math.max(24, at(0.97) - lo);
+    for (let i = 0; i < v.length; i++) v[i] = Math.max(0, Math.min(1, (v[i] - lo) / span)) * 0.9;
+    return { v, solid: null, leaf: null };
+  }
+
+  function buildRuins(key) {
+    modeState.ruinsKey = key;
+    modeState.ruins = null;
+    if (!canvas.width || !canvas.height) return;
+    // whole device pixels, so every dot is the same size at any zoom
+    const rs = renderScale(), cell = Math.max(2, Math.round(RUINS_CELL * rs));
+    const cols = Math.ceil(canvas.width / cell), rows = Math.ceil(canvas.height / cell);
+    // the painting outlives palette changes, which only re-ink it
+    const picKey = [cols, rows, ruinsPic].join('|');
+    if (modeState.ruinsPicKey !== picKey) {
+      modeState.ruinsPicKey = picKey;
+      modeState.ruinsTones = (ruinsPic === 'photo' && photoTones(cols, rows)) || paintRuins(cols, rows);
+    }
+    const { v, solid, leaf } = modeState.ruinsTones;
+
+    const glow = (THEMES[themeKey] || THEMES.classic).glow;
+    const lift = 232 / Math.max(...glow);
+    const ink = glow.map(c => Math.round(pal.light ? c * 0.42 : Math.min(255, c * lift)));
+    const dot = document.createElement('canvas');
+    dot.width = dot.height = cell;
+    const m = dot.getContext('2d');
+    m.fillStyle = rgba(ink);
+    const s = Math.max(1, Math.round(cell * 0.5));
+    if (ST.mark === 'glyph') {
+      m.fillRect((cell - s) >> 1, cell >> 1, s, Math.max(1, Math.round(rs)));
+      m.fillRect(cell >> 1, (cell - s) >> 1, Math.max(1, Math.round(rs)), s);
+    } else if (ST.mark === 'dash') {
+      m.fillRect(0, cell >> 1, cell - 1, Math.max(1, Math.round(rs)));
+    } else if (ST.mark === 'square') {
+      m.fillRect((cell - s) >> 1, (cell - s) >> 1, s, s);
+    } else {
+      m.beginPath();
+      m.arc(cell / 2, cell / 2, cell * 0.33, 0, 6.283);
+      m.fill();
+    }
+
+    const img = document.createElement('canvas');
+    img.width = canvas.width; img.height = canvas.height;
+    const g = img.getContext('2d');
+    const restless = [];
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const i = y * cols + x;
+        if (solid && !solid[i]) continue;
+        // by day: dark halls in full ink, leaves in half of it, grass as it is
+        const kind = leaf ? leaf[i] : 0;
+        const tone = !pal.light || kind === 2 ? v[i] : (1 - v[i]) * (kind ? 0.5 : 0.85);
+        const over = tone - BAYER8[y & 7][x & 7];
+        if (kind && Math.abs(over) < 0.03) restless.push([x * cell, y * cell]);
+        else if (over > 0) g.drawImage(dot, x * cell, y * cell);
+      }
+    }
+    // quieter behind the clock and search
+    g.globalCompositeOperation = 'destination-out';
+    g.setTransform(Math.min(620 * rs, img.width * 0.45), 0, 0, Math.min(300 * rs, img.height * 0.32), img.width / 2, img.height * 0.42);
+    const calm = g.createRadialGradient(0, 0, 0.3, 0, 0, 1);
+    calm.addColorStop(0, 'rgba(0,0,0,0.55)');
+    calm.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = calm;
+    g.fillRect(-1, -1, 2, 2);
+
+    const step = Math.max(1, restless.length / 420);
+    const leaves = [];
+    for (let i = 0; i < restless.length; i += step) {
+      const [x, y] = restless[Math.floor(i)];
+      leaves.push({ x: x / rs, y: y / rs, w: 0.35 + Math.random() * 0.6, ph: Math.random() * 6.28 });
+    }
+    const R = POINTER_R * 1.3, lamp = document.createElement('canvas');
+    lamp.width = lamp.height = Math.ceil(R * 2 * rs);
+    modeState.ruins = { img, w: W, h: H, lamp, R, dpr: rs, dot, size: cell / rs, leaves, ink };
+  }
+
+  // the wallpaper or its filters changed: print it again on the next frame
+  function dropRuinsPhoto() {
+    if (ruinsPic === 'photo') modeState.ruinsKey = modeState.ruinsPicKey = null;
+  }
+
+  function drawRuins(t) {
+    // the palette creeps along with the clock; only a real change re-inks
+    const glow = (THEMES[themeKey] || THEMES.classic).glow;
+    const key = [canvas.width, canvas.height, glow, pal.light, ST.mark, ruinsPic].join('|');
+    if (modeState.ruinsKey !== key) buildRuins(key);
+    const s = modeState.ruins;
+    if (!s) return;
+    if (!pal.light) {
+      // night-dark whatever the phase, warming towards the ground
+      const g = ctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, 'rgba(9,11,18,0.72)');
+      g.addColorStop(1, rgba(s.ink.map(c => Math.round(12 + c * 0.06)), 0.88));
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+    }
+    ctx.globalAlpha = 0.85;
+    ctx.drawImage(s.img, 0, 0, W, H);
+    for (const l of s.leaves) {
+      const a = 0.5 + 0.9 * Math.sin(t / 1000 * l.w + l.ph);
+      if (a <= 0.02) continue;
+      ctx.globalAlpha = Math.min(1, a) * 0.8;
+      ctx.drawImage(s.dot, l.x, l.y, s.size, s.size);
+    }
+    ctx.globalAlpha = 1;
+    drawDotLamp(s, pal.light ? 'source-over' : 'lighter');
   }
 
   // plain halftone tints dots with the theme; the colour one keeps the photo's
@@ -3283,6 +3553,7 @@ const bgApi = (function background() {
             wallpaperImg = c;
             if (isHalftone()) buildHalftoneSample();
             if (bgMode === 'dither') buildDither();
+            dropRuinsPhoto();
             if (reduced) draw(0);
           }
         };
@@ -3291,6 +3562,7 @@ const bgApi = (function background() {
       }
       if (isHalftone()) buildHalftoneSample();
       if (bgMode === 'dither') buildDither();
+      dropRuinsPhoto();
       if (showsPhoto()) buildPhoto();
       if (reduced) draw(0);
     },
@@ -3300,6 +3572,7 @@ const bgApi = (function background() {
       if (showsPhoto()) buildPhoto();
       if (isHalftone()) buildHalftoneSample();
       if (bgMode === 'dither') buildDither();
+      dropRuinsPhoto();
       if (reduced) draw(0);
     },
     setSolid(a, b) {
@@ -3323,6 +3596,8 @@ const bgApi = (function background() {
       syncVideoPlayback();
       if (reduced) draw(0);
     },
+    // what Ruins prints: its own temple or 'photo'
+    setRuinsPic(v) { ruinsPic = v; if (reduced) draw(0); },
     // the Overload warning was accepted: let its windows open
     setOverload(ok) { overloadOk = !!ok; if (reduced) draw(0); },
     setFocus(on) { focusTarget = on ? 1 : 0; },
@@ -3439,6 +3714,43 @@ const bgApi = (function background() {
   function isTypingTarget(el) {
     return !!el && (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement
       || el instanceof HTMLSelectElement || el.isContentEditable);
+  }
+
+  // the page's own confirm() / alert(): resolves true only for the `yes` button.
+  // `danger` starts on Cancel and colours the button; no `no` makes it a notice.
+  // Calls wait their turn, so several notices in a row show one after another.
+  let askTurn = Promise.resolve();
+  function ask(title, { text = '', yes = 'OK', no = 'Cancel', danger = false } = {}) {
+    const dlg = document.getElementById('ask');
+    const show = () => new Promise(done => {
+      const yesBtn = dlg.querySelector('.ask-yes'), noBtn = dlg.querySelector('.ask-no');
+      dlg.querySelector('.ask-title').textContent = title;
+      const p = dlg.querySelector('.ask-text');
+      p.textContent = text;
+      p.hidden = !text;
+      yesBtn.textContent = yes;
+      noBtn.textContent = no || '';
+      noBtn.hidden = !no;
+      dlg.classList.toggle('danger', danger);
+      dlg.returnValue = '';
+      dlg.addEventListener('close', () => done(dlg.returnValue === 'yes'), { once: true });
+      dlg.showModal();
+      (danger && no ? noBtn : yesBtn).focus();
+    });
+    return (askTurn = askTurn.then(show));
+  }
+  {
+    const dlg = document.getElementById('ask');
+    // to the page underneath, nothing happened: no shortcuts, no outside clicks
+    for (const ev of ['keydown', 'pointerdown', 'mousedown', 'click', 'contextmenu']) {
+      dlg.addEventListener(ev, e => e.stopPropagation());
+    }
+    // a held Enter must not answer the question it has just opened
+    dlg.addEventListener('keydown', e => { if (e.repeat && e.key === 'Enter') e.preventDefault(); });
+    // the dialog itself is only hit on its backdrop; the box covers the rest
+    let downOn = null; // selecting text and letting go outside must not close it
+    dlg.addEventListener('mousedown', e => { downOn = e.target; });
+    dlg.addEventListener('click', e => { if (e.target === dlg && downOn === dlg) dlg.close(); });
   }
 
   // frozen phase
@@ -3600,9 +3912,9 @@ const bgApi = (function background() {
     addCustom({ accent });
   });
   document.getElementById('cu-dup').addEventListener('click', () => { const t = activeCustom(); if (t) addCustom(t); });
-  document.getElementById('cu-del').addEventListener('click', () => {
+  document.getElementById('cu-del').addEventListener('click', async () => {
     const t = activeCustom();
-    if (!t || !confirm(`Delete the theme “${t.name}”?`)) return;
+    if (!t || !await ask(`Delete the theme “${t.name}”?`, { yes: 'Delete', danger: true })) return;
     saveCustomThemes(loadCustomThemes().filter(x => x.id !== t.id));
     installCustomThemes();
     store('home:theme', 'amochi');
@@ -3659,11 +3971,14 @@ const bgApi = (function background() {
 
   // background style
   const bgSelect = document.getElementById('bg-select');
-  const VALID_BGS = ['scene', 'aurora', 'grid', 'lamp', 'noise', 'particles', 'retro', 'shooting', 'grain', 'halftone', 'halftone-color', 'dither', 'photo', 'solid', 'dusk', 'overload'];
+  const VALID_BGS = ['scene', 'aurora', 'grid', 'lamp', 'noise', 'particles', 'retro', 'shooting', 'grain', 'halftone', 'halftone-color', 'dither', 'photo', 'solid', 'dusk', 'overload', 'ruins'];
   const WALL_BGS = ['halftone', 'halftone-color', 'dither', 'photo']; // modes that draw the wallpaper
   // Overload can sit on the wallpaper too (Background → Behind)
   const ovBackdrop = () => (loadStored('home:ovBack') === 'photo' ? 'photo' : 'dusk');
-  const usesWall = () => WALL_BGS.includes(currentBg()) || (currentBg() === 'overload' && ovBackdrop() === 'photo');
+  // Ruins can print the wallpaper instead of its temple (Background → Picture)
+  const ruinsPicture = () => (loadStored('home:ruinsPic') === 'photo' ? 'photo' : 'ruins');
+  const usesWall = () => WALL_BGS.includes(currentBg()) || (currentBg() === 'overload' && ovBackdrop() === 'photo')
+    || (currentBg() === 'ruins' && ruinsPicture() === 'photo');
   function currentBg() {
     const b = loadStored('home:bg');
     return VALID_BGS.includes(b) ? b : 'scene';
@@ -3681,6 +3996,19 @@ const bgApi = (function background() {
     if (b.dataset.back === 'photo' && !hasWallpaper) setWallModal(true); // nothing to show yet
   });
   bgApi.setBackdrop(ovBackdrop());
+  const ruinsPicOpts = document.getElementById('ruins-pic-opts');
+  function setRuinsPic(v) {
+    store('home:ruinsPic', v);
+    bgApi.setRuinsPic(v);
+    renderBgOpts();
+  }
+  ruinsPicOpts.addEventListener('click', e => {
+    const b = e.target.closest('button[data-pic]');
+    if (!b) return;
+    setRuinsPic(b.dataset.pic);
+    if (b.dataset.pic === 'photo' && !hasWallpaper) setWallModal(true); // nothing to show yet
+  });
+  bgApi.setRuinsPic(ruinsPicture());
   function renderBgOpts() {
     const cur = currentBg();
     bgSelect.value = cur;
@@ -3691,6 +4019,8 @@ const bgApi = (function background() {
     const wallKnobs = usesWall();
     document.getElementById('ov-back-row').hidden = cur !== 'overload';
     for (const b of ovBackOpts.children) b.classList.toggle('active', b.dataset.back === ovBackdrop());
+    document.getElementById('ruins-pic-row').hidden = cur !== 'ruins';
+    for (const b of ruinsPicOpts.children) b.classList.toggle('active', b.dataset.pic === ruinsPicture());
     document.getElementById('bg-blur-row').hidden = !wallKnobs;
     document.getElementById('bg-bright-row').hidden = !wallKnobs;
   }
@@ -4420,7 +4750,10 @@ const bgApi = (function background() {
       if (!/^(image|video)\//.test(file.type)) continue;
       // videos are kept as data: URLs (in memory + IndexedDB), so keep them small
       if (file.type.startsWith('video/') && file.size > VIDEO_MAX_BYTES) {
-        alert(`“${file.name}” is ${Math.round(file.size / 1048576)} MB — videos up to ${VIDEO_MAX_BYTES / 1048576} MB are supported. Trim or compress it, or paste a link to it instead.`);
+        await ask('This video is too large', {
+          text: `“${file.name}” is ${Math.round(file.size / 1048576)} MB — videos up to ${VIDEO_MAX_BYTES / 1048576} MB are supported. Trim or compress it, or paste a link to it instead.`,
+          no: null,
+        });
         continue;
       }
       try { await addWallpaper(await readAsDataURL(file)); } catch (e) { }
@@ -4718,7 +5051,7 @@ const bgApi = (function background() {
   async function openAll(list) {
     const urls = list.filter(it => it.kind !== 'folder').map(it => it.url);
     if (!urls.length) return;
-    if (urls.length > OPEN_ALL_CONFIRM && !confirm(`Open ${urls.length} tabs?`)) return;
+    if (urls.length > OPEN_ALL_CONFIRM && !await ask(`Open ${urls.length} tabs?`, { yes: 'Open all' })) return;
     const api = tabsApi();
     for (const url of urls) {
       try { await api.tabs.create({ url, active: false }); } catch (e) { }
@@ -5033,7 +5366,9 @@ const bgApi = (function background() {
 
   // wipe every home:* key (and the wallpaper) after a confirm, then reload
   document.getElementById('reset-all').addEventListener('click', async () => {
-    if (!confirm('Reset all Home settings, search history and wallpapers?')) return;
+    if (!await ask('Reset everything?', {
+      text: 'This clears all Home settings, search history and wallpapers. It can’t be undone.', yes: 'Reset', danger: true,
+    })) return;
     pomoAlarm(null);
     try {
       Object.keys(localStorage).filter(k => k.startsWith('home:')).forEach(k => localStorage.removeItem(k));
@@ -5054,6 +5389,11 @@ const bgApi = (function background() {
   document.addEventListener('click', e => {
     if (e.target.isConnected && !settingsEl.contains(e.target) && !settingsBtn.contains(e.target)) setSettings(false);
   });
+  // an open dropdown keeps its keys: Esc closes only the list, and typing to
+  // find an option must not reach the page's shortcuts
+  for (const sel of document.querySelectorAll('select.set-input')) {
+    sel.addEventListener('keydown', e => { if (e.target !== sel) e.stopPropagation(); });
+  }
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && settingsEl.classList.contains('open')) setSettings(false);
   });
@@ -5734,8 +6074,8 @@ const bgApi = (function background() {
             const head = mk('div', 'wg-habit-head');
             const n = streak(h.days, today);
             head.append(mk('span', 'wg-row-name', h.name), mk('span', 'wg-row-sub', n ? `${n}-day streak` : ''),
-              removeBtn(`Remove ${h.name}`, () => {
-                if (!h.days.length || confirm(`Remove “${h.name}” and its history?`)) save(load().filter(x => x.id !== h.id));
+              removeBtn(`Remove ${h.name}`, async () => {
+                if (!h.days.length || await ask(`Remove “${h.name}” and its history?`, { yes: 'Remove', danger: true })) save(load().filter(x => x.id !== h.id));
               }));
             const days = mk('div', 'wg-habit-days');
             for (let i = 6; i >= 0; i--) {
@@ -6949,6 +7289,7 @@ const bgApi = (function background() {
     ['Clock', 'clock-size-opts'],
     ['Clock', 'clock-opts', undefined, 'hour format'],
     ['Behind the windows', 'ov-back-opts', undefined, 'overload wallpaper'],
+    ['Ruins picture', 'ruins-pic-opts', undefined, 'dots wallpaper'],
     ['Pointer effects', 'motion-opts', undefined, 'motion'],
     ['Weather', 'wx-opts'],
     ['Weather', 'wx-sky-opts', undefined, 'sky'],
@@ -9514,13 +9855,13 @@ const bgApi = (function background() {
         run(push);
       } catch (e) { cb.checked = false; fail(e); }
     });
-    document.getElementById('sync-use').addEventListener('click', () => {
-      if (!confirm('Use the synced setup here? It replaces this computer’s settings. Notes from both are kept.')) return;
+    document.getElementById('sync-use').addEventListener('click', async () => {
+      if (!await ask('Use the synced setup here?', { text: 'It replaces this computer’s settings. Notes from both are kept.', yes: 'Use synced' })) return;
       turnOn({});
       run(async () => { await pull(true); await push(); location.reload(); });
     });
-    document.getElementById('sync-replace').addEventListener('click', () => {
-      if (!confirm('Replace the synced setup with this computer’s? Your other computers will switch to it.')) return;
+    document.getElementById('sync-replace').addEventListener('click', async () => {
+      if (!await ask('Replace the synced setup with this computer’s?', { text: 'Your other computers will switch to it.', yes: 'Replace', danger: true })) return;
       run(async () => {
         // start from what is up there, so push() also clears keys unused here
         const remote = decode(await area.get(null));
@@ -9528,8 +9869,8 @@ const bgApi = (function background() {
         await push();
       });
     });
-    wipe.addEventListener('click', () => {
-      if (!confirm('Delete the synced copy and turn sync off? Settings on your computers stay as they are.')) return;
+    wipe.addEventListener('click', async () => {
+      if (!await ask('Delete the synced copy and turn sync off?', { text: 'Settings on your computers stay as they are.', yes: 'Delete', danger: true })) return;
       turnOff();
       run(async () => { await area.clear(); status.textContent = 'Synced copy deleted.'; });
     });
@@ -9569,11 +9910,11 @@ const bgApi = (function background() {
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     });
-    function importText(text) {
+    async function importText(text) {
       let obj;
-      try { obj = JSON.parse(text); } catch (e) { alert('That is not valid JSON.'); return; }
-      if (!obj || typeof obj !== 'object' || Array.isArray(obj)) { alert('Expected a JSON object of home:* keys.'); return; }
-      if (!confirm('Import these settings? Your current settings are overwritten.')) return;
+      try { obj = JSON.parse(text); } catch (e) { ask('Can’t import this', { text: 'That is not valid JSON.', no: null }); return; }
+      if (!obj || typeof obj !== 'object' || Array.isArray(obj)) { ask('Can’t import this', { text: 'Expected a JSON object of home:* keys.', no: null }); return; }
+      if (!await ask('Import these settings?', { text: 'Your current settings are overwritten.', yes: 'Import', danger: true })) return;
       for (const [k, v] of Object.entries(obj)) {
         if (!k.startsWith('home:') || SYNC_STATE.has(k)) continue;
         try { localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); } catch (e) { }
@@ -9652,8 +9993,8 @@ const bgApi = (function background() {
           return b;
         };
         row.append(nm, dt,
-          btn('Apply', 'Switch to this preset', () => {
-            if (confirm(`Switch to “${p.name}”? Unsaved changes to your current setup are lost.`)) applyPreset(p.data, false);
+          btn('Apply', 'Switch to this preset', async () => {
+            if (await ask(`Switch to “${p.name}”?`, { text: 'Unsaved changes to your current setup are lost.', yes: 'Switch' })) applyPreset(p.data, false);
           }),
           btn('Update', 'Overwrite it with the current setup', e => {
             const l = loadPresets();
@@ -9662,8 +10003,8 @@ const bgApi = (function background() {
             savePresets(l);
             flash(e.currentTarget, 'Saved ✓');
           }),
-          btn('×', 'Delete this preset', () => {
-            if (!confirm(`Delete the preset “${p.name}”?`)) return;
+          btn('×', 'Delete this preset', async () => {
+            if (!await ask(`Delete the preset “${p.name}”?`, { yes: 'Delete', danger: true })) return;
             const l = loadPresets();
             l.splice(i, 1);
             savePresets(l);
@@ -9672,13 +10013,13 @@ const bgApi = (function background() {
         listEl.appendChild(row);
       });
     }
-    function saveCurrent() {
+    async function saveCurrent() {
       const name = nameIn.value.trim() || `Preset ${loadPresets().length + 1}`;
       const list = loadPresets();
       const i = list.findIndex(p => p.name.toLowerCase() === name.toLowerCase());
       const entry = { name, data: snapshot(), ts: Date.now() };
       if (i >= 0) {
-        if (!confirm(`Replace the preset “${list[i].name}”?`)) return;
+        if (!await ask(`Replace the preset “${list[i].name}”?`, { yes: 'Replace', danger: true })) return;
         list[i] = entry;
       } else list.unshift(entry);
       savePresets(list);
@@ -9686,7 +10027,7 @@ const bgApi = (function background() {
       renderPresets();
     }
     document.getElementById('preset-save').addEventListener('click', saveCurrent);
-    nameIn.addEventListener('keydown', e => { if (e.key === 'Enter') saveCurrent(); });
+    nameIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); saveCurrent(); } });
     renderPresets();
 
     const STARTERS = {
@@ -9700,15 +10041,20 @@ const bgApi = (function background() {
         'home:style': 'desktop', 'home:styleV': '2', 'home:theme': 'dusk', 'home:phase': 'evening',
         'home:bg': 'overload', 'home:bgLook': 'auto', 'home:frame': 'auto',
       },
+      ruins: {
+        'home:theme': 'red', 'home:phase': 'night', 'home:bg': 'ruins', 'home:ruinsPic': 'ruins', 'home:bgLook': 'auto',
+      },
       logon: {
         'home:style': 'desktop', 'home:styleV': '2', 'home:theme': 'dusk', 'home:phase': 'evening',
         'home:bg': 'dusk', 'home:bgLook': 'auto', 'home:frame': 'auto',
       },
     };
-    document.getElementById('profile-opts').addEventListener('click', e => {
+    document.getElementById('profile-opts').addEventListener('click', async e => {
       const b = e.target.closest('button[data-profile]');
       if (!b || !STARTERS[b.dataset.profile]) return;
-      if (!confirm(`Apply the “${b.textContent}” starter? It changes your ${STARTERS[b.dataset.profile]['home:style'] ? 'style, ' : ''}theme, phase and background.`)) return;
+      if (!await ask(`Apply the “${b.textContent}” starter?`, {
+        text: `It changes your ${STARTERS[b.dataset.profile]['home:style'] ? 'style, ' : ''}theme, phase and background.`, yes: 'Apply',
+      })) return;
       applyPreset(STARTERS[b.dataset.profile], true);
     });
   })();

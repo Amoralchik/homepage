@@ -20,7 +20,7 @@
 
 - **A sky that keeps time** — morning, day, evening and night palettes blend with the local clock; the pixel sun and moon arc across the screen.
 - **7 UI styles** — Amochi (the default, after [amochi.dev](https://amochi.dev)), Cloud, Pixel, Terminal, Editorial, Paper and Desktop. Each one restyles the page and redraws the sky in its own look: squares, round dots, chunky pixels, ASCII, halftone or engraved lines.
-- **16 backgrounds × 15 themes** — Scene, Aurora, Retro, Lamp, Dither, Halftone (mono or colour), Particles, Solid and more, every one theme- and phase-aware — plus **your own colour themes** and your own **photos and videos** with blur / brightness controls.
+- **17 backgrounds × 15 themes** — Scene, Aurora, Retro, Lamp, Dither, Halftone (mono or colour), Particles, Solid and more, every one theme- and phase-aware — plus **your own colour themes** and your own **photos and videos** with blur / brightness controls.
 - **An omnibox, not just a box** — autocomplete, bangs (`!yt`, `!gh`, …), recent searches, URL detection, an instant calculator, and your open tabs and bookmarks — bring your own engine with a `{q}` URL template.
 - **Live weather** — temperature in the pill (click it for feels-like, humidity, wind, sun times and the next hours) and rain, snow, fog or storms drawn into the scenery, via [Open-Meteo](https://open-meteo.com) with no API key.
 - **Widgets that work** — a greeting that knows your name, a quote of the day, Markdown-lite notes and to-dos, a pomodoro timer with focus mode and a tab-title countdown — pin any widget to the page and drag it wherever you like, snapping to a grid and to guide lines for the page centre and other widgets.
@@ -213,7 +213,7 @@ Pick one in **Settings → Look → Style**. Every theme works with every style.
 </details>
 
 <details>
-<summary><b>Backgrounds</b> — 14 styles</summary>
+<summary><b>Backgrounds</b> — 17 styles</summary>
 
 <br>
 
@@ -232,6 +232,7 @@ Pick one in **Settings → Look → Style**. Every theme works with every style.
 | **Halftone — colour** | The same, with every dot in its own wallpaper colour |
 | **Dither** | Bayer-dithered pixel art of your wallpaper, fading out behind the search |
 | **Photo** | Your wallpaper as-is — image or muted looping video — with a slow drift and a phase-tinted veil |
+| **Ruins** | An old temple in the woods, printed in dots of one theme-coloured ink. *Picture → My wallpaper* prints your own image the same way |
 | **Solid** | A two-color gradient of your choosing, stars still twinkle |
 
 Every background is theme- and phase-aware — except the Lamp, which ignores the theme picker like a real lamp would.
