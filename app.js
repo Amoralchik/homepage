@@ -142,6 +142,7 @@ const DayCycle = (() => {
     // star/sparklesOn are normally overwritten by tintPalette/applyDayCycle,
     // but the engine's reduced-motion first draw runs on this raw palette
     out.star = [150, 175, 255];
+    out.hour = clockHour(date, forced);
     out.sparklesOn = true;
     out.sun = k < 0.5 ? a.sun : b.sun;
     out.moon = k < 0.5 ? a.moon : b.moon;
@@ -1226,6 +1227,7 @@ const bgApi = (function background() {
       case 'halftone-color': return drawHalftone(t);
       case 'dither': return drawDither();
       case 'ruins': return drawRuins(t);
+      case 'bay': return drawBay(t);
       case 'photo': return drawPhoto(t);
       case 'solid': return drawSolid(t);
       case 'dusk': return drawDusk(t, dt);
@@ -3119,6 +3121,40 @@ const bgApi = (function background() {
     drawDotLamp(s, pal.light ? 'source-over' : 'lighter');
   }
 
+  /* bay — a lighthouse over the water, painted by bay.js in five colours that
+     follow the clock and the weather, or the theme if asked. It is redrawn twelve
+     times a second, like a printed animation, and scaled up with hard edges.
+     It draws the rain and snow far off; the weather overlay adds the near ones,
+     which land on the panels, and the lightning. */
+  const BAY_CELL = 4; // CSS px per pixel; larger on very wide screens
+  let bayInk = 'day'; // 'day': its own colours · 'theme': tinted
+  let bayMix = null; // finer weather than wxFx: overcast, or between two hours
+  const bayWx = () => bayMix || Bay.weather(wxFx);
+  function drawBay(t) {
+    const rs = renderScale();
+    const cell = Math.max(1, Math.round(BAY_CELL * rs), Math.ceil(canvas.width / 480));
+    const cols = Math.ceil(canvas.width / cell), rows = Math.ceil(canvas.height / cell);
+    if (!cols || !rows) return;
+    let b = modeState.bay;
+    if (!b || b.c.width !== cols || b.c.height !== rows) {
+      const c = document.createElement('canvas');
+      c.width = cols; c.height = rows;
+      const g = c.getContext('2d'), img = g.createImageData(cols, rows);
+      b = modeState.bay = { c, g, img, px: new Uint32Array(img.data.buffer), art: Bay.create(), at: -1e9 };
+    }
+    if (reduced || t - b.at >= (wxFx === 'none' || wxFx === 'clear' || wxFx === 'clouds' ? 83 : 62) || t < b.at) {
+      b.at = t;
+      const th = THEMES[themeKey] || THEMES.classic;
+      b.art.paint(b.px, cols, rows, {
+        hour: pal.hour ?? 12, wx: bayWx(), t, tint: bayInk === 'theme' ? c => tintRGB(c, th) : null,
+        sun: pal.sun || !!pal.moon, moon: pal.sun || !!pal.moon, stars: pal.starA > 0, still: reduced,
+      });
+      b.g.putImageData(b.img, 0, 0);
+    }
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(b.c, 0, 0, cols * cell / rs, rows * cell / rs);
+  }
+
   // plain halftone tints dots with the theme; the colour one keeps the photo's
   const isHalftone = () => bgMode === 'halftone' || bgMode === 'halftone-color';
 
@@ -3394,6 +3430,7 @@ const bgApi = (function background() {
 
   function drawWeather(t, dt) {
     if (wxFx === 'none' || wxFx === 'clear') return;
+    if (bgMode === 'bay' && (wxFx === 'clouds' || wxFx === 'fog')) return; // it paints its own
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     if (wxFx === 'rain' || wxFx === 'storm' || wxFx === 'drizzle') {
@@ -3727,6 +3764,12 @@ const bgApi = (function background() {
       L.push({ x: m.x, y: m.y, c: dust(), k: 0.9 * Math.max(0, Math.min(1, m.life / 500)), reach: 300, near: true });
     } else if (bgMode === 'grain' && modeState.grainCols) {
       modeState.grainCols.forEach((c, i) => { const b = grainBlob(i, t); L.push({ x: b.x, y: b.y, c, k: 0.7, reach: b.r, near: true }); });
+    } else if (bgMode === 'bay') {
+      const s = Bay.sky(pal.hour ?? 12), wx = bayWx(), orb = pal.sun || pal.moon ? s.sun || s.moon : null;
+      const k = (s.sun ? 0.75 : 0.5) * (1 - wx.cover * 0.8);
+      if (orb && k > 0.1) L.push({ x: orb.x * W, y: orb.y * H * Bay.HORIZON, c: s.sun ? pal.sunGlow : th.glow, k, reach: far });
+      const lamp = modeState.bay && modeState.bay.art.lamp(), on = Math.max(1 - s.day * 1.3, wx.fog, wx.storm);
+      if (lamp && on > 0.05) L.push({ x: lamp.x * W, y: lamp.y * H, c: [255, 226, 160], k: 0.7 * on, reach: Math.min(W, H) * 0.45, near: true });
     } else if (bgMode === 'noise') {
       L.push({ x: W * (0.5 + 0.18 * Math.sin(t / 17000)), y: H * (0.42 + 0.08 * Math.cos(t / 13000)), c: pal.gridBright, k: 0.35, reach: far * 0.5, near: true });
     }
@@ -4129,6 +4172,8 @@ const bgApi = (function background() {
     },
     // what Ruins prints: its own temple or 'photo'
     setRuinsPic(v) { ruinsPic = v; if (reduced) draw(0); },
+    // Bay's colours: 'day' or 'theme'
+    setBayInk(v) { bayInk = v; if (modeState.bay) modeState.bay.at = -1e9; if (reduced) draw(0); },
     // the Overload warning was accepted: let its windows open
     setOverload(ok) { overloadOk = !!ok; if (reduced) draw(0); },
     setFocus(on) {
@@ -4148,7 +4193,8 @@ const bgApi = (function background() {
       if (isHalftone()) buildHalftoneSample();
       if (reduced) draw(0);
     },
-    setWeather(fx) {
+    setWeather(fx, mix = null) {
+      bayMix = mix;
       if (!WX_FX_VALID.includes(fx)) fx = 'none';
       if (fx === wxFx) return;
       wxFx = fx;
@@ -4214,9 +4260,11 @@ const bgApi = (function background() {
     return THEMES[t] ? t : 'amochi';
   }
 
+  let previewHour = null; // the weather popover is showing another hour (wxDay)
   function applyDayCycle() {
     const now = new Date();
-    const forced = forcedPhase();
+    if (previewHour !== null) now.setHours(0, previewHour * 60, 0, 0);
+    const forced = previewHour === null ? forcedPhase() : null;
     const theme = activeTheme();
     const info = DayCycle.current(now, forced);
     if (document.body.dataset.phase !== info.name) {
@@ -4511,7 +4559,7 @@ const bgApi = (function background() {
 
   // background style
   const bgSelect = document.getElementById('bg-select');
-  const VALID_BGS = ['scene', 'aurora', 'grid', 'lamp', 'noise', 'particles', 'retro', 'shooting', 'grain', 'halftone', 'halftone-color', 'dither', 'photo', 'solid', 'dusk', 'overload', 'ruins'];
+  const VALID_BGS = ['scene', 'aurora', 'grid', 'lamp', 'noise', 'particles', 'retro', 'shooting', 'grain', 'halftone', 'halftone-color', 'dither', 'photo', 'solid', 'dusk', 'overload', 'ruins', 'bay'];
   const WALL_BGS = ['halftone', 'halftone-color', 'dither', 'photo']; // modes that draw the wallpaper
   // Overload can sit on the wallpaper too (Background → Behind)
   const ovBackdrop = () => (loadStored('home:ovBack') === 'photo' ? 'photo' : 'dusk');
@@ -4549,6 +4597,17 @@ const bgApi = (function background() {
     if (b.dataset.pic === 'photo' && !hasWallpaper) setWallModal(true); // nothing to show yet
   });
   bgApi.setRuinsPic(ruinsPicture());
+  // Bay keeps its own time-of-day colours unless told to take the theme's
+  const bayInkOpts = document.getElementById('bay-ink-opts');
+  const bayInk = () => (loadStored('home:bayInk') === 'theme' ? 'theme' : 'day');
+  bayInkOpts.addEventListener('click', e => {
+    const b = e.target.closest('button[data-ink]');
+    if (!b) return;
+    store('home:bayInk', b.dataset.ink);
+    bgApi.setBayInk(b.dataset.ink);
+    renderBgOpts();
+  });
+  bgApi.setBayInk(bayInk());
   function renderBgOpts() {
     const cur = currentBg();
     bgSelect.value = cur;
@@ -4561,6 +4620,8 @@ const bgApi = (function background() {
     for (const b of ovBackOpts.children) b.classList.toggle('active', b.dataset.back === ovBackdrop());
     document.getElementById('ruins-pic-row').hidden = cur !== 'ruins';
     for (const b of ruinsPicOpts.children) b.classList.toggle('active', b.dataset.pic === ruinsPicture());
+    document.getElementById('bay-ink-row').hidden = cur !== 'bay';
+    for (const b of bayInkOpts.children) b.classList.toggle('active', b.dataset.ink === bayInk());
     document.getElementById('bg-blur-row').hidden = !wallKnobs;
     document.getElementById('bg-bright-row').hidden = !wallKnobs;
   }
@@ -7844,6 +7905,7 @@ const bgApi = (function background() {
     ['Clock', 'clock-opts', undefined, 'hour format'],
     ['Behind the windows', 'ov-back-opts', undefined, 'overload wallpaper'],
     ['Ruins picture', 'ruins-pic-opts', undefined, 'dots wallpaper'],
+    ['Bay colour', 'bay-ink-opts', undefined, 'lighthouse theme'],
     ['Pointer effects', 'motion-opts', undefined, 'motion'],
     ['Panels', 'touch-opts', undefined, 'rain snow light shadow react'],
     ['Weather', 'wx-opts'],
@@ -8882,14 +8944,19 @@ const bgApi = (function background() {
     wxPaint(icon, wxManualTempC(), `${m.label} · pinned — set in Settings (Sky)`);
   }
 
+  // the weather in the scenery, unless the popover is showing another hour
+  function wxSky(fx, code) {
+    if (previewHour === null) bgApi.setWeather(fx, code === 3 ? Bay.weather('overcast') : null);
+  }
+
   // the single decision point for what the pill shows right now
   function wxPaintCurrent() {
-    if (!wxOn()) { wxHide(); bgApi.setWeather('none'); return; }
+    if (!wxOn()) { wxHide(); wxSky('none'); return; }
     const cond = wxCondKey();
-    if (cond !== 'auto') { wxRenderManual(cond); bgApi.setWeather(cond); return; }
+    if (cond !== 'auto') { wxRenderManual(cond); wxSky(cond); return; }
     const c = wxCache();
-    if (c) { wxRender(c); bgApi.setWeather(wxEffectFromCode(c.code)); }
-    else { wxHide(); bgApi.setWeather('none'); }
+    if (c) { wxRender(c); wxSky(wxEffectFromCode(c.code), c.code); }
+    else { wxHide(); wxSky('none'); }
   }
 
   function wxHide() {
@@ -8948,25 +9015,21 @@ const bgApi = (function background() {
       const cur = j && j.current;
       if (!cur || !isFinite(cur.temperature_2m)) return null;
       const prev = wxCache();
-      // next hours for the details popover
+      // times are in the place's own time (timezone=auto)
       const hourly = (j.hourly && j.hourly.time && j.hourly.temperature_2m)
         ? j.hourly.time.map((t, i) => ({ t, tempC: j.hourly.temperature_2m[i], code: j.hourly.weather_code[i] }))
         : [];
-      // hourly times are in the location's local time (timezone=auto), so compare
-      // against the API's own local "now", not the browser's UTC ISO string;
-      // the following days keep the list full late in the evening
-      const nowHour = String(cur.time || '').slice(0, 13) || new Date().toISOString().slice(0, 13);
-      const nextHours = hourly.filter(h => h.t >= nowHour).slice(0, 6);
       const daily = j.daily || {};
       return {
         ts: Date.now(),
+        utc: j.utc_offset_seconds || 0,
+        hours: hourly.slice(0, 49), // today and tomorrow, for the bars in the popover
         tempC: cur.temperature_2m,
         feelsC: isFinite(cur.apparent_temperature) ? cur.apparent_temperature : cur.temperature_2m,
         humidity: isFinite(cur.relative_humidity_2m) ? cur.relative_humidity_2m : null,
         wind: isFinite(cur.wind_speed_10m) ? cur.wind_speed_10m : 0,
         code: cur.weather_code || 0,
         isDay: !!cur.is_day,
-        nextHours,
         sunrise: (daily.sunrise && daily.sunrise[0]) || null,
         sunset: (daily.sunset && daily.sunset[0]) || null,
         tMax: (daily.temperature_2m_max && daily.temperature_2m_max[0]) ?? null,
@@ -8992,14 +9055,14 @@ const bgApi = (function background() {
     if (!wxOn() || wxCondKey() !== 'auto') return;
     if (wxBusy) { wxQueued = wxQueued || force; return; }
     const cached = wxCache();
-    if (!force && cached && cached.days && Date.now() - cached.ts < WX_STALE_MS) { wxRender(cached); return; }
+    if (!force && cached && cached.hours && Date.now() - cached.ts < WX_STALE_MS) { wxRender(cached); return; }
     wxBusy = true;
     try {
       const loc = await wxLocate();
       const fresh = loc ? await wxFetch(loc) : null;
-      if (fresh) { wxSaveCache(fresh); wxRender(fresh); bgApi.setWeather(wxEffectFromCode(fresh.code)); }
-      else if (cached) { wxRender(cached); bgApi.setWeather(wxEffectFromCode(cached.code)); } // keep the last reading on failure
-      else { wxHide(); bgApi.setWeather('none'); }
+      if (fresh) { wxSaveCache(fresh); wxRender(fresh); wxSky(wxEffectFromCode(fresh.code), fresh.code); }
+      else if (cached) { wxRender(cached); wxSky(wxEffectFromCode(cached.code), cached.code); } // keep the last reading on failure
+      else { wxHide(); wxSky('none'); }
     } finally {
       wxBusy = false;
       if (wxQueued !== null) { const f = wxQueued; wxQueued = null; wxRefresh(f); }
@@ -10599,6 +10662,7 @@ const bgApi = (function background() {
       ruins: {
         'home:theme': 'red', 'home:phase': 'night', 'home:bg': 'ruins', 'home:ruinsPic': 'ruins', 'home:bgLook': 'auto',
       },
+      bay: { 'home:theme': 'classic', 'home:phase': 'auto', 'home:bg': 'bay', 'home:bayInk': 'day', 'home:bgLook': 'auto' },
       logon: {
         'home:style': 'desktop', 'home:styleV': '2', 'home:theme': 'dusk', 'home:phase': 'evening',
         'home:bg': 'dusk', 'home:bgLook': 'auto', 'home:frame': 'auto',
@@ -10714,12 +10778,178 @@ const bgApi = (function background() {
     }
     return `<svg width="${size}" height="${size}" viewBox="0 0 11 11" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path d="${path}"/></svg>`;
   }
+
+  // Today, hour by hour. Drag the bars, or the background itself while the
+  // popover is open, and the whole page moves to that hour: sky, light, weather.
+  // Closing the popover, or "now", brings it back.
+  const wxDay = (() => {
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const pad = n => String(n).padStart(2, '0');
+    let day = null, el = null, raf = 0, last = 0, applied = 0;
+    let at = 0, to = 0, live = true; // hour on screen, hour wanted, on "now"
+    let grab = null, dragged = false; // the background, held
+
+    // the place's own clock, whatever the time zone of this computer
+    const placeNow = c => {
+      if (c && isFinite(c.utc)) return new Date(Date.now() + c.utc * 1000).toISOString();
+      const d = new Date();
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    };
+    // the hour the page itself is at, which may be frozen in Settings
+    const pageHour = () => DayCycle.palette(new Date(), forcedPhase()).hour;
+
+    // the 24 hours of today, or null when there is nothing to show
+    function read() {
+      const c = wxCache(), now = placeNow(c), date = now.slice(0, 10), pin = wxCondKey();
+      const light = i => i >= (c && c.sunrise ? +c.sunrise.slice(11, 13) : 6) && i <= (c && c.sunset ? +c.sunset.slice(11, 13) : 20);
+      let hours = ((c && c.hours) || []).filter(h => h.t.slice(0, 10) === date);
+      if (hours.length !== 24) hours = null;
+      if (pin !== 'auto') { // pinned in Settings: that sky all day, like the pill
+        const t = wxManualTempC(), m = WX_MANUAL[pin];
+        hours = Array.from({ length: 24 }, (_, i) => ({
+          tempC: t ?? (hours ? hours[i].tempC : null), fx: pin, label: m.label, icon: (!light(i) && m.night) || m.icon,
+        }));
+      } else if (hours) {
+        hours = hours.map((h, i) => ({ tempC: h.tempC, fx: wxEffectFromCode(h.code), sky: h.code === 3 ? 'overcast' : null, ...wxDescribe(h.code, light(i)) }));
+      }
+      return hours && { hours, now: +now.slice(11, 13), pinned: pin !== 'auto', place: (c && c.place) || 'your location' };
+    }
+
+    function html() {
+      day = read();
+      if (!day) return '';
+      const temps = day.hours.map(h => h.tempC).filter(v => v !== null && isFinite(v));
+      const lo = Math.min(...temps), span = Math.max(4, Math.max(...temps) - lo);
+      return '<div class="wx-pop-head"></div><div class="wx-pop-place"></div>' +
+        '<div class="wx-bars" role="slider" tabindex="0" aria-label="Hour of the day" aria-valuemin="0" aria-valuemax="23" title="Drag these or the background to see the day">' +
+        day.hours.map(h => `<i style="--h:${temps.length ? Math.round(22 + 78 * (h.tempC - lo) / span) : 40}%"></i>`).join('') + '</div>' +
+        '<div class="wx-ticks"><span>00</span><span>06</span><span>12</span><span>18</span><button type="button" class="wx-now">now</button></div>';
+    }
+
+    const shown = () => (live ? day.now : Math.min(23, Math.round(to)));
+
+    // words, bars and the slider's value follow the wanted hour at once
+    function label() {
+      const i = shown(), h = day.hours[i];
+      const temp = h.tempC === null || !isFinite(h.tempC) ? '' : `${wxTemp(h.tempC)}°`;
+      el.querySelector('.wx-pop-head').innerHTML = `${wxIconSvg(h.icon, 16)} ${temp ? `<strong>${temp}</strong> ` : ''}${escHtml(h.label)}`;
+      el.querySelector('.wx-pop-place').textContent = `${day.place} · ${live ? 'now' : pad(i) + ':00'}${day.pinned ? ' · pinned' : ''}`;
+      const bars = el.querySelector('.wx-bars');
+      [...bars.children].forEach((b, n) => { b.className = n === i ? 'on' : n === day.now ? 'now' : ''; });
+      bars.setAttribute('aria-valuenow', i);
+      bars.setAttribute('aria-valuetext', `${pad(i)}:00, ${temp ? temp + (wxUnits() === 'f' ? 'F' : 'C') + ', ' : ''}${h.label}`);
+      el.querySelector('.wx-now').disabled = live;
+    }
+
+    // move the page to hour `at`; the bay blends from one hour's sky to the next
+    function apply() {
+      const i = Math.floor(at), a = day.hours[i], b = day.hours[Math.min(23, i + 1)], near = at - i < 0.5 ? a : b;
+      previewHour = at;
+      bgApi.setWeather(near.fx, Bay.weather(a.sky || a.fx, b.sky || b.fx, at - i));
+      applyDayCycle();
+    }
+    function release() {
+      cancelAnimationFrame(raf);
+      raf = 0;
+      if (previewHour === null) return;
+      previewHour = null;
+      wxPaintCurrent();
+      applyDayCycle();
+    }
+
+    function frame(now) {
+      const dt = Math.max(0, now - last);
+      last = now;
+      at += (to - at) * (1 - Math.exp(-dt / 130));
+      const there = Math.abs(to - at) < 0.01;
+      if (there) at = to;
+      if (there && live) return release();
+      if (there || now - applied > 60) { applied = now; apply(); }
+      raf = there ? 0 : requestAnimationFrame(frame);
+    }
+    function travel() {
+      if (reduced.matches) { at = to; if (live) release(); else apply(); return; }
+      if (raf) return;
+      last = performance.now();
+      raf = requestAnimationFrame(frame);
+    }
+    function go(h) {
+      if (previewHour === null && !raf) at = pageHour();
+      live = false;
+      to = Math.max(0, Math.min(23, h));
+      label();
+      travel();
+    }
+    function backToNow() {
+      live = true;
+      to = pageHour();
+      label();
+      if (previewHour !== null || raf) travel();
+    }
+    const settle = () => { if (!live) go(Math.round(to)); };
+
+    function open(pop) {
+      el = pop;
+      live = true;
+      document.body.classList.toggle('wx-open', !!day);
+      if (!day) return;
+      const bars = el.querySelector('.wx-bars');
+      const pick = e => { const b = bars.getBoundingClientRect(); go((e.clientX - b.left) / b.width * 24 - 0.5); };
+      bars.addEventListener('pointerdown', e => {
+        if (e.button) return;
+        bars.setPointerCapture(e.pointerId);
+        pick(e);
+      });
+      bars.addEventListener('pointermove', e => { if (bars.hasPointerCapture(e.pointerId)) pick(e); });
+      bars.addEventListener('lostpointercapture', settle);
+      bars.addEventListener('keydown', e => {
+        const i = shown();
+        const h = { ArrowLeft: i - 1, ArrowDown: i - 1, ArrowRight: i + 1, ArrowUp: i + 1, PageDown: i - 3, PageUp: i + 3, Home: 0, End: 23 }[e.key];
+        if (h === undefined || e.ctrlKey || e.altKey || e.metaKey) return;
+        e.preventDefault();
+        e.stopPropagation();
+        go(h);
+      });
+      el.querySelector('.wx-now').addEventListener('click', () => { backToNow(); bars.focus({ preventScroll: true }); });
+      label();
+    }
+    function close() {
+      document.body.classList.remove('wx-open', 'wx-drag');
+      grab = null;
+      if (day) backToNow();
+    }
+
+    // the background: anything that is not a panel or a control
+    const PANELS = 'button, a, input, textarea, select, dialog, .wx-pop, .search, .pill, .hint, .settings, .tab-strip, .mod-layer, .mod-card, .mod-alerts, .ctx-menu, .help-overlay';
+    addEventListener('pointerdown', e => {
+      dragged = false;
+      if (e.button || !document.body.classList.contains('wx-open') || !(e.target instanceof Element) || e.target.closest(PANELS)) return;
+      grab = { x: e.clientX, h: live ? day.now : to, id: e.pointerId };
+    });
+    addEventListener('pointermove', e => {
+      if (!grab || e.pointerId !== grab.id) return;
+      if (!dragged && Math.abs(e.clientX - grab.x) < 5) return;
+      dragged = true;
+      document.body.classList.add('wx-drag');
+      go(grab.h + (e.clientX - grab.x) / innerWidth * 24);
+    });
+    for (const ev of ['pointerup', 'pointercancel', 'blur']) addEventListener(ev, () => {
+      if (!grab) return;
+      grab = null;
+      document.body.classList.remove('wx-drag');
+      if (dragged) settle();
+    });
+
+    return { html, open, close, dragged: () => dragged };
+  })();
+
   function renderWxPop() {
     const pop = document.getElementById('wx-pop');
     if (!pop) return;
     const c = wxCache();
+    const bars = wxDay.html();
     if (!c) {
-      pop.innerHTML = '<div class="wx-pop-empty">no reading yet — weather refreshes every 10 minutes</div>';
+      pop.innerHTML = bars || '<div class="wx-pop-empty">no reading yet — weather refreshes every 10 minutes</div>';
       return;
     }
     const d = wxDescribe(c.code, c.isDay);
@@ -10733,10 +10963,6 @@ const bgApi = (function background() {
       ['Sunset', c.sunset ? hm(c.sunset) : '—'],
       ['Today', c.tMin != null && c.tMax != null ? `${fmtT(c.tMin)} – ${fmtT(c.tMax)}` : '—'],
     ];
-    const hours = (c.nextHours || []).map(h => {
-      const hd = wxDescribe(h.code, true);
-      return `<span class="wx-h" title="${escHtml(hd.label)}">${hm(h.t)} ${wxIconSvg(hd.icon, 10)} ${fmtT(h.tempC)}</span>`;
-    }).join('');
     // a reading from yesterday may still be on screen while offline
     const pad = n => String(n).padStart(2, '0');
     const now = new Date();
@@ -10750,12 +10976,12 @@ const bgApi = (function background() {
     const place = c.place || (isFinite(c.lat) ? `${c.lat}, ${c.lon}` : '');
     const detail = 'https://wttr.in/' + encodeURIComponent(place || '');
     pop.innerHTML =
-      `<div class="wx-pop-head">${wxIconSvg(d.icon, 16)} <strong>${fmtT(c.tempC)}</strong> ${escHtml(d.label)}</div>` +
-      `<div class="wx-pop-place">${escHtml(place || 'your location')} · updated ${hm(new Date(c.ts).toISOString())}</div>` +
+      (bars || `<div class="wx-pop-head">${wxIconSvg(d.icon, 16)} <strong>${fmtT(c.tempC)}</strong> ${escHtml(d.label)}</div>` +
+      `<div class="wx-pop-place">${escHtml(place || 'your location')} · updated ${hm(new Date(c.ts).toISOString())}</div>`) +
       `<div class="wx-grid">${rows.map(r => `<span>${r[0]}</span><b>${r[1]}</b>`).join('')}</div>` +
-      (hours ? `<div class="wx-hourly">${hours}</div>` : '') +
       (days ? `<div class="wx-days">${days}</div>` : '') +
-      `<a class="wx-link" href="${detail}" target="_blank" rel="noopener">detailed forecast ↗</a>`;
+      `<div class="wx-foot"><a class="wx-link" href="${detail}" target="_blank" rel="noopener">detailed forecast ↗</a>` +
+      (bars ? `<span>updated ${hm(new Date(c.ts).toISOString())}</span>` : '') + '</div>';
   }
   (function wireWxPop() {
     const pop = document.getElementById('wx-pop');
@@ -10763,10 +10989,13 @@ const bgApi = (function background() {
     wxSeg.style.cursor = 'pointer';
     wxSeg.addEventListener('click', e => {
       e.stopPropagation();
-      const show = pop.hidden;
-      pop.hidden = !show;
-      if (show) { renderWxPop(); fit(); }
+      if (!pop.hidden) return close();
+      pop.hidden = false;
+      renderWxPop();
+      wxDay.open(pop);
+      fit();
     });
+    const close = () => { pop.hidden = true; wxDay.close(); };
     // on short windows slide it up over the search box instead of off the page
     function fit() {
       pop.style.marginTop = '';
@@ -10776,9 +11005,10 @@ const bgApi = (function background() {
     }
     addEventListener('resize', () => { if (!pop.hidden) fit(); });
     document.addEventListener('click', e => {
-      if (!pop.hidden && !pop.contains(e.target) && !wxSeg.contains(e.target)) pop.hidden = true;
+      if (wxDay.dragged()) return; // the background was dragged, not clicked
+      if (!pop.hidden && !pop.contains(e.target) && !wxSeg.contains(e.target)) close();
     });
-    document.addEventListener('keydown', e => { if (e.key === 'Escape') pop.hidden = true; });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !pop.hidden) close(); });
   })();
 
   /* ---------- first paint ---------- */

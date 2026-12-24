@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Home</title>
-  <meta name="description" content="A tiny pixel world on your new tab: day/night cycle, 16 backgrounds, greeting, quotes, notes, pomodoro, custom links and multi-provider search. Free and open source; everything stays on your machine." />
+  <meta name="description" content="A tiny pixel world on your new tab: day/night cycle, 18 backgrounds, greeting, quotes, notes, pomodoro, custom links and multi-provider search. Free and open source; everything stays on your machine." />
   <script>
     // The extension keeps its short tab title; the served demo (Pages, file://) gets the findable one.
     if (location.protocol !== 'chrome-extension:') {
@@ -194,6 +194,7 @@
             <option value="lamp">Lamp</option>
           </optgroup>
           <optgroup label="Places">
+            <option value="bay">Bay — lighthouse &amp; live weather</option>
             <option value="dusk">Dusk — power lines</option>
             <option value="overload">Overload — too many windows</option>
             <option value="ruins">Ruins — dot print</option>
@@ -240,6 +241,13 @@
           <div class="phase-opts" id="ruins-pic-opts" role="group" aria-label="What the dots show">
             <button type="button" data-pic="ruins" title="An old temple in the woods">Temple</button>
             <button type="button" data-pic="photo" title="Your own picture in the same dots">My wallpaper</button>
+          </div>
+        </div>
+        <div class="set-row" id="bay-ink-row" hidden>
+          <span class="set-name">Colour</span>
+          <div class="phase-opts" id="bay-ink-opts" role="group" aria-label="Colours of the bay">
+            <button type="button" data-ink="day" title="Dawn, noon, dusk and night each have their own">Time of day</button>
+            <button type="button" data-ink="theme" title="The same light, tinted by your theme">Theme</button>
           </div>
         </div>
         <div class="set-row" id="wall-row">
@@ -587,6 +595,7 @@
           <button type="button" data-profile="sunrise">Sunrise</button>
           <button type="button" data-profile="paper">Paper</button>
           <button type="button" data-profile="ruins" title="An old temple printed in ember dots">Ruins at night</button>
+          <button type="button" data-profile="bay" title="A lighthouse that follows your clock and weather">Lighthouse bay</button>
           <button type="button" data-profile="logon" title="A lonely desktop at sunset">Desktop at dusk</button>
           <button type="button" data-profile="overload" title="The same desktop with far too much open. Fast motion">Overload</button>
         </div>
@@ -771,6 +780,7 @@
   <div class="ctx-menu" id="ctx-menu" hidden role="menu"></div>
 
   <script src="lib.js"></script>
+  <script src="bay.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

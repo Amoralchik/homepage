@@ -711,3 +711,34 @@ and is hidden when empty. `onFx(fn)` points the normal draw helpers at it.
   `trackSurfaces`.
 - Reduced motion: light and a still snow cap, nothing falls or splashes.
 - `home:touch` = `off` turns all of it off.
+
+---
+
+# 21. Bay, and dragging the day (2026-12-24)
+
+A lighthouse over a bay (`bay.js`, background `bay`, starter "Lighthouse bay").
+The idea of a small pixel world you drag through the day comes from Pixel weather
+by @AadiChowdhury7 (chatcn.dev); the scene and the code here are our own.
+
+- **Five colours at a time.** Every pixel has a tone from 0 to 1; an 8 x 8 Bayer
+  dither picks one of the two nearest colours in the ramp. `RAMPS` holds one ramp
+  per time of day and `sky()` blends them. Weather pulls the ramp towards grey.
+- The land is drawn once per size. Sky, light and water are redrawn 12 times a
+  second (16 in rain), like a printed animation.
+- **Colour** (`home:bayInk`): `day` by default. The theme's tint is optional,
+  because muted themes would drain what the picture is about.
+- It paints its own clouds, fog and far rain; near rain and snow stay with the
+  overlay, so they still land on the panels (section 20).
+- **Look** only changes the near rain and the finish: the picture is pixels in
+  every style.
+
+**Dragging the day** (`wxDay` in app.js). With the weather popover open, its bars
+and the empty background are both handles. The page itself is the preview, so the
+popover has no picture of its own.
+
+- `previewHour` stands in for the clock in `applyDayCycle`, so every background,
+  the panels and the text follow. Closing or "now" clears it; nothing is stored.
+- The sky follows the page's phases (sun 6 to 20), not the place's real sunrise,
+  so text and sky always agree. Live weather is held back by `wxSky` meanwhile.
+- The bars are one slider: arrows 1 h, Page Up/Down 3 h, Home/End. With reduced
+  motion the page jumps to the hour instead of travelling.
