@@ -647,13 +647,30 @@ function tintPalette(pal, themeKey) {
    fading in and out on staggered timers, plus pixel stars and a sun/moon
    themed by the time of day. */
 
+/* Does the page hold still? Either the system asks for reduced motion, or
+   Settings → Look → Motion is Off. Can change while the page is open. */
+const stillness = (function () {
+  const os = matchMedia('(prefers-reduced-motion: reduce)');
+  let off = false;
+  try { off = localStorage.getItem('home:anim') === 'off'; } catch (e) { }
+  const subs = [];
+  const tell = () => { for (const fn of subs) fn(); };
+  os.addEventListener('change', tell);
+  return {
+    get on() { return os.matches || off; },
+    get off() { return off; },
+    setOff(v) { off = !!v; tell(); },
+    onChange(fn) { subs.push(fn); },
+  };
+})();
+
 const bgApi = (function background() {
   const canvas = document.getElementById('bg');
   let ctx = canvas.getContext('2d'); // onFx() points it at the front layer for a moment
   // a second, see-through canvas in front of the page: see "touch" below
   const fxCanvas = document.getElementById('fx');
   const fxCtx = fxCanvas.getContext('2d');
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let reduced = stillness.on;
 
   const LEVELS = 32;  // opacity quantization for cached colors
 
@@ -677,7 +694,7 @@ const bgApi = (function background() {
     paper:     { mark: 'dash', pitch: 12, size: 10, post: 'grain', grain: 0.1 },
     desktop:   { mark: 'square', pitch: 12, size: 2 },
   };
-  // Settings → Background → Look can pin one of these regardless of the UI
+  // Settings → Look → Fine-tune can pin one of these regardless of the UI
   // style ('home:bgLook'); unset / 'auto' follows the style
   const bgLook = style => {
     let l = null;
@@ -3993,8 +4010,8 @@ const bgApi = (function background() {
   }
 
   // under reduced motion nothing runs by itself: redraw only if a panel moved
-  if (reduced) setInterval(() => {
-    if (!touch || document.hidden) return;
+  setInterval(() => {
+    if (!reduced || !touch || document.hidden) return;
     const was = surfKey;
     trackSurfaces();
     if (surfKey !== was) draw(0);
@@ -4018,8 +4035,8 @@ const bgApi = (function background() {
   }
 
   function start() {
-    if (reduced) { draw(0); return; } // rest at static dim pattern
     cancelAnimationFrame(raf);
+    if (reduced) { draw(0); return; } // rest at static dim pattern
     last = prevTick = performance.now();
     raf = requestAnimationFrame(frame);
   }
@@ -4028,6 +4045,17 @@ const bgApi = (function background() {
     if (reduced) return;
     if (document.hidden) cancelAnimationFrame(raf);
     else start();
+  });
+
+  // animation switched on or off while the page is open
+  stillness.onChange(() => {
+    if (reduced === stillness.on) return;
+    reduced = stillness.on;
+    pointer.k = 0;
+    ripples = []; drops = []; trickles = [];
+    modeState.ov = null; // Overload has a separate still pile
+    syncVideoPlayback();
+    start();
   });
 
   let resizeTimer;
@@ -4304,6 +4332,82 @@ const bgApi = (function background() {
       || el instanceof HTMLSelectElement || el.isContentEditable);
   }
 
+  // an on/off setting stored as 'on' | 'off' (on unless switched off)
+  function bindSwitch(id, key, apply) {
+    const cb = document.getElementById(id);
+    cb.checked = loadStored(key) !== 'off';
+    cb.addEventListener('change', () => {
+      store(key, cb.checked ? 'on' : 'off');
+      apply(cb.checked);
+    });
+    apply(cb.checked);
+  }
+
+  // tell screen readers about something that only shows on screen for a moment
+  let sayTimer;
+  function say(text) {
+    const box = document.getElementById('sr-say');
+    box.textContent = ''; // so the same message twice is still news
+    clearTimeout(sayTimer);
+    sayTimer = setTimeout(() => { box.textContent = text; }, 60);
+  }
+
+  // a whole card that works as a button, by mouse and by keyboard
+  function pressable(card, fn) {
+    card.setAttribute('role', 'button');
+    card.tabIndex = 0;
+    card.addEventListener('click', fn);
+    card.addEventListener('keydown', e => {
+      if (e.target !== card || e.repeat || (e.key !== 'Enter' && e.key !== ' ')) return;
+      e.preventDefault();
+      fn();
+    });
+  }
+
+  // an option button's on/off state, for the eye and for screen readers.
+  // Buttons that only do something (+ New, Clear) have no state to report.
+  function markOn(b, on, cls = 'active') {
+    b.classList.toggle(cls, !!on);
+    if (!b.matches('.opt-new, .opt-action')) b.setAttribute('aria-pressed', String(!!on));
+  }
+
+  // put focus back where a panel was opened from; if that is gone or hidden
+  // (a closed menu, a settings button), use `fallback`
+  function returnFocus(to, fallback) {
+    const ok = to && to !== document.body && to.isConnected
+      && to.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+    (ok ? to : fallback).focus({ preventScroll: true });
+  }
+
+  // Wallpapers and Help cover the page: while one is open the rest is inert, so
+  // Tab stays inside. The last one opened is on top. (<dialog>s are left alone:
+  // showModal() does this by itself, and ask() can open above these.)
+  const modals = [];
+  const modalOpen = () => modals.length > 0;
+  function syncInert() {
+    const top = modals.length ? modals[modals.length - 1].el : null;
+    for (const n of document.body.children) {
+      if (n.tagName !== 'DIALOG' && n.tagName !== 'SCRIPT' && n.id !== 'sr-say') n.inert = !!top && n !== top;
+    }
+  }
+  function modalOpened(el, first) {
+    if (modals.some(m => m.el === el)) return;
+    modals.push({ el, from: document.activeElement });
+    syncInert();
+    first.focus();
+  }
+  function modalClosed(el) {
+    const i = modals.findIndex(m => m.el === el);
+    if (i < 0) return;
+    const [{ from }] = modals.splice(i, 1);
+    syncInert();
+    if (i === modals.length) returnFocus(from, settingsBtn); // not when another is still on top
+  }
+
+  // / > W ? on their own can be switched off (Settings → More → Keyboard):
+  // speech input and stray key presses would set them off
+  const keysOn = () => loadStored('home:keys') !== 'off';
+
   // the page's own confirm() / alert(): resolves true only for the `yes` button.
   // `danger` starts on Cancel and colours the button; no `no` makes it a notice.
   // Calls wait their turn, so several notices in a row show one after another.
@@ -4345,7 +4449,7 @@ const bgApi = (function background() {
   function renderPhaseOpts() {
     const cur = loadStored('home:phase') || 'auto';
     for (const b of phaseOpts.children) {
-      b.classList.toggle('active', b.dataset.phase === cur);
+      markOn(b, b.dataset.phase === cur);
     }
   }
   phaseOpts.addEventListener('click', e => {
@@ -4362,9 +4466,21 @@ const bgApi = (function background() {
   function renderThemeOpts() {
     const cur = activeTheme();
     for (const b of themeOpts.children) {
-      b.classList.toggle('active', b.dataset.theme === cur);
+      markOn(b, b.dataset.theme === cur);
     }
+    nameTheme();
   }
+  // the swatches have no visible names: the line above them names the theme in
+  // use, or the one under the pointer / with keyboard focus
+  const themeNow = document.getElementById('theme-now');
+  function nameTheme(b) {
+    b = b || themeOpts.querySelector('.active');
+    themeNow.textContent = !b ? '' : b.classList.contains('opt-new') ? 'New theme…' : b.textContent.trim();
+  }
+  for (const type of ['pointerover', 'focusin']) {
+    themeOpts.addEventListener(type, e => nameTheme(e.target.closest('button')));
+  }
+  for (const type of ['pointerleave', 'focusout']) themeOpts.addEventListener(type, () => nameTheme());
   themeOpts.addEventListener('click', e => {
     const b = e.target.closest('button[data-theme]');
     if (!b) return;
@@ -4380,7 +4496,7 @@ const bgApi = (function background() {
   const styleOpts = document.getElementById('style-opts');
   function renderStyleOpts() {
     const cur = activeStyle();
-    for (const b of styleOpts.children) b.classList.toggle('active', b.dataset.style === cur);
+    for (const b of styleOpts.children) markOn(b, b.dataset.style === cur);
   }
   styleOpts.addEventListener('click', e => {
     const b = e.target.closest('button[data-style]');
@@ -4396,7 +4512,7 @@ const bgApi = (function background() {
   const frameOpts = document.getElementById('frame-opts');
   function renderFrameOpts() {
     const cur = activeFrame();
-    for (const b of frameOpts.children) b.classList.toggle('active', b.dataset.frame === cur);
+    for (const b of frameOpts.children) markOn(b, b.dataset.frame === cur);
   }
   frameOpts.addEventListener('click', e => {
     const b = e.target.closest('button[data-frame]');
@@ -4431,7 +4547,10 @@ const bgApi = (function background() {
       const sw = document.createElement('i');
       sw.className = 'sw';
       sw.style.setProperty('--sw', swatchOf(c));
-      b.append(sw, document.createTextNode(c.name || 'Untitled'));
+      const name = document.createElement('span');
+      name.className = 'sr-only';
+      name.textContent = c.name || 'Untitled';
+      b.append(sw, name);
       themeOpts.insertBefore(b, before);
     }
     renderThemeOpts();
@@ -4541,7 +4660,7 @@ const bgApi = (function background() {
   function renderShowOpts() {
     const show = loadShow();
     for (const b of showOpts.children) {
-      b.classList.toggle('active', !!show[b.dataset.show]);
+      markOn(b, !!show[b.dataset.show]);
     }
   }
 
@@ -4617,11 +4736,11 @@ const bgApi = (function background() {
     document.getElementById('solid-row').hidden = cur !== 'solid';
     const wallKnobs = usesWall();
     document.getElementById('ov-back-row').hidden = cur !== 'overload';
-    for (const b of ovBackOpts.children) b.classList.toggle('active', b.dataset.back === ovBackdrop());
+    for (const b of ovBackOpts.children) markOn(b, b.dataset.back === ovBackdrop());
     document.getElementById('ruins-pic-row').hidden = cur !== 'ruins';
-    for (const b of ruinsPicOpts.children) b.classList.toggle('active', b.dataset.pic === ruinsPicture());
+    for (const b of ruinsPicOpts.children) markOn(b, b.dataset.pic === ruinsPicture());
     document.getElementById('bay-ink-row').hidden = cur !== 'bay';
-    for (const b of bayInkOpts.children) b.classList.toggle('active', b.dataset.ink === bayInk());
+    for (const b of bayInkOpts.children) markOn(b, b.dataset.ink === bayInk());
     document.getElementById('bg-blur-row').hidden = !wallKnobs;
     document.getElementById('bg-bright-row').hidden = !wallKnobs;
   }
@@ -4667,34 +4786,16 @@ const bgApi = (function background() {
   bgApi.setMode(currentBg());
   askOverload();
 
+  // everything that moves by itself: background, weather, video, search hints
+  bindSwitch('anim-on', 'home:anim', on => {
+    if (stillness.off === on) stillness.setOff(!on);
+    document.body.classList.toggle('still', !on);
+  });
+
   // pointer glow / click ripples
-  const motionOpts = document.getElementById('motion-opts');
-  const motionOn = () => loadStored('home:motion') !== 'off';
-  function renderMotionOpts() {
-    for (const b of motionOpts.children) b.classList.toggle('active', (b.dataset.motion === 'on') === motionOn());
-    bgApi.setPointer(motionOn());
-  }
-  motionOpts.addEventListener('click', e => {
-    const b = e.target.closest('button[data-motion]');
-    if (!b) return;
-    store('home:motion', b.dataset.motion);
-    renderMotionOpts();
-  });
-  renderMotionOpts();
+  bindSwitch('motion-on', 'home:motion', on => bgApi.setPointer(on));
   // rain, snow and light land on the search box, pill and widgets
-  const touchOpts = document.getElementById('touch-opts');
-  const touchOn = () => loadStored('home:touch') !== 'off';
-  function renderTouchOpts() {
-    for (const b of touchOpts.children) b.classList.toggle('active', (b.dataset.touch === 'on') === touchOn());
-    bgApi.setTouch(touchOn());
-  }
-  touchOpts.addEventListener('click', e => {
-    const b = e.target.closest('button[data-touch]');
-    if (!b) return;
-    store('home:touch', b.dataset.touch);
-    renderTouchOpts();
-  });
-  renderTouchOpts();
+  bindSwitch('touch-on', 'home:touch', on => bgApi.setTouch(on));
   // a click on empty background sends a ripple through the scene
   document.querySelector('.page').addEventListener('pointerdown', e => {
     if (e.target.closest('.center-wrap')) return;
@@ -4907,7 +5008,7 @@ const bgApi = (function background() {
      wallpaper underneath, then fade the frozen frame out */
   const bgCanvas = document.getElementById('bg');
   function snapshotBg() {
-    if (!bgCanvas.width || matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
+    if (!bgCanvas.width || stillness.on) return null;
     document.querySelectorAll('.bg-fade').forEach(el => el.remove());
     const c = document.createElement('canvas');
     c.className = 'bg-fade';
@@ -5066,7 +5167,7 @@ const bgApi = (function background() {
   function renderWallSched() {
     wallSched.hidden = walls.length < 2;
     const mins = rotateMins();
-    for (const b of wallRotate.children) b.classList.toggle('active', +b.dataset.min === mins);
+    for (const b of wallRotate.children) markOn(b, +b.dataset.min === mins);
     const live = activeRule();
     wallRuleList.textContent = '';
     rules.forEach((r, k) => {
@@ -5171,8 +5272,8 @@ const bgApi = (function background() {
       let h = +value.slice(0, 2), m = +value.slice(3, 5);
       const hg = el('div', 'pop-grid hours'), mg = el('div', 'pop-grid mins');
       const mark = () => {
-        [...hg.children].forEach(c => c.classList.toggle('sel', +c.dataset.v === h));
-        [...mg.children].forEach(c => c.classList.toggle('sel', +c.dataset.v === m));
+        [...hg.children].forEach(c => markOn(c, +c.dataset.v === h, 'sel'));
+        [...mg.children].forEach(c => markOn(c, +c.dataset.v === m, 'sel'));
         btn.textContent = `${pad2(h)}:${pad2(m)}`;
       };
       for (let i = 0; i < 24; i++) {
@@ -5216,6 +5317,7 @@ const bgApi = (function background() {
       walls.forEach((src, i) => {
         const c = el('button', i === index ? 'sel' : null);
         c.setAttribute('aria-label', `Wallpaper #${i + 1}`);
+        c.setAttribute('aria-pressed', String(i === index));
         if (isVideoSrc(src)) c.appendChild(el('span', null, '▶ ' + (i + 1)));
         else {
           c.style.backgroundImage = `url("${src.replace(/"/g, '%22')}")`;
@@ -5340,12 +5442,15 @@ const bgApi = (function background() {
     if (!open) closePop(false);
     wallModal.classList.toggle('open', open);
     wallModal.setAttribute('aria-hidden', String(!open));
+    if (open) modalOpened(wallModal, document.getElementById('wall-close'));
+    else modalClosed(wallModal);
   }
   wallOpenBtn.addEventListener('click', () => setWallModal(true));
   document.getElementById('wall-close').addEventListener('click', () => setWallModal(false));
   wallModal.addEventListener('click', e => { if (e.target === wallModal) setWallModal(false); });
   document.addEventListener('keydown', e => {
-    if (e.key !== 'Escape' || !wallModal.classList.contains('open')) return;
+    if (e.key !== 'Escape' || !modalOpen() || modals[modals.length - 1].el !== wallModal) return;
+    e.preventDefault(); // handled: Settings underneath stays open
     if (closePop()) return; // Esc closes an open picker before the dialog
     setWallModal(false);
   });
@@ -5493,7 +5598,7 @@ const bgApi = (function background() {
   function renderTabOpts() {
     const cur = currentTabMode();
     for (const b of tabsOpts.children) {
-      b.classList.toggle('active', b.dataset.tabs === cur);
+      markOn(b, b.dataset.tabs === cur);
     }
   }
 
@@ -5923,7 +6028,7 @@ const bgApi = (function background() {
     renderTabOpts();
     applyTabStrip();
   });
-  if (!tabsApi()) tabsRow.hidden = true; // no tab data outside the extension
+  if (!tabsApi()) tabsRow.closest('details').hidden = true; // no tab data outside the extension
   renderTabOpts();
   applyTabStrip();
 
@@ -5952,12 +6057,13 @@ const bgApi = (function background() {
     stripResizeTimer = setTimeout(() => { closeStripMenu(); refreshTabStrip(true); }, 150);
   });
 
-  // settings are split into tabs (Look / Layout / Search / Weather); the
+  // settings are split into tabs (Look / Layout / Links / Search / …); the
   // last tab you used is where the panel reopens
   const setTabs = document.getElementById('set-tabs');
   const SET_TABS = [...setTabs.querySelectorAll('[data-tab]')].map(b => b.dataset.tab);
   function showSetTab(tab, focus) {
     if (!SET_TABS.includes(tab)) tab = SET_TABS[0];
+    focus = focus || setTabs.contains(document.activeElement); // focus follows the selected tab
     for (const b of setTabs.children) {
       const on = b.dataset.tab === tab;
       b.classList.toggle('active', on);
@@ -5966,6 +6072,7 @@ const bgApi = (function background() {
       if (on && focus) b.focus();
     }
     for (const p of settingsEl.querySelectorAll('.set-pane')) p.hidden = p.dataset.pane !== tab;
+    settingsEl.scrollTop = 0;
     store('home:setTab', tab);
   }
   setTabs.addEventListener('click', e => {
@@ -5978,6 +6085,44 @@ const bgApi = (function background() {
     if (e.key === 'ArrowLeft') { e.preventDefault(); showSetTab(SET_TABS[(i - 1 + SET_TABS.length) % SET_TABS.length], true); }
   });
   showSetTab(loadStored('home:setTab'));
+
+  // what a closed group says about itself, read from the controls inside it
+  const inSet = id => document.getElementById(id);
+  const chosen = id => { const b = inSet(id).querySelector('.active'); return b ? b.textContent.trim() : ''; };
+  const picked = id => { const o = inSet(id).selectedOptions[0]; return o ? o.textContent.split(' — ')[0].trim() : ''; };
+  const onOff = id => (inSet(id).checked ? 'On' : 'Off');
+  const SET_SUMS = {
+    tune: () => [chosen('phase-opts'), chosen('frame-opts'), inSet('bg-look').value === 'auto' ? 'Auto' : picked('bg-look')]
+      .filter(v => v && v !== 'Auto').join(' · ') || 'Auto',
+    font: () => (inSet('set-font').value === '__custom' && inSet('set-font-custom').value.trim()) || picked('set-font'),
+    motion: () => {
+      const n = ['anim-on', 'motion-on', 'touch-on'].filter(id => inSet(id).checked).length;
+      return n === 3 ? 'On' : n ? `${n} of 3 on` : 'Off';
+    },
+    clock: () => [chosen('clock-size-opts'), inSet('clock-size-opts').querySelector('[data-csize="big"].active')
+      && chosen('clock-face-opts') === 'Analog' ? 'Analog' : chosen('clock-opts')].join(' · '),
+    greeting: () => (loadShow().greeting ? inSet('set-greet').value.trim() || 'On' : 'Off'),
+    bar: () => chosen('tabs-opts'),
+    show: () => {
+      const all = inSet('show-opts').children;
+      const n = [...all].filter(b => b.classList.contains('active')).length;
+      return n === all.length ? 'Everything' : `${n} of ${all.length}`;
+    },
+    engine: () => inSet('set-cengine-name').value.trim() || 'None',
+    bangs: () => { const n = inSet('bang-list').querySelectorAll('.preset-row').length; return n ? `${n} of your own` : 'Built-in'; },
+    place: () => (inSet('lock-pos').checked ? 'Locked' : `Snap: ${chosen('snap-opts').toLowerCase()}`),
+    weather: () => (!inSet('wx-on').checked ? 'Off' : chosen('wx-loc-opts') === 'Auto' ? 'On' : chosen('wx-loc-opts')),
+    presets: () => { const n = inSet('preset-list').querySelectorAll('.preset-row').length; return n ? `${n} saved` : ''; },
+    sync: () => onOff('sync-on'),
+    tab: () => inSet('set-tabtitle').value.trim() || inSet('set-favicon').value.trim() || 'Default',
+    keys: () => onOff('keys-on'),
+    css: () => (inSet('set-css').value.trim() ? 'On' : 'None'),
+  };
+  function sumGroups() {
+    for (const el of settingsEl.querySelectorAll('[data-sum]')) el.textContent = SET_SUMS[el.dataset.sum]();
+  }
+  // after the control's own handler has run
+  for (const type of ['click', 'change', 'input']) settingsEl.addEventListener(type, () => setTimeout(sumGroups));
 
   // wipe every home:* key (and the wallpaper) after a confirm, then reload
   document.getElementById('reset-all').addEventListener('click', async () => {
@@ -5992,9 +6137,16 @@ const bgApi = (function background() {
     location.reload();
   });
 
+  let settingsFrom = null; // what had focus when Settings opened
   function setSettings(open) {
+    const was = settingsEl.classList.contains('open');
+    const inside = settingsEl.contains(document.activeElement);
+    if (open && !was) { settingsFrom = document.activeElement; sumGroups(); }
     settingsEl.classList.toggle('open', open);
     settingsBtn.setAttribute('aria-expanded', String(open));
+    if (open && !inside) setTabs.querySelector('[aria-selected="true"]').focus({ preventScroll: true });
+    // a click elsewhere has already moved focus out: leave it there
+    if (!open && inside) returnFocus(settingsFrom, settingsBtn);
   }
   settingsBtn.addEventListener('click', e => {
     e.stopPropagation();
@@ -6010,7 +6162,7 @@ const bgApi = (function background() {
     sel.addEventListener('keydown', e => { if (e.target !== sel) e.stopPropagation(); });
   }
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && settingsEl.classList.contains('open')) setSettings(false);
+    if (e.key === 'Escape' && !e.defaultPrevented && !modalOpen() && settingsEl.classList.contains('open')) setSettings(false);
   });
 
   /* ---------- mod layer (widgets) ---------- */
@@ -6122,7 +6274,6 @@ const bgApi = (function background() {
 
         const toasts = new Set();
         const timers = [];
-        const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
         function pick() {
           return MESSAGES[Math.floor(Math.random() * MESSAGES.length)];
@@ -6142,7 +6293,7 @@ const bgApi = (function background() {
         function spawn(custom) {
           const text = custom || pick();
           msg.textContent = text;
-          if (reduced) return;
+          if (stillness.on) return;
           const t = document.createElement('div');
           t.className = 'vibe-toast';
           t.textContent = '♥ ' + text;
@@ -6163,7 +6314,7 @@ const bgApi = (function background() {
           timers.push(setTimeout(loop, 20000 + Math.random() * 25000));
         }
 
-        card.addEventListener('click', () => spawn());
+        pressable(card, () => spawn());
         timers.push(setTimeout(loop, 6000)); // first one shows up shortly after load
 
         return () => {
@@ -6287,7 +6438,7 @@ const bgApi = (function background() {
         const d = new Date();
         const day = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
         idx = ((day % all().length) + all().length) % all().length;
-        card.addEventListener('click', next);
+        pressable(card, next);
         const onNext = () => next();
         document.addEventListener('home:next-quote', onNext);
         show();
@@ -6308,7 +6459,15 @@ const bgApi = (function background() {
         ta.className = 'wg-notes-edit';
         ta.spellcheck = false;
         ta.placeholder = '# heading\n- bullet\n- [ ] todo';
+        ta.setAttribute('aria-label', 'Notes');
         ta.hidden = true;
+        // the way in without a mouse: shows itself when Tab gets to it
+        const open = document.createElement('button');
+        open.type = 'button';
+        open.className = 'wall-btn wg-notes-open';
+        open.textContent = 'Edit notes';
+        open.addEventListener('click', () => edit());
+        body.appendChild(open);
         body.appendChild(view);
         body.appendChild(ta);
         function render() {
@@ -6316,9 +6475,9 @@ const bgApi = (function background() {
           const todos = [];
           const html = src.split('\n').map((line, li) => {
             let m;
-            if ((m = line.match(/^###\s+(.*)/))) return `<h4>${esc(m[1])}</h4>`;
-            if ((m = line.match(/^##\s+(.*)/))) return `<h3>${esc(m[1])}</h3>`;
-            if ((m = line.match(/^#\s+(.*)/))) return `<h2>${esc(m[1])}</h2>`;
+            if ((m = line.match(/^###\s+(.*)/))) return `<h6>${esc(m[1])}</h6>`;
+            if ((m = line.match(/^##\s+(.*)/))) return `<h5>${esc(m[1])}</h5>`;
+            if ((m = line.match(/^#\s+(.*)/))) return `<h4>${esc(m[1])}</h4>`;
             if ((m = line.match(/^-\s+\[x\]\s+(.*)/i))) { todos.push(li); return `<label class="wg-todo done"><input type="checkbox" checked> ${esc(m[1])}</label>`; }
             if ((m = line.match(/^-\s+\[ \]\s+(.*)/))) { todos.push(li); return `<label class="wg-todo"><input type="checkbox"> ${esc(m[1])}</label>`; }
             if ((m = line.match(/^-\s+(.*)/))) return `<div class="wg-li">•&nbsp;${esc(m[1])}</div>`;
@@ -6333,7 +6492,9 @@ const bgApi = (function background() {
               if (li == null || !lines[li]) return;
               lines[li] = lines[li].replace(/^-\s+\[[ xX]\]/, cb.checked ? '- [x]' : '- [ ]');
               store(KEY, lines.join('\n'));
+              const focused = document.activeElement === cb;
               render();
+              if (focused) view.querySelectorAll('.wg-todo input')[k]?.focus();
             });
           });
         }
@@ -6363,14 +6524,14 @@ const bgApi = (function background() {
         }
         function edit() {
           ta.value = loadStored(KEY) || '';
-          view.hidden = true;
+          view.hidden = open.hidden = true;
           ta.hidden = false;
           ta.focus();
         }
         function done() {
           flush();
           ta.hidden = true;
-          view.hidden = false;
+          view.hidden = open.hidden = false;
           render();
         }
         // ticking a to-do must not bubble up and open the editor (which would
@@ -6394,8 +6555,7 @@ const bgApi = (function background() {
               touched(); // setting .value fires no input event
             }
           }
-          if (e.key === 'Escape') done();
-          if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') done();
+          if (e.key === 'Escape' || ((e.ctrlKey || e.metaKey) && e.key === 'Enter')) { done(); open.focus(); }
         });
         const onStorage = e => { if (e.key === KEY || e.key === null) pull(); };
         const onVisible = () => (document.hidden ? flush() : pull());
@@ -6444,7 +6604,10 @@ const bgApi = (function background() {
           st.endsAt = Date.now() + st.left;
           st.running = true;
           save(st);
-          if (silent !== true) ring();
+          if (silent !== true) {
+            ring();
+            say({ work: 'Pomodoro: back to work', short: 'Pomodoro: short break', long: 'Pomodoro: long break' }[st.mode]);
+          }
           // noticed late (a throttled background tab): the alarm already told you
           if (silent === false && late < POMO_ALARM_LAG) pomoNotify(ended);
           return true;
@@ -6879,22 +7042,32 @@ const bgApi = (function background() {
 
     const head = document.createElement('div');
     head.className = 'mod-card-head';
-    const name = document.createElement('span');
+    const name = document.createElement('h3');
     name.textContent = def.name;
     const rm = document.createElement('button');
     rm.className = 'mod-remove';
     rm.type = 'button';
     rm.textContent = '×';
     rm.title = 'Remove widget';
+    rm.setAttribute('aria-label', `Remove ${def.name}`);
     rm.addEventListener('click', () => removeWidget(id, type));
     const pin = document.createElement('button');
     pin.className = 'mod-pin';
     pin.type = 'button';
     pin.title = 'Pin to the page';
-    pin.setAttribute('aria-label', 'Pin widget to the page');
+    pin.setAttribute('aria-label', `Pin ${def.name} to the page`);
     pin.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 3h6l-1 6 4 4H6l4-4-1-6zM12 13v8" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></svg>';
     pin.addEventListener('click', e => { e.stopPropagation(); togglePin(type); });
     head.appendChild(name);
+    const mv = document.createElement('button');
+    mv.className = 'mod-move';
+    mv.type = 'button';
+    mv.title = 'Move: pick a place, or press the arrow keys (Shift: 1 px)';
+    mv.setAttribute('aria-label', `Move ${def.name}`);
+    mv.setAttribute('aria-haspopup', 'menu');
+    mv.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+    bindMoveButton(mv, card, type);
+    head.appendChild(mv);
     head.appendChild(pin);
     head.appendChild(rm);
     card.appendChild(head);
@@ -6963,16 +7136,33 @@ const bgApi = (function background() {
         if (b.disabled) return;
         addWidget(type);
         modAddMenu.classList.remove('open');
+        modAdd.focus();
       });
       modAddMenu.appendChild(b);
     }
   }
 
-  function setLayer(open) {
+  function showLayer(open) {
+    if (!open && modLayer.contains(document.activeElement)) modTab.focus();
     modLayer.classList.toggle('open', open);
     modTab.setAttribute('aria-expanded', String(open));
+  }
+  let layerAsked = false; // opened by hand although it covers the search box
+  function setLayer(open) {
+    layerAsked = open;
+    showLayer(open);
     store('home:layerOpen', open ? '1' : '0');
   }
+  // zoomed in (or in a small window) the panel would lie over the search box:
+  // there it stays closed until you open it. Your saved choice is untouched.
+  function fitLayer() {
+    const a = modLayer.getBoundingClientRect(), b = searchEl.getBoundingClientRect();
+    const covers = b.width > 0
+      && a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom;
+    if (!covers) layerAsked = false;
+    showLayer(loadStored('home:layerOpen') !== '0' && (!covers || layerAsked));
+  }
+  addEventListener('resize', fitLayer);
 
   modTab.addEventListener('click', () => setLayer(!modLayer.classList.contains('open')));
   modHide.addEventListener('click', () => setLayer(false));
@@ -6993,7 +7183,7 @@ const bgApi = (function background() {
   });
   document.addEventListener('keydown', e => {
     const inField = isTypingTarget(document.activeElement);
-    if ((e.key === 'w' || e.key === 'W') && !inField && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if ((e.key === 'w' || e.key === 'W') && keysOn() && !inField && !modalOpen() && !e.ctrlKey && !e.metaKey && !e.altKey) {
       setLayer(!modLayer.classList.contains('open'));
     }
   });
@@ -7004,7 +7194,7 @@ const bgApi = (function background() {
   saveWidgets(loadWidgets()); // normalize any legacy duplicates
   renderAddMenu();
   renderEmptyHint();
-  setLayer(loadStored('home:layerOpen') !== '0');
+  fitLayer();
 
   /* ---------- widget alerts dock ---------- */
 
@@ -7015,6 +7205,7 @@ const bgApi = (function background() {
   const alertDock = document.createElement('div');
   alertDock.className = 'mod-alerts';
   alertDock.id = 'mod-alerts';
+  alertDock.setAttribute('aria-live', 'polite'); // an alert is read out when it shows
   alertDock.title = 'Drag to move · double-click to reset';
   document.body.appendChild(alertDock);
   function adoptAlert(el) {
@@ -7045,7 +7236,7 @@ const bgApi = (function background() {
   }
   /* ---------- snap grid & alignment guides ----------
      While a pinned widget or the alert stack is dragged, its position snaps
-     to a grid (Settings → Widgets → Snap: off / fine 8px / grid 24px / wide
+     to a grid (Settings → Widgets → Placement → Snap: off / fine 8px / grid 24px / wide
      48px), and — when guides are on — to the page centre and the edges and
      centres of the other pinned things, drawing a guide line for each match.
      Hold Alt while dragging to place freely. (Function declarations only:
@@ -7300,7 +7491,7 @@ const bgApi = (function background() {
   function bindOpts(el, attr, key, def, after) {
     const cur = () => loadStored(key) || def;
     const render = () => {
-      for (const b of el.querySelectorAll(`button[data-${attr}]`)) b.classList.toggle('active', b.dataset[attr] === cur());
+      for (const b of el.querySelectorAll(`button[data-${attr}]`)) markOn(b, b.dataset[attr] === cur());
     };
     el.addEventListener('click', e => {
       const b = e.target.closest(`button[data-${attr}]`);
@@ -7312,8 +7503,8 @@ const bgApi = (function background() {
     render();
   }
   bindOpts(document.getElementById('open-opts'), 'open', 'home:open', 'same');
-  bindOpts(document.getElementById('suggest-opts'), 'suggest', 'home:suggest', 'on', () => closeSuggestions());
-  bindOpts(document.getElementById('history-opts'), 'history', 'home:history', 'on');
+  bindSwitch('suggest-on', 'home:suggest', on => { if (!on) closeSuggestions(); });
+  bindSwitch('history-on', 'home:history', () => {});
 
   /* ---------- recent searches (local only) ---------- */
 
@@ -7350,6 +7541,7 @@ const bgApi = (function background() {
     closeSuggestions();
     historyClear.textContent = 'Cleared ✓';
     historyClear.classList.add('flashed');
+    say('Recent searches cleared');
     setTimeout(() => { historyClear.textContent = 'Clear'; historyClear.classList.remove('flashed'); }, 1400);
   });
 
@@ -7473,7 +7665,7 @@ const bgApi = (function background() {
     for (const li of menu.children) {
       li.setAttribute('aria-selected', li.dataset.id === provider.id ? 'true' : 'false');
     }
-    for (const b of engineOpts.children) b.classList.toggle('active', b.dataset.engine === provider.id);
+    for (const b of engineOpts.children) markOn(b, b.dataset.engine === provider.id);
   }
 
   function setProvider(p, refocus = true) {
@@ -7506,7 +7698,13 @@ const bgApi = (function background() {
 
   let menuIdx = -1;
   function renderMenuActive() {
-    [...menu.children].forEach((li, i) => li.classList.toggle('active', i === menuIdx));
+    [...menu.children].forEach((li, i) => {
+      li.id = `engine-${i}`;
+      li.classList.toggle('active', i === menuIdx);
+    });
+    // focus stays on the button; this tells screen readers which row is current
+    if (isOpen() && menu.children[menuIdx]) btn.setAttribute('aria-activedescendant', `engine-${menuIdx}`);
+    else btn.removeAttribute('aria-activedescendant');
   }
   function open() {
     wrap.classList.add('open');
@@ -7515,7 +7713,11 @@ const bgApi = (function background() {
     menuIdx = allProviders().findIndex(p => p.id === provider.id);
     renderMenuActive();
   }
-  function close() { wrap.classList.remove('open'); btn.setAttribute('aria-expanded', 'false'); }
+  function close() {
+    wrap.classList.remove('open');
+    btn.setAttribute('aria-expanded', 'false');
+    btn.removeAttribute('aria-activedescendant');
+  }
   const isOpen = () => wrap.classList.contains('open');
 
   btn.addEventListener('click', e => { e.stopPropagation(); isOpen() ? close() : open(); });
@@ -7533,7 +7735,7 @@ const bgApi = (function background() {
     } else if (e.key === 'Escape' && isOpen()) {
       e.preventDefault();
       close();
-    }
+    } else if (e.key === 'Tab') close();
   });
   document.addEventListener('click', e => { if (!wrap.contains(e.target)) close(); });
   btn.title = 'Search engine — Alt+↑/↓ in the box switches it';
@@ -7616,7 +7818,6 @@ const bgApi = (function background() {
   ];
   const phEl = document.getElementById('vanish-ph');
   let phIdx = 0, phBusy = false;
-  const phReduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function phApply() {
     phEl.textContent = PLACEHOLDERS[phIdx];
@@ -7652,7 +7853,7 @@ const bgApi = (function background() {
   }
 
   function phTick() {
-    if (input.value === '' && !phBusy) phNext();
+    if (input.value === '' && !phBusy && !stillness.on) phNext();
     setTimeout(phTick, 3500);
   }
 
@@ -7660,7 +7861,7 @@ const bgApi = (function background() {
   input.placeholder = '';
   phApply();
   phEl.style.opacity = '1';
-  if (!phReduced) setTimeout(phTick, 3500);
+  setTimeout(phTick, 3500);
 
   /* ---------- calculator ---------- */
 
@@ -7839,6 +8040,8 @@ const bgApi = (function background() {
   function closeSuggestions() {
     clearTimeout(suggestTimer);
     searchEl.classList.remove('suggest-open');
+    input.setAttribute('aria-expanded', 'false');
+    input.removeAttribute('aria-activedescendant');
     suggestEl.innerHTML = '';
     rows = [];
     active = -1;
@@ -7849,6 +8052,7 @@ const bgApi = (function background() {
     active = rows.findIndex(r => r.pre); // -1 unless a row asks to be preselected
     if (rows.some(r => r.type !== 'head' || r.keep)) {
       searchEl.classList.add('suggest-open');
+      input.setAttribute('aria-expanded', 'true');
       renderSuggestions();
     } else {
       closeSuggestions();
@@ -7882,6 +8086,7 @@ const bgApi = (function background() {
   function cmdNote(text) {
     baseQuery = '';
     show([{ type: 'head', text, keep: true }]);
+    say(text);
     const mine = rows;
     setTimeout(() => { if (rows === mine) closeSuggestions(); }, 1600);
   }
@@ -7906,11 +8111,18 @@ const bgApi = (function background() {
     ['Behind the windows', 'ov-back-opts', undefined, 'overload wallpaper'],
     ['Ruins picture', 'ruins-pic-opts', undefined, 'dots wallpaper'],
     ['Bay colour', 'bay-ink-opts', undefined, 'lighthouse theme'],
-    ['Pointer effects', 'motion-opts', undefined, 'motion'],
-    ['Panels', 'touch-opts', undefined, 'rain snow light shadow react'],
-    ['Weather', 'wx-opts'],
     ['Weather', 'wx-sky-opts', undefined, 'sky'],
     ['Weather', 'wx-units-opts', undefined, 'units temperature'],
+  ];
+
+  // the switches in Settings: [label, input id, extra search terms]
+  const CMD_SWITCHES = [
+    ['Background animation', 'anim-on', 'motion pause stop still animate'],
+    ['Pointer glow', 'motion-on', 'motion effects'],
+    ['Weather and light on panels', 'touch-on', 'rain snow shadow react'],
+    ['Weather in the info bar', 'wx-on', ''],
+    ['Search suggestions', 'suggest-on', 'autocomplete'],
+    ['Recent searches', 'history-on', 'history remember'],
   ];
 
   // { group, label, words (extra search terms), tag, run }
@@ -7929,19 +8141,23 @@ const bgApi = (function background() {
     add('', running ? 'Pause pomodoro' : 'Start pomodoro', pomoCmd('toggle'), '', 'timer focus');
     if (running) add('', 'Skip pomodoro session', pomoCmd('skip'), '', 'timer');
     add('', 'Focus mode (pomodoro)', pomoCmd('focus'), pomo && pomo.focus ? 'on' : 'off', 'timer');
-    add('', 'Toggle widget panel', () => setLayer(!modLayer.classList.contains('open')), 'W');
+    add('', 'Toggle widget panel', () => setLayer(!modLayer.classList.contains('open')), keysOn() ? 'W' : '');
     add('', positionsLocked() ? 'Unlock widget positions' : 'Lock widget positions', () => setPositionLock(!positionsLocked()));
     if (walls.length > 1) add('', 'Next wallpaper', () => showWall((wallShown + 1) % walls.length, true));
     add('', 'Wallpapers…', () => setWallModal(true), '', 'image photo video background');
     if (document.querySelector('.mod-card[data-type="quotes"]')) {
       add('', 'Next quote', () => document.dispatchEvent(new Event('home:next-quote')));
     }
-    add('', 'Help', () => toggleHelp(true), '?', 'shortcuts keys');
+    add('', 'Help', () => toggleHelp(true), keysOn() ? '?' : '', 'shortcuts keys');
 
     for (const [group, id, sel = 'button', words = ''] of CMD_OPTS) {
       for (const b of document.getElementById(id).querySelectorAll(sel)) {
         add(group, b.textContent.trim(), () => b.click(), b.classList.contains('active') ? 'current' : '', words);
       }
+    }
+    for (const [label, id, words] of CMD_SWITCHES) {
+      const cb = document.getElementById(id);
+      add('Switch', label, () => cb.click(), cb.checked ? 'on' : 'off', words + ' toggle turn');
     }
     for (const o of bgSelect.options) {
       add('Background', o.textContent.trim(), () => {
@@ -8267,6 +8483,7 @@ const bgApi = (function background() {
       if (row.type === 'head') {
         const h = document.createElement('div');
         h.className = 'suggest-head';
+        h.setAttribute('role', 'presentation');
         h.textContent = row.text;
         suggestEl.appendChild(h);
         return;
@@ -8274,6 +8491,7 @@ const bgApi = (function background() {
       const item = document.createElement('div');
       item.className = 'suggest-item ' + row.type + '-row';
       item.setAttribute('role', 'option');
+      item.id = `suggest-${i}`;
       item.dataset.i = i;
 
       if (row.type === 'calc') {
@@ -8367,6 +8585,8 @@ const bgApi = (function background() {
       el.classList.toggle('active', on);
       el.setAttribute('aria-selected', on ? 'true' : 'false');
     }
+    if (active >= 0) input.setAttribute('aria-activedescendant', `suggest-${active}`);
+    else input.removeAttribute('aria-activedescendant');
   }
 
   function moveActive(dir) {
@@ -8390,6 +8610,7 @@ const bgApi = (function background() {
       const tag = suggestEl.querySelector('.calc-row .copy-tag');
       if (!tag) return;
       tag.textContent = 'copied ✓';
+      say(`Copied ${calc.value}`);
       tag.classList.add('flashed');
       setTimeout(() => {
         tag.textContent = 'copy';
@@ -8481,14 +8702,15 @@ const bgApi = (function background() {
   document.addEventListener('keydown', e => {
     const inField = isTypingTarget(document.activeElement);
     const inputHidden = document.body.classList.contains('no-input');
-    if (e.key === '/' && document.activeElement !== input && !inField && !inputHidden) {
+    if (modalOpen()) return; // the box is behind it
+    if (e.key === '/' && keysOn() && document.activeElement !== input && !inField && !inputHidden) {
       e.preventDefault();
       input.focus();
     } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && !inputHidden) {
       e.preventDefault();
       input.focus();
       input.select();
-    } else if (e.key === '>' && !inField && !inputHidden && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    } else if (e.key === '>' && keysOn() && !inField && !inputHidden && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault();
       fillCmd('>');
     }
@@ -8596,9 +8818,9 @@ const bgApi = (function background() {
   function renderClockOpts() {
     const c = clockCfg();
     document.getElementById('tray-clock').value = trayClock();
-    for (const b of clockOpts.children) b.classList.toggle('active', (b.dataset.clock === '12') === c.h12);
-    for (const b of document.getElementById('clock-size-opts').children) b.classList.toggle('active', b.dataset.csize === c.size);
-    for (const b of document.getElementById('clock-face-opts').children) b.classList.toggle('active', b.dataset.cface === c.face);
+    for (const b of clockOpts.children) markOn(b, (b.dataset.clock === '12') === c.h12);
+    for (const b of document.getElementById('clock-size-opts').children) markOn(b, b.dataset.csize === c.size);
+    for (const b of document.getElementById('clock-face-opts').children) markOn(b, b.dataset.cface === c.face);
     // the analog face only exists as the big clock; a 12/24h format means nothing on it
     document.getElementById('clock-face-row').hidden = c.size !== 'big';
     document.getElementById('clock-scale-row').hidden = c.size !== 'big';
@@ -8686,7 +8908,7 @@ const bgApi = (function background() {
   // pill variables, the icon is a pixel bitmap drawn in currentColor
   const wxSeg = document.getElementById('wx');
   const wxDot = document.getElementById('wx-dot');
-  const wxOpts = document.getElementById('wx-opts');
+  const wxSwitch = document.getElementById('wx-on');
   const wxLocRow = document.getElementById('wx-loc-row');
   const wxLocOpts = document.getElementById('wx-loc-opts');
   const wxPickBtn = document.getElementById('wx-pick-btn');
@@ -9079,7 +9301,7 @@ const bgApi = (function background() {
   // as phase/theme/show
   function wxRenderOpts() {
     const on = wxOn();
-    for (const b of wxOpts.children) b.classList.toggle('active', (b.dataset.wx === 'on') === on);
+    wxSwitch.checked = on;
     wxLocRow.hidden = !on;
     wxUnitsRow.hidden = !on;
     wxSkyRow.hidden = !on;
@@ -9087,23 +9309,21 @@ const bgApi = (function background() {
     const manual = wxManual();
     wxPickBtn.textContent = manual ? manual.name : 'Pick…';
     for (const b of wxLocOpts.children) {
-      b.classList.toggle('active', manual ? b.dataset.wxloc === 'pick' : b.dataset.wxloc === 'auto');
+      markOn(b, manual ? b.dataset.wxloc === 'pick' : b.dataset.wxloc === 'auto');
     }
     const cond = wxCondKey();
-    for (const b of wxSkyOpts.children) b.classList.toggle('active', b.dataset.wxsky === cond);
+    for (const b of wxSkyOpts.children) markOn(b, b.dataset.wxsky === cond);
     wxTempRow.hidden = !on || cond === 'auto';
     if (cond !== 'auto' && document.activeElement !== wxTempInput) {
       const t = wxManualTempC() ?? (wxCache() ? wxCache().tempC : 10);
       wxTempInput.value = Math.round(wxUnits() === 'f' ? t * 9 / 5 + 32 : t);
     }
     const u = wxUnits();
-    for (const b of wxUnitsOpts.children) b.classList.toggle('active', b.dataset.units === u);
+    for (const b of wxUnitsOpts.children) markOn(b, b.dataset.units === u);
   }
 
-  wxOpts.addEventListener('click', e => {
-    const b = e.target.closest('button[data-wx]');
-    if (!b) return;
-    store('home:wxMode', b.dataset.wx);
+  wxSwitch.addEventListener('change', () => {
+    store('home:wxMode', wxSwitch.checked ? 'on' : 'off');
     wxRenderOpts();
     wxPaintCurrent();
     if (wxOn()) wxRefresh(true);
@@ -9358,7 +9578,7 @@ const bgApi = (function background() {
   }
   (function wireInk() {
     const opts = document.getElementById('ink-opts');
-    const render = () => { for (const b of opts.children) b.classList.toggle('active', b.dataset.ink === inkMode()); };
+    const render = () => { for (const b of opts.children) markOn(b, b.dataset.ink === inkMode()); };
     opts.addEventListener('click', e => {
       const b = e.target.closest('button[data-ink]');
       if (!b) return;
@@ -9802,13 +10022,15 @@ const bgApi = (function background() {
       nm.textContent = def.name;
       const bl = document.createElement('div');
       bl.className = 'wl-blurb';
-      bl.textContent = def.blurb || '';
+      bl.textContent = bl.title = def.blurb || '';
       text.append(nm, bl);
       const pin = document.createElement('button');
       pin.type = 'button';
       pin.className = 'wl-pin' + (pinned[type] ? ' active' : '');
       pin.textContent = pinned[type] ? 'Pinned' : 'Pin';
       pin.title = pinned[type] ? 'Back into the side panel' : 'Put it on the page';
+      pin.dataset.pin = type;
+      pin.setAttribute('aria-label', `${pin.textContent}: ${def.name}`);
       pin.disabled = !on.has(type);
       pin.addEventListener('click', () => togglePin(type));
       const sw = document.createElement('label');
@@ -9863,9 +10085,19 @@ const bgApi = (function background() {
       renderWidgetList();
     });
     document.getElementById('lock-pos').addEventListener('change', e => setPositionLock(e.target.checked));
+    // alerts: the same places as a button, for when dragging isn't an option
+    // (the dock clamps itself once an alert gives it a size)
+    document.getElementById('alert-place').addEventListener('click', e => {
+      e.stopPropagation();
+      openMenuAt(e.currentTarget, PLACES.filter(([, x, y]) => y < 1 || x === 0.5).map(([name, x, y]) => [name, () => {
+        if (y === 1) { try { localStorage.removeItem('home:alertPos'); } catch (err) { } } // the default spot
+        else store('home:alertPos', JSON.stringify({ fx: x, fy: y || 72 / innerHeight, cx: x === 0.5, cy: y === 0.5 }));
+        placeAlertDock();
+      }]), 'Place alerts');
+    });
     const snapOpts = document.getElementById('snap-opts');
     const markSnap = () => snapOpts.querySelectorAll('button').forEach(b =>
-      b.classList.toggle('active', +b.dataset.snap === snapGridSize()));
+      markOn(b, +b.dataset.snap === snapGridSize()));
     snapOpts.addEventListener('click', e => {
       const b = e.target.closest('button[data-snap]');
       if (!b) return;
@@ -9933,7 +10165,7 @@ const bgApi = (function background() {
     const b = card.querySelector('.mod-pin');
     if (!b) return;
     const on = card.classList.contains('mod-float');
-    b.classList.toggle('active', on);
+    markOn(b, on);
     b.title = on ? 'Unpin — back into the side panel' : 'Pin to the page';
   }
   function pinCard(card, x, y) {
@@ -9966,9 +10198,41 @@ const bgApi = (function background() {
     }
     return { x: 24, y: 72 };
   }
+  // places a widget or the alerts can go without dragging: [name, x, y], 0–1
+  const PLACES = [
+    ['Top left', 0, 0], ['Top', 0.5, 0], ['Top right', 1, 0],
+    ['Left', 0, 0.5], ['Center', 0.5, 0.5], ['Right', 1, 0.5],
+    ['Bottom left', 0, 1], ['Bottom', 0.5, 1], ['Bottom right', 1, 1],
+  ];
+  // the button on a pinned widget: a menu of places, and arrow keys to nudge it
+  function bindMoveButton(btn, card, type) {
+    const put = (x, y) => {
+      const p = clampPos(card, x, y);
+      card.style.left = p.x + 'px';
+      card.style.top = p.y + 'px';
+      savePinned(card, type);
+    };
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      const w = innerWidth - card.offsetWidth, h = innerHeight - card.offsetHeight;
+      const spot = (room, f, edge) => (f === 0.5 ? room / 2 : f ? room - edge : edge);
+      openMenuAt(btn, PLACES.map(([name, fx, fy]) => [name, () => put(spot(w, fx, 24), spot(h, fy, 72))]), 'Move widget');
+    });
+    btn.addEventListener('keydown', e => {
+      const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+      if (!d || e.ctrlKey || e.altKey || e.metaKey) return;
+      e.preventDefault();
+      const step = e.shiftKey ? 1 : snapGridSize() || 1;
+      put(parseFloat(card.style.left) + d[0] * step, parseFloat(card.style.top) + d[1] * step);
+    });
+  }
   function togglePin(type) {
     const card = document.querySelector(`.mod-card[data-type="${type}"]`);
     if (!card) return;
+    // the card moves in the page and the list is redrawn: both drop the focus
+    const was = document.activeElement;
+    const again = card.contains(was) ? () => card.querySelector('.mod-pin')
+      : was && was.matches('.wl-pin') ? () => document.querySelector(`.wl-pin[data-pin="${type}"]`) : null;
     if (card.classList.contains('mod-float')) dockCard(card, type);
     else {
       const s = freeSpot(card);
@@ -9980,6 +10244,7 @@ const bgApi = (function background() {
       if (!show.widgets) { show.widgets = true; store('home:show', JSON.stringify(show)); applyShow(show); renderShowOpts(); }
     }
     renderWidgetList();
+    if (again) again()?.focus({ preventScroll: true });
   }
   // keep pinned cards on screen (and in proportion) when the window resizes
   addEventListener('resize', () => {
@@ -9990,7 +10255,7 @@ const bgApi = (function background() {
     const head = card.querySelector('.mod-card-head');
     if (!head) return;
     head.addEventListener('pointerdown', e => {
-      if (e.button !== 0 || e.target.closest('.mod-remove, .mod-pin')) return;
+      if (e.button !== 0 || e.target.closest('.mod-remove, .mod-pin, .mod-move')) return;
       if (positionsLocked()) return; // locked: no dragging, in or out of the panel
       const sx = e.clientX, sy = e.clientY;
       const rect = card.getBoundingClientRect();
@@ -10029,7 +10294,7 @@ const bgApi = (function background() {
       addEventListener('pointerup', up);
     });
     head.addEventListener('dblclick', e => {
-      if (e.target.closest('.mod-remove, .mod-pin') || positionsLocked()) return;
+      if (e.target.closest('.mod-remove, .mod-pin, .mod-move') || positionsLocked()) return;
       if (card.classList.contains('mod-float')) { dockCard(card, type); renderWidgetList(); }
     });
   }
@@ -10086,21 +10351,53 @@ const bgApi = (function background() {
       list.splice(zone === 'after' ? idx + 1 : idx, 0, dragged);
     }
     // a folder emptied by the move disappears
-    saveLinks(links.filter(x => x.kind !== 'folder' || (x.children && x.children.length)));
+    const kept = links.filter(x => x.kind !== 'folder' || (x.children && x.children.length));
+    saveLinks(kept);
     renderLinkList();
     refreshTabStrip(true);
+    // where it ended up
+    for (let i = 0; i < kept.length; i++) {
+      if (kept[i] === dragged) return [i];
+      const c = (kept[i].children || []).indexOf(dragged);
+      if (c >= 0) return [i, c];
+    }
+  }
+  // the same moves without dragging: the row's handle opens a menu of them
+  function linkMoves(path) {
+    const links = loadLinks();
+    const [i, c] = path, inFolder = path.length > 1;
+    const list = inFolder ? links[i].children : links, k = inFolder ? c : i;
+    const at = n => (inFolder ? [i, n] : [n]);
+    const nameOf = l => l.label || (l.url ? hostOf(l.url) : 'Folder');
+    const go = (to, zone) => () => {
+      const now = moveLink(path, to, zone);
+      if (now) document.querySelector(`#link-list [data-path="${now.join('.')}"] > .drag-h`)?.focus();
+    };
+    const up = k > 0 ? go(at(k - 1), 'before') : null;
+    const down = k < list.length - 1 ? go(at(k + 1), 'after') : null;
+    const items = [];
+    if (up) items.push(['Move up', up]);
+    if (down) items.push(['Move down', down]);
+    if (inFolder) items.push([`Take out of “${nameOf(links[i])}”`, go([i], 'after')]);
+    else if (links[i].kind !== 'folder') {
+      links.forEach((l, n) => { if (l.kind === 'folder') items.push([`Put in “${nameOf(l)}”`, go([n], 'into')]); });
+      const near = [i - 1, i + 1].find(n => links[n] && links[n].kind !== 'folder');
+      if (near !== undefined) items.push([`New folder with “${nameOf(links[near])}”`, go([near], 'into')]);
+    }
+    return { items, up, down };
   }
   // one row for a link or a folder (folder children are nested rows)
   function linkRow(l, i, parent) {
     const row = document.createElement('div');
     row.className = 'link-row' + (l.kind === 'folder' ? ' folder' : '') + (parent >= 0 ? ' sub' : '');
     row.draggable = true;
-    const grip = document.createElement('span');
+    const grip = document.createElement('button');
+    grip.type = 'button';
     grip.className = 'drag-h';
     grip.textContent = '⠿';
     grip.title = l.kind === 'folder'
-      ? 'Drag to reorder · drop links onto this folder to add them'
-      : 'Drag to reorder (drop on a row edge) · drop onto the middle of a row to group into a folder';
+      ? 'Drag to reorder · drop links onto this folder to add them · click or press ↑ ↓ to move it'
+      : 'Drag to reorder (drop on a row edge) · drop onto the middle of a row to group into a folder · click or press ↑ ↓ to move it';
     row.appendChild(grip);
     const label = document.createElement('input');
     label.className = 'set-input';
@@ -10117,11 +10414,16 @@ const bgApi = (function background() {
     icon.value = l.icon || '';
     icon.maxLength = 4;
     icon.placeholder = '🌤';
+    const what = l.label || l.url || (l.kind === 'folder' ? 'folder' : `link ${i + 1}`);
+    label.setAttribute('aria-label', l.kind === 'folder' ? 'Folder name' : `Label of ${what}`);
+    url.setAttribute('aria-label', `URL of ${what}`);
+    icon.setAttribute('aria-label', `Icon of ${what}: emoji or letter`);
     const del = document.createElement('button');
     del.type = 'button';
     del.className = 'mod-icon-btn';
     del.textContent = '×';
     del.title = 'Remove';
+    del.setAttribute('aria-label', `Remove ${what}`);
     row.append(label, url, icon, del);
     if (l.kind === 'folder') {
       url.remove(); icon.remove();
@@ -10166,6 +10468,20 @@ const bgApi = (function background() {
     // header drops the link into it; children can be reordered or dragged out
     const path = parent >= 0 ? [parent, i] : [i];
     row.dataset.path = path.join('.');
+    const all = loadLinks(), count = (parent >= 0 ? all[parent].children : all).length;
+    grip.setAttribute('aria-label', `Move ${l.label || l.url || 'folder'}, ${i + 1} of ${count}`);
+    grip.setAttribute('aria-haspopup', 'menu');
+    grip.addEventListener('click', e => {
+      e.stopPropagation(); // or the click would close the menu again
+      const { items } = linkMoves(path);
+      if (items.length) openMenuAt(grip, items, 'Move link');
+    });
+    grip.addEventListener('keydown', e => {
+      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+      e.preventDefault();
+      const m = linkMoves(path), run = e.key === 'ArrowUp' ? m.up : m.down;
+      if (run) run();
+    });
     const zoneOf = e => {
       const r = (l.kind === 'folder' ? label : row).getBoundingClientRect();
       const y = (e.clientY - r.top) / r.height;
@@ -10513,6 +10829,7 @@ const bgApi = (function background() {
 
     // backup
     const flash = (btn, label) => {
+      say(label);
       const prev = btn.textContent;
       btn.textContent = label;
       setTimeout(() => { btn.textContent = prev; }, 1400);
@@ -10555,6 +10872,7 @@ const bgApi = (function background() {
       'home:presets', 'home:notes', 'home:links', 'home:quotesCustom', 'home:pomo', 'home:searches',
       'home:tabCounts', 'home:wallLast', 'home:wx', 'home:imgtheme', 'home:setTab', 'home:layerOpen',
       'home:bangs', 'home:countdowns', 'home:clocks', 'home:habits', 'home:ics', 'home:icsCache', 'home:fx', ...SYNC_STATE,
+      'home:anim', 'home:keys', // how you need the page to work, not how it looks
       'home:customThemes', // your own themes are content: a preset never deletes them
     ]);
     const loadPresets = () => {
@@ -10678,11 +10996,20 @@ const bgApi = (function background() {
     });
   })();
 
+  (function wireKeysSetting() {
+    const cb = document.getElementById('keys-on');
+    const show = () => { cb.checked = keysOn(); document.body.classList.toggle('no-keys', !keysOn()); };
+    cb.addEventListener('change', () => { store('home:keys', cb.checked ? 'on' : 'off'); show(); });
+    show();
+  })();
+
   /* ---------- help overlay ---------- */
 
   function toggleHelp(force) {
     const ov = document.getElementById('help-overlay');
     ov.hidden = force !== undefined ? !force : !ov.hidden;
+    if (ov.hidden) modalClosed(ov);
+    else modalOpened(ov, document.getElementById('help-close'));
   }
   document.getElementById('help-close').addEventListener('click', () => toggleHelp(false));
   document.getElementById('help-overlay').addEventListener('click', e => { if (e.target.id === 'help-overlay') toggleHelp(false); });
@@ -10690,13 +11017,23 @@ const bgApi = (function background() {
   /* ---------- page context menu (Bonjourr-style) ---------- */
 
   const ctxEl = document.getElementById('ctx-menu');
-  function closeCtx() { ctxEl.hidden = true; ctxEl.innerHTML = ''; }
-  function openCtx(x, y, items) {
+  let ctxFrom = null; // what had focus when the menu opened
+  function closeCtx() {
+    const inside = ctxEl.contains(document.activeElement);
+    ctxEl.hidden = true;
     ctxEl.innerHTML = '';
+    if (inside && ctxFrom && ctxFrom !== document.body && ctxFrom.isConnected) ctxFrom.focus({ preventScroll: true });
+  }
+  function openCtx(x, y, items, label = 'Page menu') {
+    if (!ctxEl.contains(document.activeElement)) ctxFrom = document.activeElement;
+    ctxEl.innerHTML = '';
+    ctxEl.setAttribute('aria-label', label);
     for (const [label, fn] of items) {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'ctx-item';
+      b.setAttribute('role', 'menuitem');
+      b.tabIndex = -1;
       b.textContent = label;
       b.addEventListener('click', () => { closeCtx(); fn(); });
       ctxEl.appendChild(b);
@@ -10705,7 +11042,22 @@ const bgApi = (function background() {
     const r = ctxEl.getBoundingClientRect();
     ctxEl.style.left = Math.max(4, Math.min(x, innerWidth - r.width - 8)) + 'px';
     ctxEl.style.top = Math.max(4, Math.min(y, innerHeight - r.height - 8)) + 'px';
+    ctxEl.firstChild.focus({ preventScroll: true });
   }
+  // the same menu, opened under a button
+  function openMenuAt(btn, items, label) {
+    const r = btn.getBoundingClientRect();
+    openCtx(r.left, r.bottom + 4, items, label);
+  }
+  ctxEl.addEventListener('keydown', e => {
+    const all = [...ctxEl.children], i = all.indexOf(document.activeElement);
+    const to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: all.length - 1 }[e.key];
+    if (to !== undefined) all[(to + all.length) % all.length].focus();
+    else if (e.key === 'Escape' || e.key === 'Tab') closeCtx();
+    else return;
+    e.preventDefault();
+    e.stopPropagation(); // Esc closes the menu only, not the panel under it
+  });
   document.addEventListener('contextmenu', e => {
     if (isTypingTarget(e.target)) return; // fields keep the native menu
     const chip = e.target.closest('.tab-chip');
@@ -10732,13 +11084,13 @@ const bgApi = (function background() {
     if (document.querySelector('.mod-card[data-type="quotes"]')) {
       items.push(['Next quote', () => document.dispatchEvent(new Event('home:next-quote'))]);
     }
-    items.push(['Toggle widgets  (W)', () => setLayer(!modLayer.classList.contains('open'))]);
+    items.push([keysOn() ? 'Toggle widgets  (W)' : 'Toggle widgets', () => setLayer(!modLayer.classList.contains('open'))]);
     if (document.querySelector('.mod-card.mod-float, #mod-alerts .mod-alert')) {
       const locked = positionsLocked();
       items.push([locked ? 'Unlock widget positions' : 'Lock widget positions', () => setPositionLock(!locked)]);
     }
     items.push(['Settings', () => setSettings(true)]);
-    items.push(['Help  (?)', () => toggleHelp(true)]);
+    items.push([keysOn() ? 'Help  (?)' : 'Help', () => toggleHelp(true)]);
     openCtx(e.clientX, e.clientY, items);
   });
   document.addEventListener('click', e => { if (!ctxEl.hidden && !ctxEl.contains(e.target)) closeCtx(); });
@@ -10748,7 +11100,7 @@ const bgApi = (function background() {
   document.addEventListener('keydown', e => {
     const inField = isTypingTarget(document.activeElement);
     // "?" alone (as the footer hint says) or Ctrl/Cmd+Shift+?
-    if (e.key === '?' && !inField && !e.altKey) {
+    if (e.key === '?' && (keysOn() || e.ctrlKey || e.metaKey) && !inField && !e.altKey) {
       e.preventDefault();
       toggleHelp();
       return;
@@ -10783,7 +11135,6 @@ const bgApi = (function background() {
   // popover is open, and the whole page moves to that hour: sky, light, weather.
   // Closing the popover, or "now", brings it back.
   const wxDay = (() => {
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const pad = n => String(n).padStart(2, '0');
     let day = null, el = null, raf = 0, last = 0, applied = 0;
     let at = 0, to = 0, live = true; // hour on screen, hour wanted, on "now"
@@ -10868,7 +11219,7 @@ const bgApi = (function background() {
       raf = there ? 0 : requestAnimationFrame(frame);
     }
     function travel() {
-      if (reduced.matches) { at = to; if (live) release(); else apply(); return; }
+      if (stillness.on) { at = to; if (live) release(); else apply(); return; }
       if (raf) return;
       last = performance.now();
       raf = requestAnimationFrame(frame);
@@ -10986,16 +11337,21 @@ const bgApi = (function background() {
   (function wireWxPop() {
     const pop = document.getElementById('wx-pop');
     if (!pop) return;
-    wxSeg.style.cursor = 'pointer';
     wxSeg.addEventListener('click', e => {
       e.stopPropagation();
       if (!pop.hidden) return close();
       pop.hidden = false;
+      wxSeg.setAttribute('aria-expanded', 'true');
       renderWxPop();
       wxDay.open(pop);
       fit();
     });
-    const close = () => { pop.hidden = true; wxDay.close(); };
+    const close = () => {
+      if (pop.contains(document.activeElement)) wxSeg.focus({ preventScroll: true });
+      pop.hidden = true;
+      wxSeg.setAttribute('aria-expanded', 'false');
+      wxDay.close();
+    };
     // on short windows slide it up over the search box instead of off the page
     function fit() {
       pop.style.marginTop = '';
