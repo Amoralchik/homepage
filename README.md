@@ -163,7 +163,7 @@ Append `?phase=morning` / `day` / `evening` / `night` to preview a phase without
   | `!m` | Maps | `!i` | Images | `!tr` | Translate |
   | `!x` | X | | | | |
 
-- **Your own bangs:** add them in **Settings → Search → Your own bangs** with a key, a name and a URL where `{q}` marks the search term, e.g. `!jira` → `https://example.atlassian.net/issues/?jql=text~"{q}"`. A bang with a built-in's key replaces it. Searches with your own bangs never ask for autocomplete, so terms for a private site aren't sent to Google.
+- **Your own bangs:** add them in **Settings → Search → Bangs** with a key, a name and a URL where `{q}` marks the search term, e.g. `!jira` → `https://example.atlassian.net/issues/?jql=text~"{q}"`. A bang with a built-in's key replaces it. Searches with your own bangs never ask for autocomplete, so terms for a private site aren't sent to Google.
 - **Command palette:** type `>` (or press it anywhere on the page) to run a command: `>cyber` switches theme, `>todo buy milk` adds a to-do to Notes, `>pomodoro` starts the timer, `>settings` jumps to a settings tab. `>` alone lists everything.
 - **Recent searches:** kept locally (never synced). Click into the empty box or press <kbd>↓</kbd> to see them; matching ones float to the top with a clock icon. Remove one with <kbd>×</kbd> or <kbd>Shift</kbd>+<kbd>Delete</kbd>.
 - **Autocomplete:** suggestions after two characters, Google-style. Google and DuckDuckGo use their own APIs, the rest fall back to Google's. Requests are debounced, cached and aborted when superseded; offline, typing still works.
@@ -171,7 +171,7 @@ Append `?phase=morning` / `day` / `evening` / `night` to preview a phase without
 - **Instant calculator:** `4+4`, `2^10`, `sqrt(16)`, `15% of 80`, `sin(pi/2)`, `log2(1024)`, `3x4`, `2pi`… A small hand-written parser — nothing is ever `eval`'d.
 - **Conversions:** units (`10 km in mi`, `100 f in c`), currency (`50 usd in eur`, `$20 to £`) and time (`3pm est in cet`, `15:00 in tokyo`, `time in new york`). <kbd>Enter</kbd> copies the result. Exchange rates come from [Frankfurter](https://frankfurter.dev), refreshed at most twice a day; only the rate table is requested, never your amounts.
 - **Tabs & bookmarks** *(extension only)*: matches open tabs (**SWITCH TO TAB**) and bookmarks (**BOOKMARK**), like Chrome's omnibox.
-- **Animated placeholder:** cycles through hint phrases while the box is empty (static under `prefers-reduced-motion`).
+- **Animated placeholder:** cycles through hint phrases while the box is empty (static under **Look → Motion** with the animation off or `prefers-reduced-motion`).
 
 </details>
 
@@ -187,7 +187,7 @@ Append `?phase=morning` / `day` / `evening` / `night` to preview a phase without
 | Evening | 17–21 | dusky orange |
 | Night | 21–06 | starry, with the moon |
 
-The sun (06–21) and moon (21–06) travel left → right, arcing high at mid-phase. Panel, text and accents adapt per phase and blend near boundaries; phases re-evaluate every 30 seconds, so a tab left open rolls over on its own. Freeze a phase in **Settings → Look → Phase**, or preview with `?phase=…` / `CONFIG.forcePhase`.
+The sun (06–21) and moon (21–06) travel left → right, arcing high at mid-phase. Panel, text and accents adapt per phase and blend near boundaries; phases re-evaluate every 30 seconds, so a tab left open rolls over on its own. Freeze a phase in **Settings → Look → Fine-tune → Time of day**, or preview with `?phase=…` / `CONFIG.forcePhase`.
 
 </details>
 
@@ -207,8 +207,8 @@ Pick one in **Settings → Look → Style**. Every theme works with every style.
 | **Editorial** | Newspaper rules, a dateline pill and a ruled greeting in Fraunces |
 | **Paper** | The first Editorial, kept: hairline borders on paper, with a soft halo on focus |
 
-- **Frame:** *Auto*, *White*, *Black* or *Accent* recolours the borders of the search box, panels, widgets and buttons in any style.
-- **Background look:** the canvas follows the style by default: crisp squares (Amochi), round dots (Cloud), chunky pixels at ⅓ resolution (Pixel), ASCII characters with CRT scanlines (Terminal), halftone circles with paper grain (Editorial) or engraved lines with grain (Paper). Weather follows it too. You get falling `| / '` rain in Terminal, line-art clouds in Editorial and hatched fog in Paper. To keep one look whatever the style, set **Background → Look**.
+- **Borders** (**Look → Fine-tune**): *Auto*, *White*, *Black* or *Accent* recolours the borders of the search box, panels, widgets and buttons in any style.
+- **Background look:** the canvas follows the style by default: crisp squares (Amochi), round dots (Cloud), chunky pixels at ⅓ resolution (Pixel), ASCII characters with CRT scanlines (Terminal), halftone circles with paper grain (Editorial) or engraved lines with grain (Paper). Weather follows it too. You get falling `| / '` rain in Terminal, line-art clouds in Editorial and hatched fog in Paper. To keep one look whatever the style, set **Look → Fine-tune → Background drawn as**.
 
 </details>
 
@@ -239,7 +239,7 @@ Pick one in **Settings → Look → Style**. Every theme works with every style.
 Every background is theme- and phase-aware — except the Lamp, which ignores the theme picker like a real lamp would, and Bay, which keeps its time-of-day colours unless you ask for the theme's.
 **Pointer effects:** grids, dots, dither pixels and particles light up around the cursor and clicks send a ripple through the scene (off under **Look → Motion** or with `prefers-reduced-motion`).
 
-**The page is part of the scene:** rain breaks on the search box, pill and widgets, runs down their faces and leaves the space below them dry. Snow piles up on their edges until you click into the search box, move a widget or brush it off with the cursor. The Lamp lights the panels and throws their shadows, and the sun, moon, aurora, meteors, lightning and your cursor catch their edges. Turn it off under **Look → Panels**.
+**The page is part of the scene:** rain breaks on the search box, pill and widgets, runs down their faces and leaves the space below them dry. Snow piles up on their edges until you click into the search box, move a widget or brush it off with the cursor. The Lamp lights the panels and throws their shadows, and the sun, moon, aurora, meteors, lightning and your cursor catch their edges. Turn it off under **Look → Motion**.
 
 </details>
 
@@ -293,9 +293,9 @@ Overflow tucks into a "··· more" chip, favicons come from Chrome's cache, and
 
 <br>
 
-Open the panel with <kbd>W</kbd> (or switch widgets on in **Settings → Widgets**), and press a widget's **pin** to put it on the page — drag its header to move it anywhere (it keeps its place when the window resizes). While you drag a widget or the alert stack, it snaps to a grid and to **guide lines**. The lines mark the page centre (pink) and the edges and centres of your other pinned widgets (blue). Pick the grid in **Settings → Widgets → Snap**: Off, Fine (8px, the default), Grid (24px) or Wide (48px). Untick **Guides** to turn alignment off, or hold <kbd>Alt</kbd> while dragging to place freely. Anything dropped at the page centre stays centred at every window size. Pinned widgets stay when the side panel is closed; unpin, double-click the header or drop it back over the panel to dock it. Happy with the layout? **Lock pinned widgets & alerts in place** (Settings → Widgets, or right-click the page) and stray drags or double-clicks won't move them.
+Open the panel with <kbd>W</kbd> (or switch widgets on in **Settings → Widgets**), and press a widget's **pin** to put it on the page — drag its header to move it anywhere (it keeps its place when the window resizes). While you drag a widget or the alert stack, it snaps to a grid and to **guide lines**. The lines mark the page centre (pink) and the edges and centres of your other pinned widgets (blue). Pick the grid in **Settings → Widgets → Placement and alerts**: Off, Fine (8px, the default), Grid (24px) or Wide (48px). Switch **Alignment guides** off to stop aligning, or hold <kbd>Alt</kbd> while dragging to place freely. Anything dropped at the page centre stays centred at every window size. Pinned widgets stay when the side panel is closed; unpin, double-click the header or drop it back over the panel to dock it. Happy with the layout? **Lock widgets and alerts in place** (Settings → Widgets → Placement and alerts, or right-click the page) and stray drags or double-clicks won't move them.
 
-- **Greeting** — a phase-aware line above the search ("Good evening, Ada"); type your name in **Settings → Layout** and it switches on (toggle it under **Show → Greeting**).
+- **Greeting** — a phase-aware line above the search ("Good evening, Ada"); type your name in **Settings → Layout → Greeting** and it switches on (toggle it under **Layout → Show on the page**).
 - **Quote** — a quote of the day from the built-in set plus your own (`Author, quote` per line, right under the Quote switch in **Settings → Widgets**); click the card or pick "Next quote" in the right-click menu for another.
 - **Notes** — Markdown-lite: `#`/`##`/`###` headings, `-` bullets and `- [ ]`/`- [x]` checkboxes you can tick straight in the card. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+`1`–`5` prefix the current line while editing. Notes save as you type and stay in step across open tabs.
 - **Pomodoro** — work / short / long sessions (durations in settings), an alarm when a session ends, a **focus mode** that hides the noisy chrome, a countdown in the browser tab's title, and it keeps running across closed tabs. In the extension Chrome also **notifies you** when a session ends, even with no Home tab open (switch it off under the Pomodoro widget's settings).
@@ -315,7 +315,7 @@ Open the panel with <kbd>W</kbd> (or switch widgets on in **Settings → Widgets
 
 - **Right-click the page** — add/manage links, next wallpaper, next quote, toggle widgets, settings, help. Right-clicking one of *your* links edits or removes it.
 - **Fonts & custom CSS** — a font picker for the whole page: a curated **Bold** set (Archivo Black, Unbounded, Syne, Anton, Dela Gothic One, Abril Fatface and more, each at its best weight), plus pixel, sans, mono, serif and handwritten families from Google Fonts, your system font, or **any installed font** (Chrome can list them for you). Wide faces are shrunk automatically so labels never get cut. There's also a **Bold text everywhere** switch, an option to keep the pixel font for small labels, and a **Custom CSS** box under **More**.
-- **Custom search engine** (**Search → +Engine**) — any site with a `{q}` URL template joins Google / DuckDuckGo / Perplexity everywhere: the dropdown, <kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd> and providers.
+- **Custom search engine** (**Search → Your own engine**) — any site with a `{q}` URL template joins Google / DuckDuckGo / Perplexity everywhere: the dropdown, <kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd> and providers.
 - **Presets & backup** (**More** tab) — **save your current setup as a named preset** and switch back to it any time (presets leave your notes, links and quotes alone), three starter presets (Midnight, Sunrise, Paper), and a full backup: download / copy every `home:*` key as JSON and import it from a file or pasted text.
 - **Sync** *(extension only, off by default)* — **More → Sync** carries your settings, notes, links and widget data to your other computers through your Chrome profile. Wallpapers, search history and the calendar link stay local. Chrome allows about 100 KB in total. If notes changed on two computers at once, both versions are kept. An unpacked extension needs the same ID on every computer to share data (see [Syncing an unpacked copy](#syncing-an-unpacked-copy)).
 - **Help overlay** — <kbd>?</kbd> lists every shortcut.
@@ -327,9 +327,16 @@ Open the panel with <kbd>W</kbd> (or switch widgets on in **Settings → Widgets
 
 <br>
 
-The gear in the bottom-right opens a tabbed panel — **Look** (UI style, frame colour, theme and custom themes, phase, a background dropdown with its look with only the knobs that matter for it — wallpaper, dot size, blur / brightness, solid colors — motion and font), **Layout** (clock size / face / format / time zone, greeting name, show/hide toggles, quick bar), **Links** (your own quick links with folders and drag-reorder), **Search** (default engine, your own engine, where results open, suggestions, history, bang cheat sheet), **Widgets** (switch each widget on or off, pin it to the page, its settings, and weather) and **More** (presets, backup, browser-tab title & icon, custom CSS, reset).
+The gear in the bottom-right opens a panel with six tabs. Everyday choices are on top; the rest sits in groups that show their current value and open one at a time.
 
-**Show/hide** toggles the clock, greeting, search box, info bar, widgets, planet, stars, hints and the pulsing search border — for a completely minimal (or maximal) layout. **Reset all settings…** (under **More**) wipes everything.
+- **Look** — UI style, theme (and your own themes), background with only the knobs that matter for it. *Fine-tune*: time of day, borders, how the background is drawn. *Font*. *Motion*: animation, pointer glow, weather and light on the panels.
+- **Layout** — *Clock* (size, face, format, scale, time zone), *Greeting*, *Quick bar* (extension only), *Show on the page*.
+- **Links** — your own quick links, with folders and drag-reorder.
+- **Search** — default engine, where results open, suggestions, recent searches. *Your own engine*, *Bangs*.
+- **Widgets** — switch each widget on or off, pin it to the page, its settings. *Placement and alerts*, *Weather*.
+- **More** — *Presets*, *Backup*, *Sync* (extension only), *Browser tab*, *Keyboard*, *Custom CSS*, and reset.
+
+**Show on the page** toggles the clock, greeting, search box, info bar, widgets, planet, stars, hints and the pulsing search border — for a completely minimal (or maximal) layout. **Reset all settings…** (under **More**) wipes everything.
 
 </details>
 
@@ -349,8 +356,14 @@ The gear in the bottom-right opens a tabbed panel — **Look** (UI style, frame 
 | <kbd>Esc</kbd> | Dismiss suggestions / close panels |
 | <kbd>W</kbd> | Toggle the widget layer |
 | <kbd>Alt</kbd>+<kbd>1</kbd>–<kbd>9</kbd> | Open one of the first quick-bar links |
-| <kbd>?</kbd> | Help overlay with every shortcut |
+| <kbd>?</kbd> or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>?</kbd> | Help overlay with every shortcut |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>1</kbd>–<kbd>5</kbd> (in Notes) | Heading / bullet / to-do prefix |
+
+The shortcuts that are a single key (<kbd>/</kbd>, <kbd>></kbd>, <kbd>W</kbd>, <kbd>?</kbd>) can be switched off under **More → Keyboard**, for example if voice typing sets them off.
+
+**Small or zoomed windows:** where the widget panel would lie over the search box it starts closed; <kbd>W</kbd> or the corner button still opens it.
+
+**Without dragging:** a pinned widget has a move button: pick a place from its menu, or press the arrow keys to nudge it by the snap grid (<kbd>Shift</kbd>: 1 px). In **Settings → Links** the handle of each row does the same: click it for *Move up / down* and folder options, or press <kbd>↑</kbd>/<kbd>↓</kbd>. **Settings → Widgets → Placement and alerts → Place alerts…** positions the alerts.
 
 ## Privacy & permissions
 

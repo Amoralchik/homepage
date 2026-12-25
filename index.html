@@ -30,6 +30,7 @@
   <nav class="tab-strip" id="tab-strip" aria-label="Tabs"></nav>
 
   <main class="page">
+    <h1 class="sr-only">Home</h1>
     <div class="center-wrap">
       <div class="top-stack">
         <div class="big-clock" id="big-clock" hidden>
@@ -38,7 +39,7 @@
         </div>
         <div class="greeting" id="greeting" hidden></div>
       </div>
-      <section class="search" id="search">
+      <section class="search" id="search" role="search">
       <input
         id="query"
         type="text"
@@ -47,6 +48,10 @@
         spellcheck="false"
         placeholder="Search the web…"
         aria-label="Search the web"
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded="false"
+        aria-controls="suggest"
       />
 
       <div class="vanish-ph" id="vanish-ph" aria-hidden="true">Search the web…</div>
@@ -54,6 +59,7 @@
       <div class="search-row">
         <div class="provider-wrap" id="provider-wrap">
           <button class="provider-btn" id="provider-btn" type="button"
+                  role="combobox" aria-label="Search engine" aria-controls="menu"
                   aria-haspopup="listbox" aria-expanded="false" title="Search provider">
             <span class="provider-ico" id="provider-ico" aria-hidden="true">G</span>
             <span class="provider-name" id="provider-name">Google</span>
@@ -80,9 +86,9 @@
       <span class="pill-dot" id="clock-dot">·</span>
       <span class="pill-seg" id="date">&nbsp;</span>
       <span class="pill-dot" id="wx-dot" hidden>·</span>
-      <span class="pill-seg" id="wx" hidden></span>
+      <button type="button" class="pill-seg" id="wx" aria-expanded="false" aria-controls="wx-pop" hidden></button>
     </div>
-    <div class="wx-pop" id="wx-pop" hidden></div>
+    <div class="wx-pop" id="wx-pop" role="region" aria-label="Weather details" hidden></div>
     </div>
   </main>
 
@@ -93,7 +99,11 @@
     </svg>
   </button>
 
-  <div class="settings" id="settings" role="dialog" aria-label="Settings">
+  <!-- Settings. Each tab shows its everyday choices; the rest sits in groups
+       (<details>, one open at a time) whose closed row tells the current value.
+       data-sum names the value: see SET_SUMS in app.js -->
+  <div class="settings" id="settings" role="dialog" aria-labelledby="set-title">
+    <h2 class="sr-only" id="set-title">Settings</h2>
     <div class="set-tabs" id="set-tabs" role="tablist" aria-label="Settings sections">
       <button type="button" role="tab" data-tab="look">Look</button>
       <button type="button" role="tab" data-tab="layout">Layout</button>
@@ -105,7 +115,6 @@
 
     <!-- ============ LOOK ============ -->
     <div class="set-pane" data-pane="look" role="tabpanel">
-      <div class="set-sec">Style &amp; colors</div>
       <div class="set-row">
         <span class="set-name">Style</span>
         <div class="phase-opts" id="style-opts" role="group" aria-label="Page style">
@@ -118,34 +127,28 @@
           <button type="button" data-style="desktop" title="A 2017 desktop: flat windows, title bars and a taskbar">Desktop</button>
         </div>
       </div>
-      <div class="set-row">
-        <span class="set-name">Frame</span>
-        <div class="phase-opts" id="frame-opts" role="group" aria-label="Frame color">
-          <button type="button" data-frame="auto" title="Each style's own border colors, from the theme">Auto</button>
-          <button type="button" data-frame="white">White</button>
-          <button type="button" data-frame="black">Black</button>
-          <button type="button" data-frame="accent" title="The theme's accent color">Accent</button>
+      <div class="set-block">
+        <div class="set-row">
+          <span class="set-name">Theme</span>
+          <span class="set-now" id="theme-now"></span>
         </div>
-      </div>
-      <div class="set-row">
-        <span class="set-name">Theme</span>
-        <div class="phase-opts theme-opts" id="theme-opts" role="group" aria-label="Celestial theme">
-          <button type="button" data-theme="amochi" title="The amochi.dev colors: ink, paper and acid lime"><i class="sw" style="--sw:linear-gradient(135deg,#c8ec2c 50%,#0d0d10 50%)"></i>Amochi</button>
-          <button type="button" data-theme="normal" title="Plain white and gray with a blue accent"><i class="sw" style="--sw:linear-gradient(135deg,#f3f6f9 50%,#3b7ddd 50%)"></i>Normal</button>
-          <button type="button" data-theme="classic"><i class="sw" style="--sw:#6c8cff"></i>Classic</button>
-          <button type="button" data-theme="dark"><i class="sw" style="--sw:#3a3a3a"></i>Dark</button>
-          <button type="button" data-theme="bright"><i class="sw" style="--sw:#f2f2f2"></i>Bright</button>
-          <button type="button" data-theme="cyberpunk"><i class="sw" style="--sw:linear-gradient(135deg,#e0189a 50%,#00fff0 50%)"></i>Cyber</button>
-          <button type="button" data-theme="violet"><i class="sw" style="--sw:#9257f0"></i>Violet</button>
-          <button type="button" data-theme="red"><i class="sw" style="--sw:#e05336"></i>Red</button>
-          <button type="button" data-theme="amber"><i class="sw" style="--sw:#f0a830"></i>Amber</button>
-          <button type="button" data-theme="green"><i class="sw" style="--sw:#2fa869"></i>Green</button>
-          <button type="button" data-theme="teal"><i class="sw" style="--sw:#22b3a8"></i>Teal</button>
-          <button type="button" data-theme="blue"><i class="sw" style="--sw:#3f9af0"></i>Blue</button>
-          <button type="button" data-theme="rose"><i class="sw" style="--sw:#e05a94"></i>Rose</button>
-          <button type="button" data-theme="dusk" title="Gray windows and system blue over a sunset"><i class="sw" style="--sw:linear-gradient(135deg,#dc8d62 50%,#1f5fae 50%)"></i>Dusk</button>
-          <button type="button" data-theme="image" title="Colors taken from your wallpaper"><i class="sw sw-img" id="img-sw"></i>Image</button>
-          <button type="button" class="opt-new" id="custom-new" title="Make your own theme from colors you pick">+ New</button>
+        <div class="phase-opts theme-opts" id="theme-opts" role="group" aria-label="Theme">
+          <button type="button" data-theme="amochi" title="The amochi.dev colors: ink, paper and acid lime"><i class="sw" style="--sw:linear-gradient(135deg,#c8ec2c 50%,#0d0d10 50%)"></i><span class="sr-only">Amochi</span></button>
+          <button type="button" data-theme="normal" title="Plain white and gray with a blue accent"><i class="sw" style="--sw:linear-gradient(135deg,#f3f6f9 50%,#3b7ddd 50%)"></i><span class="sr-only">Normal</span></button>
+          <button type="button" data-theme="classic"><i class="sw" style="--sw:#6c8cff"></i><span class="sr-only">Classic</span></button>
+          <button type="button" data-theme="dark"><i class="sw" style="--sw:#3a3a3a"></i><span class="sr-only">Dark</span></button>
+          <button type="button" data-theme="bright"><i class="sw" style="--sw:#f2f2f2"></i><span class="sr-only">Bright</span></button>
+          <button type="button" data-theme="cyberpunk"><i class="sw" style="--sw:linear-gradient(135deg,#e0189a 50%,#00fff0 50%)"></i><span class="sr-only">Cyber</span></button>
+          <button type="button" data-theme="violet"><i class="sw" style="--sw:#9257f0"></i><span class="sr-only">Violet</span></button>
+          <button type="button" data-theme="red"><i class="sw" style="--sw:#e05336"></i><span class="sr-only">Red</span></button>
+          <button type="button" data-theme="amber"><i class="sw" style="--sw:#f0a830"></i><span class="sr-only">Amber</span></button>
+          <button type="button" data-theme="green"><i class="sw" style="--sw:#2fa869"></i><span class="sr-only">Green</span></button>
+          <button type="button" data-theme="teal"><i class="sw" style="--sw:#22b3a8"></i><span class="sr-only">Teal</span></button>
+          <button type="button" data-theme="blue"><i class="sw" style="--sw:#3f9af0"></i><span class="sr-only">Blue</span></button>
+          <button type="button" data-theme="rose"><i class="sw" style="--sw:#e05a94"></i><span class="sr-only">Rose</span></button>
+          <button type="button" data-theme="dusk" title="Gray windows and system blue over a sunset"><i class="sw" style="--sw:linear-gradient(135deg,#dc8d62 50%,#1f5fae 50%)"></i><span class="sr-only">Dusk</span></button>
+          <button type="button" data-theme="image" title="Colors taken from your wallpaper"><i class="sw sw-img" id="img-sw"></i><span class="sr-only">Image</span></button>
+          <button type="button" class="opt-new" id="custom-new" title="Make your own theme from colors you pick" aria-label="New theme">+</button>
         </div>
       </div>
       <!-- custom theme editor: shown while one of your own themes is active -->
@@ -162,7 +165,7 @@
             <label class="cu-cell"><input type="color" class="color-in" data-cu="accent" aria-label="Accent color" /><span>Accent</span></label>
             <label class="cu-cell"><input type="color" class="color-in" data-cu="accent2" aria-label="Second accent color" /><span>Second</span></label>
             <label class="cu-cell"><input type="color" class="color-in" data-cu="sky" aria-label="Background sky color" /><span>Sky</span></label>
-            <label class="cu-cell cu-own-only"><input type="color" class="color-in" data-cu="surface" aria-label="Panel color" /><span>Panels</span></label>
+            <label class="cu-cell cu-own-only"><input type="color" class="color-in" data-cu="surface" aria-label="Panels color" /><span>Panels</span></label>
             <label class="cu-cell cu-own-only"><input type="color" class="color-in" data-cu="text" aria-label="Text color" /><span>Text</span></label>
           </div>
         </div>
@@ -170,22 +173,10 @@
           <span class="set-name"></span>
           <label class="set-check"><input type="checkbox" id="cu-own" /> My own panel &amp; text colors</label>
         </div>
-        <p class="set-note">Accent colors the chrome and the moon, Second the sun and highlights, Sky the background world. With own panel &amp; text colors off, panels follow the time of day.</p>
+        <p class="set-note">Second colors the sun and highlights, Sky the background.</p>
       </div>
-      <div class="set-row">
-        <span class="set-name">Phase</span>
-        <div class="phase-opts" id="phase-opts" role="group" aria-label="Freeze time of day">
-          <button type="button" data-phase="auto">Auto</button>
-          <button type="button" data-phase="morning">Morning</button>
-          <button type="button" data-phase="day">Day</button>
-          <button type="button" data-phase="evening">Evening</button>
-          <button type="button" data-phase="night">Night</button>
-        </div>
-      </div>
-
-      <div class="set-sec">Background</div>
       <label class="set-row">
-        <span class="set-name">Style</span>
+        <span class="set-name">Background</span>
         <select class="set-input" id="bg-select" aria-label="Background style">
           <optgroup label="Sky &amp; light">
             <option value="scene">Scene — planet &amp; sky</option>
@@ -213,19 +204,6 @@
             <option value="halftone-color">Halftone — colour</option>
             <option value="dither">Dither</option>
           </optgroup>
-        </select>
-      </label>
-      <label class="set-row">
-        <span class="set-name">Look</span>
-        <select class="set-input" id="bg-look" aria-label="How the background is drawn">
-          <option value="auto">Match the UI style</option>
-          <option value="amochi">Squares — Amochi</option>
-          <option value="cloud">Round dots — Cloud</option>
-          <option value="pixel">Chunky pixels — Pixel</option>
-          <option value="terminal">ASCII + scanlines — Terminal</option>
-          <option value="editorial">Halftone + grain — Editorial</option>
-          <option value="paper">Engraved lines — Paper</option>
-          <option value="desktop">Tiny pixels — Desktop</option>
         </select>
       </label>
       <div class="set-sub" id="bg-sub">
@@ -258,8 +236,8 @@
           </div>
         </div>
         <div class="set-row" id="dots-row">
-          <span class="set-name">Dots</span>
-          <input type="range" id="dot-size" class="dot-slider" min="8" max="26" step="2" value="14" aria-label="Halftone dot size" />
+          <span class="set-name">Dot size</span>
+          <input type="range" id="dot-size" class="dot-slider" min="8" max="26" step="2" value="14" aria-label="Dot size" />
           <span class="set-val" id="dot-size-val">14</span>
         </div>
         <div class="set-row" id="bg-blur-row" hidden>
@@ -268,8 +246,8 @@
           <span class="set-val" id="bg-blur-val">0</span>
         </div>
         <div class="set-row" id="bg-bright-row" hidden>
-          <span class="set-name">Light</span>
-          <input type="range" id="bg-bright" class="dot-slider" min="50" max="150" step="5" value="100" aria-label="Wallpaper brightness percent" />
+          <span class="set-name">Brightness</span>
+          <input type="range" id="bg-bright" class="dot-slider" min="50" max="150" step="5" value="100" aria-label="Brightness of the wallpaper, percent" />
           <span class="set-val" id="bg-bright-val">100%</span>
         </div>
         <div class="set-row" id="solid-row" hidden>
@@ -280,107 +258,127 @@
           </div>
         </div>
       </div>
-      <div class="set-row">
-        <span class="set-name">Motion</span>
-        <div class="phase-opts" id="motion-opts" role="group" aria-label="Pointer effects">
-          <button type="button" data-motion="on">Pointer glow</button>
-          <button type="button" data-motion="off">Off</button>
-        </div>
-      </div>
-      <div class="set-row">
-        <span class="set-name">Panels</span>
-        <div class="phase-opts" id="touch-opts" role="group" aria-label="Weather and light on panels">
-          <button type="button" data-touch="on" title="Rain, snow and light land on the search box and widgets">Weather &amp; light</button>
-          <button type="button" data-touch="off">Off</button>
-        </div>
-      </div>
 
-      <div class="set-sec">Font</div>
-      <label class="set-row">
-        <span class="set-name">Font</span>
-        <select class="set-input" id="set-font" aria-label="Page font"></select>
-      </label>
-      <div class="set-row" id="font-custom-row" hidden>
-        <span class="set-name">Name</span>
-        <input class="set-input" id="set-font-custom" type="text" list="font-list" maxlength="60" spellcheck="false"
-               autocomplete="off" placeholder="any installed or Google font…" aria-label="Custom font family" />
-        <datalist id="font-list"></datalist>
-        <button type="button" class="wall-btn" id="font-local" hidden title="List the fonts installed on this computer">Installed…</button>
-      </div>
-      <div class="set-row">
-        <span class="set-name"></span>
-        <label class="set-check"><input type="checkbox" id="set-font-pixel" /> Keep the pixel font for small labels</label>
-      </div>
-      <div class="set-row">
-        <span class="set-name"></span>
-        <label class="set-check"><input type="checkbox" id="set-font-bold" /> Bold text everywhere</label>
-      </div>
+      <details class="set-group" name="set-look">
+        <summary><h3>Fine-tune</h3><span data-sum="tune"></span></summary>
+        <div class="set-row">
+          <span class="set-name">Time of day</span>
+          <div class="phase-opts" id="phase-opts" role="group" aria-label="Time of day">
+            <button type="button" data-phase="auto">Auto</button>
+            <button type="button" data-phase="morning">Morning</button>
+            <button type="button" data-phase="day">Day</button>
+            <button type="button" data-phase="evening">Evening</button>
+            <button type="button" data-phase="night">Night</button>
+          </div>
+        </div>
+        <div class="set-row">
+          <span class="set-name">Borders</span>
+          <div class="phase-opts" id="frame-opts" role="group" aria-label="Borders">
+            <button type="button" data-frame="auto" title="Each style's own border colors, from the theme">Auto</button>
+            <button type="button" data-frame="white">White</button>
+            <button type="button" data-frame="black">Black</button>
+            <button type="button" data-frame="accent" title="The theme's accent color">Accent</button>
+          </div>
+        </div>
+        <label class="set-row">
+          <span class="set-name">Background drawn as</span>
+          <select class="set-input" id="bg-look" aria-label="Background drawn as">
+            <option value="auto">Match the UI style</option>
+            <option value="amochi">Squares — Amochi</option>
+            <option value="cloud">Round dots — Cloud</option>
+            <option value="pixel">Chunky pixels — Pixel</option>
+            <option value="terminal">ASCII + scanlines — Terminal</option>
+            <option value="editorial">Halftone + grain — Editorial</option>
+            <option value="paper">Engraved lines — Paper</option>
+            <option value="desktop">Tiny pixels — Desktop</option>
+          </select>
+        </label>
+      </details>
+      <details class="set-group" name="set-look">
+        <summary><h3>Font</h3><span data-sum="font"></span></summary>
+        <label class="set-row">
+          <span class="set-name">Font</span>
+          <select class="set-input" id="set-font" aria-label="Page font"></select>
+        </label>
+        <div class="set-row" id="font-custom-row" hidden>
+          <span class="set-name">Name</span>
+          <input class="set-input" id="set-font-custom" type="text" list="font-list" maxlength="60" spellcheck="false"
+                 autocomplete="off" placeholder="any installed or Google font…" aria-label="Font name" />
+          <datalist id="font-list"></datalist>
+          <button type="button" class="wall-btn" id="font-local" hidden title="List the fonts installed on this computer">Installed…</button>
+        </div>
+        <label class="set-switch"><span>Pixel font for small labels</span><input type="checkbox" id="set-font-pixel" /></label>
+        <label class="set-switch"><span>Bold text everywhere</span><input type="checkbox" id="set-font-bold" /></label>
+      </details>
+      <details class="set-group" name="set-look">
+        <summary><h3>Motion</h3><span data-sum="motion"></span></summary>
+        <label class="set-switch" title="Holds still anyway if your system asks for reduced motion"><span>Animate the background</span><input type="checkbox" id="anim-on" /></label>
+        <label class="set-switch"><span>Glow around the pointer</span><input type="checkbox" id="motion-on" /></label>
+        <label class="set-switch"><span>Weather and light touch the panels</span><input type="checkbox" id="touch-on" /></label>
+      </details>
     </div>
 
     <!-- ============ LAYOUT ============ -->
     <div class="set-pane" data-pane="layout" role="tabpanel" hidden>
-      <div class="set-sec">Clock</div>
-      <div class="set-row">
-        <span class="set-name">Size</span>
-        <div class="phase-opts" id="clock-size-opts" role="group" aria-label="Clock size and place">
-          <button type="button" data-csize="small">Small · in the bar</button>
-          <button type="button" data-csize="big">Big · above search</button>
-        </div>
-      </div>
-      <div class="set-sub" id="clock-sub">
-        <div class="set-row" id="clock-face-row">
-          <span class="set-name">Face</span>
-          <div class="phase-opts" id="clock-face-opts" role="group" aria-label="Clock face">
-            <button type="button" data-cface="digital">Digital</button>
-            <button type="button" data-cface="analog">Analog</button>
+      <details class="set-group" name="set-layout" open>
+        <summary><h3>Clock</h3><span data-sum="clock"></span></summary>
+        <div class="set-row">
+          <span class="set-name">Size</span>
+          <div class="phase-opts" id="clock-size-opts" role="group" aria-label="Clock size and place">
+            <button type="button" data-csize="small" title="In the info bar">Small</button>
+            <button type="button" data-csize="big" title="Above the search box">Big</button>
           </div>
         </div>
-        <div class="set-row" id="clock-fmt-row">
-          <span class="set-name">Format</span>
-          <div class="phase-opts" id="clock-opts" role="group" aria-label="Clock format">
-            <button type="button" data-clock="24">24h</button>
-            <button type="button" data-clock="12">12h</button>
+        <div class="set-sub" id="clock-sub">
+          <div class="set-row" id="clock-face-row">
+            <span class="set-name">Face</span>
+            <div class="phase-opts" id="clock-face-opts" role="group" aria-label="Clock face">
+              <button type="button" data-cface="digital">Digital</button>
+              <button type="button" data-cface="analog">Analog</button>
+            </div>
           </div>
-          <label class="set-check"><input type="checkbox" id="clock-sec" /> Seconds</label>
+          <div class="set-row" id="clock-fmt-row">
+            <span class="set-name">Format</span>
+            <div class="phase-opts" id="clock-opts" role="group" aria-label="Clock format">
+              <button type="button" data-clock="24">24h</button>
+              <button type="button" data-clock="12">12h</button>
+            </div>
+          </div>
+          <label class="set-row" id="tray-row">
+            <span class="set-name">Taskbar</span>
+            <select class="set-input" id="tray-clock" aria-label="Clock in the taskbar">
+              <option value="dmy">Time over date · 24/12/2026</option>
+              <option value="mdy">Time over date · 12/24/2026</option>
+              <option value="ymd">Time over date · 2026-12-24</option>
+              <option value="one">One line · Thu, Dec 24</option>
+            </select>
+          </label>
+          <div class="set-row" id="clock-scale-row">
+            <span class="set-name">Scale</span>
+            <input type="range" id="clock-scale" class="dot-slider" min="60" max="220" step="10" value="100" aria-label="Scale of the big clock, percent" />
+            <span class="set-val" id="clock-scale-val">100%</span>
+          </div>
         </div>
-        <label class="set-row" id="tray-row">
-          <span class="set-name">Taskbar</span>
-          <select class="set-input" id="tray-clock" aria-label="Clock in the taskbar">
-            <option value="dmy">Time over date · 24/12/2026</option>
-            <option value="mdy">Time over date · 12/24/2026</option>
-            <option value="ymd">Time over date · 2026-12-24</option>
-            <option value="one">One line · Thu, Dec 24</option>
-          </select>
+        <label class="set-switch"><span>Show seconds</span><input type="checkbox" id="clock-sec" /></label>
+        <label class="set-switch"><span>Show another time zone</span><input type="checkbox" id="tz-on" /></label>
+        <div class="set-row" id="tz-row" hidden>
+          <select class="set-input" id="tz-select" aria-label="Clock time zone"></select>
+        </div>
+      </details>
+      <details class="set-group" name="set-layout">
+        <summary><h3>Greeting</h3><span data-sum="greeting"></span></summary>
+        <label class="set-row">
+          <span class="set-name">Your name</span>
+          <input class="set-input" id="set-greet" type="text" maxlength="24" spellcheck="false"
+                 autocomplete="off" placeholder="greet me by name…" aria-label="Your name, for the greeting" />
         </label>
-        <div class="set-row" id="clock-scale-row">
-          <span class="set-name">Scale</span>
-          <input type="range" id="clock-scale" class="dot-slider" min="60" max="220" step="10" value="100" aria-label="Big clock size, percent" />
-          <span class="set-val" id="clock-scale-val">100%</span>
-        </div>
-      </div>
-      <div class="set-row">
-        <span class="set-name">Zone</span>
-        <label class="set-check"><input type="checkbox" id="tz-on" /> Show another time zone</label>
-      </div>
-      <div class="set-row" id="tz-row" hidden>
-        <span class="set-name"></span>
-        <select class="set-input" id="tz-select" aria-label="Clock time zone"></select>
-      </div>
-
-      <div class="set-sec">Greeting</div>
-      <label class="set-row">
-        <span class="set-name">Name</span>
-        <input class="set-input" id="set-greet" type="text" maxlength="24" spellcheck="false"
-               autocomplete="off" placeholder="greet me by name…" aria-label="Greeting name" />
-      </label>
-      <div class="set-sub">
         <div class="set-row">
           <span class="set-name">Size</span>
           <input type="range" id="greet-scale" class="dot-slider" min="80" max="260" step="10" value="100" aria-label="Greeting size, percent" />
           <span class="set-val" id="greet-scale-val">100%</span>
         </div>
         <div class="set-row">
-          <span class="set-name">Color</span>
+          <span class="set-name">Text color</span>
           <div class="phase-opts" id="ink-opts" role="group" aria-label="Clock and greeting color">
             <button type="button" data-ink="auto" title="Light or dark, whichever reads best on what's behind">Auto</button>
             <button type="button" data-ink="light">Light</button>
@@ -389,33 +387,35 @@
             <button type="button" data-ink="theme" title="The theme's own text color (as before)">Theme</button>
           </div>
         </div>
-      </div>
-      <p class="set-note">Color applies to the big clock and the greeting.</p>
-
-      <div class="set-sec">Show</div>
-      <div class="phase-opts" id="show-opts" role="group" aria-label="Show or hide elements">
-        <button type="button" data-show="clock">Clock</button>
-        <button type="button" data-show="greeting">Greeting</button>
-        <button type="button" data-show="input">Search</button>
-        <button type="button" data-show="time">Info bar</button>
-        <button type="button" data-show="widgets">Widgets</button>
-        <button type="button" data-show="celestial">Planet</button>
-        <button type="button" data-show="stars">Stars</button>
-        <button type="button" data-show="help">Hints</button>
-        <button type="button" data-show="pulse">Pulse</button>
-      </div>
-
-      <div class="set-sec">Quick bar</div>
-      <div class="set-row" id="tabs-row">
-        <span class="set-name">Shows</span>
-        <div class="phase-opts" id="tabs-opts" role="group" aria-label="Quick bar on top">
-          <button type="button" data-tabs="off">Off</button>
-          <button type="button" data-tabs="top">Most used</button>
-          <button type="button" data-tabs="recent">Recent</button>
-          <button type="button" data-tabs="bookmarks">Bookmarks</button>
-          <button type="button" data-tabs="custom">My links</button>
+        <p class="set-note">The big clock uses this color too.</p>
+      </details>
+      <details class="set-group" name="set-layout">
+        <summary><h3>Quick bar</h3><span data-sum="bar"></span></summary>
+        <div class="set-row" id="tabs-row">
+          <span class="set-name">Shows</span>
+          <div class="phase-opts" id="tabs-opts" role="group" aria-label="Quick bar on top">
+            <button type="button" data-tabs="off">Off</button>
+            <button type="button" data-tabs="top">Most used</button>
+            <button type="button" data-tabs="recent">Recent</button>
+            <button type="button" data-tabs="bookmarks">Bookmarks</button>
+            <button type="button" data-tabs="custom">My links</button>
+          </div>
         </div>
-      </div>
+      </details>
+      <details class="set-group" name="set-layout">
+        <summary><h3>Show on the page</h3><span data-sum="show"></span></summary>
+        <div class="phase-opts check-opts" id="show-opts" role="group" aria-label="Show or hide elements">
+          <button type="button" data-show="clock">Clock</button>
+          <button type="button" data-show="greeting">Greeting</button>
+          <button type="button" data-show="input">Search</button>
+          <button type="button" data-show="time">Info bar</button>
+          <button type="button" data-show="widgets">Widgets</button>
+          <button type="button" data-show="celestial">Planet</button>
+          <button type="button" data-show="stars">Stars</button>
+          <button type="button" data-show="help">Shortcut hints</button>
+          <button type="button" data-show="pulse">Search box pulse</button>
+        </div>
+      </details>
     </div>
 
     <!-- ============ LINKS ============ -->
@@ -426,68 +426,61 @@
         <input class="set-input link-icon-in" id="link-icon" type="text" maxlength="4" placeholder="🌤" aria-label="Icon: emoji or letter" />
         <button type="button" class="wall-btn" id="link-add">Add</button>
       </div>
-      <p class="set-note">Drag a row onto another’s top or bottom edge to reorder, onto its middle to group into a folder ·
-        <span class="key">Alt</span>+<span class="key">1</span>–<span class="key">9</span> opens the first links ·
-        right-click a chip in the top bar to edit or remove it. Shown when Layout → Quick bar is “My links”.</p>
       <div class="link-list" id="link-list"></div>
+      <p class="set-note">Drag a link by its handle to reorder it, or drop it on another to make a folder. Clicking the handle offers the same moves.
+        Links show up when Layout → Quick bar is set to “My links”.</p>
     </div>
 
     <!-- ============ SEARCH ============ -->
     <div class="set-pane" data-pane="search" role="tabpanel" hidden>
       <div class="set-row">
-        <span class="set-name">Engine</span>
-        <div class="phase-opts" id="engine-opts" role="group" aria-label="Default search engine"></div>
+        <span class="set-name">Search with</span>
+        <div class="phase-opts" id="engine-opts" role="group" aria-label="Search with: default engine"></div>
       </div>
       <div class="set-row">
-        <span class="set-name">Open</span>
-        <div class="phase-opts" id="open-opts" role="group" aria-label="Where results open">
+        <span class="set-name">Open in</span>
+        <div class="phase-opts" id="open-opts" role="group" aria-label="Open in">
           <button type="button" data-open="same">This tab</button>
           <button type="button" data-open="new">New tab</button>
         </div>
       </div>
-      <div class="set-row">
-        <span class="set-name">Suggest</span>
-        <div class="phase-opts" id="suggest-opts" role="group" aria-label="Autocomplete suggestions">
-          <button type="button" data-suggest="on">On</button>
-          <button type="button" data-suggest="off">Off</button>
+      <label class="set-switch"><span>Suggestions while typing</span><input type="checkbox" id="suggest-on" /></label>
+      <div class="set-switch">
+        <label for="history-on">Remember recent searches</label>
+        <button type="button" class="wall-btn" id="history-clear" aria-label="Clear recent searches">Clear</button>
+        <input type="checkbox" id="history-on" />
+      </div>
+      <details class="set-group" name="set-search">
+        <summary><h3>Your own engine</h3><span data-sum="engine"></span></summary>
+        <div class="set-row">
+          <input class="set-input" id="set-cengine-name" type="text" maxlength="20" spellcheck="false"
+                 autocomplete="off" placeholder="name" aria-label="Custom search engine name" style="flex:0.6" />
+          <input class="set-input" id="set-cengine-url" type="text" maxlength="300" spellcheck="false"
+                 autocomplete="off" placeholder="https://…/?q={q}" aria-label="Custom search engine URL template" />
         </div>
-      </div>
-      <div class="set-row">
-        <span class="set-name">History</span>
-        <div class="phase-opts" id="history-opts" role="group" aria-label="Recent searches">
-          <button type="button" data-history="on">On</button>
-          <button type="button" data-history="off">Off</button>
-          <button type="button" class="opt-action" id="history-clear">Clear</button>
+        <p class="set-note">Put <code>{q}</code> where the query goes (appended at the end when omitted). Clear both fields to remove it.</p>
+      </details>
+      <details class="set-group" name="set-search">
+        <summary><h3>Bangs</h3><span data-sum="bangs"></span></summary>
+        <div class="set-row">
+          <input class="set-input" id="bang-key" type="text" maxlength="17" spellcheck="false"
+                 autocomplete="off" placeholder="!key" aria-label="Bang key" />
+          <input class="set-input" id="bang-name" type="text" maxlength="24" spellcheck="false"
+                 autocomplete="off" placeholder="name (optional)" aria-label="Bang name" />
         </div>
-      </div>
-      <div class="set-sec">Your own engine</div>
-      <div class="set-row">
-        <input class="set-input" id="set-cengine-name" type="text" maxlength="20" spellcheck="false"
-               autocomplete="off" placeholder="name" aria-label="Custom search engine name" style="flex:0.6" />
-        <input class="set-input" id="set-cengine-url" type="text" maxlength="300" spellcheck="false"
-               autocomplete="off" placeholder="https://…/?q={q}" aria-label="Custom search engine URL template" />
-      </div>
-      <p class="set-note">Put <code>{q}</code> where the query goes (appended at the end when omitted). Clear both fields to remove it.</p>
-      <div class="set-sec">Your own bangs</div>
-      <div class="set-row">
-        <input class="set-input" id="bang-key" type="text" maxlength="17" spellcheck="false"
-               autocomplete="off" placeholder="!key" aria-label="Bang key" />
-        <input class="set-input" id="bang-name" type="text" maxlength="24" spellcheck="false"
-               autocomplete="off" placeholder="name (optional)" aria-label="Bang name" />
-      </div>
-      <div class="set-row">
-        <input class="set-input" id="bang-url" type="text" maxlength="300" spellcheck="false"
-               autocomplete="off" placeholder="https://…/search?q={q}" aria-label="Bang URL template" />
-        <button type="button" class="wall-btn" id="bang-add">Save</button>
-      </div>
-      <p class="set-note" id="bang-msg" role="status"></p>
-      <div class="preset-list" id="bang-list"></div>
-      <div class="set-bangs" id="set-bangs"></div>
+        <div class="set-row">
+          <input class="set-input" id="bang-url" type="text" maxlength="300" spellcheck="false"
+                 autocomplete="off" placeholder="https://…/search?q={q}" aria-label="Bang URL template" />
+          <button type="button" class="wall-btn" id="bang-add">Save</button>
+        </div>
+        <p class="set-note" id="bang-msg" role="status"></p>
+        <div class="preset-list" id="bang-list"></div>
+        <div class="set-bangs" id="set-bangs"></div>
+      </details>
     </div>
 
     <!-- ============ WIDGETS ============ -->
     <div class="set-pane" data-pane="widgets" role="tabpanel" hidden>
-      <div class="set-sec">Widgets</div>
       <div id="widget-list"></div>
       <!-- per-widget settings: moved under their widget by app.js -->
       <div class="wl-set" data-for="quotes">
@@ -502,160 +495,155 @@
         </div>
         <label class="set-check" style="margin-top:10px"><input type="checkbox" id="pomo-notify" /> Notify me when a session ends</label>
       </div>
-      <p class="set-note"><b>Pin</b> puts a widget on the page — drag its header to move it anywhere; it stays put when the
-        side panel (<span class="key">W</span>) is closed. Widget alerts can be dragged too; lock both below once they’re where you want them.</p>
-      <div class="set-row">
-        <span class="set-name">Reset</span>
+      <details class="set-group" name="set-widgets">
+        <summary><h3>Placement and alerts</h3><span data-sum="place"></span></summary>
+        <div class="set-row">
+          <span class="set-name">Snap to grid</span>
+          <div class="phase-opts" id="snap-opts" role="group" aria-label="Snap to grid while dragging">
+            <button type="button" data-snap="0" title="No grid — place to the pixel">Off</button>
+            <button type="button" data-snap="8" title="8px grid">Fine</button>
+            <button type="button" data-snap="24" title="24px grid, shown while dragging">Grid</button>
+            <button type="button" data-snap="48" title="48px grid, shown while dragging">Wide</button>
+          </div>
+        </div>
+        <label class="set-switch" title="Hold Alt while dragging to place freely"><span>Alignment guides while dragging</span><input type="checkbox" id="snap-guides" /></label>
+        <label class="set-switch"><span>Lock widgets and alerts in place</span><input type="checkbox" id="lock-pos" /></label>
         <div class="wall-actions">
           <button type="button" class="wall-btn" id="widget-reset" title="Put every pinned widget back into the side panel">Unpin all widgets</button>
+          <button type="button" class="wall-btn" id="alert-place" aria-haspopup="menu" title="Choose where widget alerts show up">Place alerts…</button>
           <button type="button" class="wall-btn" id="alert-reset" title="Move widget alerts back to the bottom center">Reset alert position</button>
         </div>
-      </div>
-      <div class="set-row">
-        <span class="set-name">Snap</span>
-        <div class="phase-opts" id="snap-opts" role="group" aria-label="Snap grid while dragging">
-          <button type="button" data-snap="0" title="No grid — place to the pixel">Off</button>
-          <button type="button" data-snap="8" title="8px grid">Fine</button>
-          <button type="button" data-snap="24" title="24px grid, shown while dragging">Grid</button>
-          <button type="button" data-snap="48" title="48px grid, shown while dragging">Wide</button>
+        <p class="set-note"><b>Pin</b> puts a widget on the page; drag its header to move it.</p>
+      </details>
+      <details class="set-group" name="set-widgets">
+        <summary><h3>Weather</h3><span data-sum="weather"></span></summary>
+        <label class="set-switch"><span>Show weather in the info bar</span><input type="checkbox" id="wx-on" /></label>
+        <div class="set-row" id="wx-loc-row">
+          <span class="set-name">Place</span>
+          <div class="phase-opts" id="wx-loc-opts" role="group" aria-label="Weather location">
+            <button type="button" data-wxloc="auto">Auto</button>
+            <button type="button" data-wxloc="pick" id="wx-pick-btn">Pick…</button>
+          </div>
         </div>
-      </div>
-      <div class="set-row">
-        <span class="set-name">Guides</span>
-        <label class="set-check"><input type="checkbox" id="snap-guides" /> Align to the page centre &amp; other widgets</label>
-      </div>
-      <p class="set-note">While dragging, guide lines show what a widget or the alert stack lines up with — pink for the
-        page centre. Hold <span class="key">Alt</span> to place freely.</p>
-      <div class="set-row">
-        <span class="set-name">Lock</span>
-        <label class="set-check"><input type="checkbox" id="lock-pos" /> Lock pinned widgets &amp; alerts in place</label>
-      </div>
-
-      <div class="set-sec">Weather · in the info bar</div>
-      <div class="set-row">
-        <span class="set-name">Wx</span>
-        <div class="phase-opts" id="wx-opts" role="group" aria-label="Weather">
-          <button type="button" data-wx="on">On</button>
-          <button type="button" data-wx="off">Off</button>
+        <div class="set-row" id="wx-city-row" hidden>
+          <span class="set-name">City</span>
+          <input class="set-input" id="wx-city-input" type="text" maxlength="40" spellcheck="false"
+                 autocomplete="off" placeholder="search city…" aria-label="Weather city search" />
         </div>
-      </div>
-      <div class="set-row" id="wx-loc-row">
-        <span class="set-name">Place</span>
-        <div class="phase-opts" id="wx-loc-opts" role="group" aria-label="Weather location">
-          <button type="button" data-wxloc="auto">Auto</button>
-          <button type="button" data-wxloc="pick" id="wx-pick-btn">Pick…</button>
+        <div class="wx-results" id="wx-city-results" hidden></div>
+        <div class="set-row" id="wx-sky-row">
+          <span class="set-name">Conditions</span>
+          <div class="phase-opts" id="wx-sky-opts" role="group" aria-label="Conditions">
+            <button type="button" data-wxsky="auto">Auto</button>
+            <button type="button" data-wxsky="clear">Clear</button>
+            <button type="button" data-wxsky="clouds">Clouds</button>
+            <button type="button" data-wxsky="rain">Rain</button>
+            <button type="button" data-wxsky="snow">Snow</button>
+            <button type="button" data-wxsky="storm">Storm</button>
+            <button type="button" data-wxsky="fog">Fog</button>
+          </div>
         </div>
-      </div>
-      <div class="set-row" id="wx-city-row" hidden>
-        <span class="set-name">City</span>
-        <input class="set-input" id="wx-city-input" type="text" maxlength="40" spellcheck="false"
-               autocomplete="off" placeholder="search city…" aria-label="Weather city search" />
-      </div>
-      <div class="wx-results" id="wx-city-results" hidden></div>
-      <div class="set-row" id="wx-sky-row">
-        <span class="set-name">Sky</span>
-        <div class="phase-opts" id="wx-sky-opts" role="group" aria-label="Weather conditions">
-          <button type="button" data-wxsky="auto">Auto</button>
-          <button type="button" data-wxsky="clear">Clear</button>
-          <button type="button" data-wxsky="clouds">Clouds</button>
-          <button type="button" data-wxsky="rain">Rain</button>
-          <button type="button" data-wxsky="snow">Snow</button>
-          <button type="button" data-wxsky="storm">Storm</button>
-          <button type="button" data-wxsky="fog">Fog</button>
+        <div class="set-row" id="wx-temp-row" hidden>
+          <span class="set-name">Temperature</span>
+          <input class="set-input" id="wx-temp-input" type="number" step="any" inputmode="decimal"
+                 aria-label="Temperature to show" />
         </div>
-      </div>
-      <div class="set-row" id="wx-temp-row" hidden>
-        <span class="set-name">Temp</span>
-        <input class="set-input" id="wx-temp-input" type="number" step="any" inputmode="decimal"
-               aria-label="Pinned temperature" />
-      </div>
-      <div class="set-row" id="wx-units-row">
-        <span class="set-name">Units</span>
-        <div class="phase-opts" id="wx-units-opts" role="group" aria-label="Temperature units">
-          <button type="button" data-units="c">°C</button>
-          <button type="button" data-units="f">°F</button>
+        <div class="set-row" id="wx-units-row">
+          <span class="set-name">Units</span>
+          <div class="phase-opts" id="wx-units-opts" role="group" aria-label="Temperature units">
+            <button type="button" data-units="c">°C</button>
+            <button type="button" data-units="f">°F</button>
+          </div>
         </div>
-      </div>
-      <p class="set-note">Click the weather in the info bar for feels-like, humidity, wind, sun times and the next hours.</p>
+      </details>
     </div>
 
     <!-- ============ MORE ============ -->
     <div class="set-pane" data-pane="more" role="tabpanel" hidden>
-      <div class="set-sec">Presets</div>
-      <div class="set-row">
-        <input class="set-input" id="preset-name" type="text" maxlength="32" spellcheck="false"
-               autocomplete="off" placeholder="name this setup…" aria-label="Preset name" />
-        <button type="button" class="wall-btn" id="preset-save">Save current</button>
-      </div>
-      <div class="preset-list" id="preset-list"></div>
-      <div class="set-row" style="margin-top:10px">
-        <span class="set-name">Starter</span>
-        <div class="phase-opts" id="profile-opts" role="group" aria-label="Built-in presets">
-          <button type="button" data-profile="midnight">Midnight</button>
-          <button type="button" data-profile="sunrise">Sunrise</button>
-          <button type="button" data-profile="paper">Paper</button>
-          <button type="button" data-profile="ruins" title="An old temple printed in ember dots">Ruins at night</button>
-          <button type="button" data-profile="bay" title="A lighthouse that follows your clock and weather">Lighthouse bay</button>
-          <button type="button" data-profile="logon" title="A lonely desktop at sunset">Desktop at dusk</button>
-          <button type="button" data-profile="overload" title="The same desktop with far too much open. Fast motion">Overload</button>
+      <details class="set-group" name="set-more" open>
+        <summary><h3>Presets</h3><span data-sum="presets"></span></summary>
+        <div class="set-row">
+          <input class="set-input" id="preset-name" type="text" maxlength="32" spellcheck="false"
+                 autocomplete="off" placeholder="name this setup…" aria-label="Preset name" />
+          <button type="button" class="wall-btn" id="preset-save">Save current</button>
         </div>
-      </div>
-      <p class="set-note">A preset remembers how the page looks and behaves — not your notes, links or quotes.</p>
-
-      <div class="set-sec">Backup</div>
-      <div class="wall-actions">
-        <button type="button" class="wall-btn" id="data-download">Download file</button>
-        <button type="button" class="wall-btn" id="data-copy">Copy JSON</button>
-        <button type="button" class="wall-btn" id="data-import-file">Import file…</button>
-        <input type="file" id="data-import-input" accept="application/json,.json" hidden />
-      </div>
-      <details>
-        <summary>Paste JSON instead</summary>
-        <textarea class="set-input set-css" id="data-import-ta" rows="4" spellcheck="false"
-                  placeholder="paste exported JSON here" aria-label="Settings to import"></textarea>
-        <div class="wall-actions" style="margin-top:8px">
-          <button type="button" class="wall-btn" id="data-import">Apply &amp; reload</button>
+        <div class="preset-list" id="preset-list"></div>
+        <div class="set-row" style="margin-top:10px">
+          <span class="set-name">Ready-made</span>
+          <div class="phase-opts" id="profile-opts" role="group" aria-label="Built-in presets">
+            <button type="button" data-profile="midnight">Midnight</button>
+            <button type="button" data-profile="sunrise">Sunrise</button>
+            <button type="button" data-profile="paper">Paper</button>
+            <button type="button" data-profile="ruins" title="An old temple printed in ember dots">Ruins at night</button>
+            <button type="button" data-profile="bay" title="A lighthouse that follows your clock and weather">Lighthouse bay</button>
+            <button type="button" data-profile="logon" title="A lonely desktop at sunset">Desktop at dusk</button>
+            <button type="button" data-profile="overload" title="The same desktop with far too much open. Fast motion">Overload</button>
+          </div>
         </div>
+        <p class="set-note">Presets leave your notes, links and quotes alone.</p>
       </details>
-      <p class="set-note">The backup includes your notes, links and name — treat the file like a password.</p>
-
-      <div id="sync-sec" hidden>
-        <div class="set-sec">Sync</div>
-        <label class="set-check"><input type="checkbox" id="sync-on" /> Sync settings through my Chrome profile</label>
+      <details class="set-group" name="set-more">
+        <summary><h3>Backup</h3></summary>
+        <div class="wall-actions">
+          <button type="button" class="wall-btn" id="data-download">Download file</button>
+          <button type="button" class="wall-btn" id="data-copy">Copy JSON</button>
+          <button type="button" class="wall-btn" id="data-import-file">Import file…</button>
+          <input type="file" id="data-import-input" accept="application/json,.json" hidden />
+        </div>
+        <details>
+          <summary>Paste JSON instead</summary>
+          <textarea class="set-input set-css" id="data-import-ta" rows="4" spellcheck="false"
+                    placeholder="paste exported JSON here" aria-label="Settings to import"></textarea>
+          <div class="wall-actions" style="margin-top:8px">
+            <button type="button" class="wall-btn" id="data-import">Apply &amp; reload</button>
+          </div>
+        </details>
+        <p class="set-note">The backup includes your notes, links and name — treat the file like a password.</p>
+      </details>
+      <details class="set-group" name="set-more" id="sync-sec" hidden>
+        <summary><h3>Sync</h3><span data-sum="sync"></span></summary>
+        <label class="set-switch"><span>Sync through my Chrome profile</span><input type="checkbox" id="sync-on" /></label>
         <p class="set-note" id="sync-status" role="status"></p>
         <div class="wall-actions" id="sync-choice" hidden>
           <button type="button" class="wall-btn" id="sync-use">Use the synced setup</button>
           <button type="button" class="wall-btn" id="sync-replace">Replace it with this one</button>
         </div>
-        <p class="set-note">Includes your settings, notes, links and widgets. Wallpapers, search history and the calendar link stay on this computer. Chrome must be signed in with sync on.</p>
+        <p class="set-note">Wallpapers, search history and the calendar link stay on this computer. Chrome must be signed in with sync on.</p>
         <button type="button" class="wall-btn" id="sync-wipe" style="margin-top:8px" hidden>Delete the synced copy…</button>
-      </div>
-
-      <div class="set-sec">Browser tab</div>
-      <label class="set-row">
-        <span class="set-name">Title</span>
-        <input class="set-input" id="set-tabtitle" type="text" maxlength="80" spellcheck="false"
-               autocomplete="off" placeholder="Home — {time}" aria-label="Tab title, {time} is the clock" />
-      </label>
-      <label class="set-row">
-        <span class="set-name">Icon</span>
-        <input class="set-input" id="set-favicon" type="text" maxlength="8" spellcheck="false"
-               autocomplete="off" placeholder="an emoji, e.g. 🌤" aria-label="Favicon emoji" />
-      </label>
-
-      <div class="set-sec">Custom CSS</div>
-      <textarea class="set-input set-css" id="set-css" rows="4" spellcheck="false"
-                placeholder="/* e.g. .pill { letter-spacing: 0.2em } */" aria-label="Custom CSS"></textarea>
-
-      <div class="set-sec">Reset</div>
-      <button type="button" class="wall-btn" id="reset-all">Reset all settings…</button>
+      </details>
+      <details class="set-group" name="set-more">
+        <summary><h3>Browser tab</h3><span data-sum="tab"></span></summary>
+        <label class="set-row">
+          <span class="set-name">Title</span>
+          <input class="set-input" id="set-tabtitle" type="text" maxlength="80" spellcheck="false"
+                 autocomplete="off" placeholder="Home — {time}" aria-label="Tab title, {time} is the clock" />
+        </label>
+        <label class="set-row">
+          <span class="set-name">Icon</span>
+          <input class="set-input" id="set-favicon" type="text" maxlength="8" spellcheck="false"
+                 autocomplete="off" placeholder="an emoji, e.g. 🌤" aria-label="Favicon emoji" />
+        </label>
+      </details>
+      <details class="set-group" name="set-more">
+        <summary><h3>Keyboard</h3><span data-sum="keys"></span></summary>
+        <label class="set-switch"><span>Single-key shortcuts</span><input type="checkbox" id="keys-on" /></label>
+        <p class="set-note"><span class="key">/</span> <span class="key">&gt;</span> <span class="key">W</span> <span class="key">?</span>
+          work on their own. Turn them off if voice typing or stray presses set them off;
+          <span class="key">Ctrl K</span> still focuses search and <span class="key">Ctrl Shift ?</span> still opens help.</p>
+      </details>
+      <details class="set-group" name="set-more">
+        <summary><h3>Custom CSS</h3><span data-sum="css"></span></summary>
+        <textarea class="set-input set-css" id="set-css" rows="4" spellcheck="false"
+                  placeholder="/* e.g. .pill { letter-spacing: 0.2em } */" aria-label="Custom CSS"></textarea>
+      </details>
+      <button type="button" class="wall-btn set-reset" id="reset-all">Reset all settings…</button>
     </div>
   </div>
 
   <div class="wall-modal" id="wall-modal" aria-hidden="true">
-    <div class="wall-box" role="dialog" aria-label="Wallpapers">
+    <div class="wall-box" role="dialog" aria-modal="true" aria-label="Wallpapers">
       <header class="wall-head">
-        <span class="wall-title">WALLPAPERS</span>
+        <h2 class="wall-title">WALLPAPERS</h2>
         <button type="button" class="mod-icon-btn" id="wall-close" aria-label="Close">×</button>
       </header>
       <div class="wall-drop" id="wall-drop">
@@ -663,7 +651,7 @@
         <span>or pick below · saved locally, never uploaded</span>
       </div>
       <div class="wall-strip" id="wall-strip" hidden></div>
-      <div class="wall-count" id="wall-count"></div>
+      <div class="wall-count" id="wall-count" role="status"></div>
       <div class="wall-sched" id="wall-sched" hidden>
         <div class="wall-sched-row">
           <span class="wall-sched-name">Change</span>
@@ -685,7 +673,7 @@
         </div>
       </div>
       <div class="wall-url-row">
-        <input type="text" id="wall-url" placeholder="paste image or video URL…" spellcheck="false" autocomplete="off" />
+        <input type="text" id="wall-url" aria-label="Image or video URL" placeholder="paste image or video URL…" spellcheck="false" autocomplete="off" />
         <button type="button" class="wall-btn" id="wall-url-load">Load</button>
       </div>
       <div class="wall-actions-row">
@@ -697,7 +685,7 @@
   </div>
 
   <footer class="hint">
-    <span class="key">/</span> focus &nbsp;·&nbsp; <span class="key">Enter</span> search &nbsp;·&nbsp; <span class="key">Ctrl Enter</span> new tab &nbsp;·&nbsp; <span class="key">!yt</span> bangs &nbsp;·&nbsp; <span class="key">&gt;</span> commands &nbsp;·&nbsp; <span class="key">W</span> widgets &nbsp;·&nbsp; <span class="key">?</span> help
+    <span class="k1"><span class="key">/</span> focus &nbsp;·&nbsp; </span><span class="key">Enter</span> search &nbsp;·&nbsp; <span class="key">Ctrl Enter</span> new tab &nbsp;·&nbsp; <span class="key">!yt</span> bangs &nbsp;·&nbsp; <span class="key">&gt;</span> commands<span class="k1"> &nbsp;·&nbsp; <span class="key">W</span> widgets &nbsp;·&nbsp; <span class="key">?</span> help</span>
   </footer>
 
   <button class="mod-tab" id="mod-tab" type="button" aria-label="Toggle widget layer" aria-expanded="false">
@@ -711,7 +699,7 @@
 
   <aside class="mod-layer" id="mod-layer" aria-label="Widget layer">
     <header class="mod-head">
-      <span class="mod-title">WIDGETS</span>
+      <h2 class="mod-title">WIDGETS</h2>
       <div class="mod-head-actions">
         <button class="mod-icon-btn" id="mod-add" type="button" title="Add widget" aria-label="Add widget">+</button>
         <button class="mod-icon-btn" id="mod-hide" type="button" title="Hide layer" aria-label="Hide layer">×</button>
@@ -750,9 +738,9 @@
   </dialog>
 
   <div class="help-overlay" id="help-overlay" hidden>
-    <div class="help-box" role="dialog" aria-label="Help and shortcuts">
+    <div class="help-box" role="dialog" aria-modal="true" aria-label="Help and shortcuts">
       <header class="wall-head">
-        <span class="wall-title">HELP</span>
+        <h2 class="wall-title">HELP</h2>
         <button type="button" class="mod-icon-btn" id="help-close" aria-label="Close help">×</button>
       </header>
       <div class="help-grid">
@@ -765,7 +753,7 @@
         <div class="h-row"><span><span class="key">↑</span> <span class="key">↓</span> <span class="key">Enter</span> <span class="key">Esc</span></span><span>walk suggestions</span></div>
         <div class="h-row"><span><span class="key">Shift Del</span> on a recent</span><span>remove it</span></div>
         <div class="h-row"><span><span class="key">W</span></span><span>toggle the widget layer</span></div>
-        <div class="h-row"><span>drag a widget header</span><span>pin it anywhere on the page</span></div>
+        <div class="h-row"><span>drag a widget header, or pin it and use its move button</span><span>put it anywhere on the page</span></div>
         <div class="h-row"><span><span class="key">Alt 1</span>–<span class="key">9</span></span><span>open a quick link</span></div>
         <div class="h-row"><span>right-click the page</span><span>links · wallpaper · quote · widgets</span></div>
         <div class="h-row"><span>click weather in the pill</span><span>details popover</span></div>
@@ -776,6 +764,9 @@
       <p class="set-note">Everything lives on your machine: settings in localStorage, wallpapers in IndexedDB. No accounts, no telemetry.</p>
     </div>
   </div>
+
+  <!-- short messages for screen readers (say() in app.js) -->
+  <div class="sr-only" id="sr-say" role="status"></div>
 
   <div class="ctx-menu" id="ctx-menu" hidden role="menu"></div>
 
