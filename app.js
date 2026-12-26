@@ -14,11 +14,12 @@ const CONFIG = {
    after amochi.dev), 'cloud' (the original rounded glass + Silkscreen),
    'pixel' (pixel-art UI: notched pixel borders, stepped motion, pixel fonts),
    'terminal' (a TUI, after opencode), 'editorial' (serif, newspaper rules)
-   'paper' (the first editorial: serif in boxed hairline panels) or 'desktop'
-   (a flat 2017 desktop: title bars, a black taskbar, a clock in the tray).
+   'paper' (the first editorial: serif in boxed hairline panels), 'desktop'
+   (a flat 2017 desktop: title bars, a black taskbar, a clock in the tray) or
+   'blood' (frameless slabs and rough-edged ink stamps, after blood-lang.org).
    Applied here, before anything renders, so the first paint has the right look. */
 
-const STYLES = ['amochi', 'cloud', 'pixel', 'terminal', 'editorial', 'paper', 'desktop'];
+const STYLES = ['amochi', 'cloud', 'pixel', 'terminal', 'editorial', 'paper', 'desktop', 'blood'];
 const DEFAULT_STYLE = 'amochi';
 function activeStyle() {
   let v = null;
@@ -342,6 +343,20 @@ const THEMES = {
     moonRamp: ['#5d6474', '#8d94a3', '#c5c9d1', '#f2efe9'],
     sunRamp: ['#c2573a', '#e07a4c', '#f3a56c', '#ffe0b8'],
     glow: [226, 160, 128],
+  },
+  /* blood: the blood-lang.org look. Near-black paper at any hour, white type and
+     one red ink; the clock only warms the horizon a little */
+  blood: {
+    hue: 118, sat: 0.25, lum: 0.95,
+    skies: {
+      morning: ['#0f0e0e', '#24161a', '#30181d', '#d62a43'],
+      day: ['#121111', '#20191a', '#341a1f', '#dc1f3a'],
+      evening: ['#0b0a0a', '#2b0e14', '#32141a', '#dc1f3a'],
+      night: ['#080808', '#0f0b0c', '#2a1015', '#c81c35'],
+    },
+    moonRamp: ['#3d0710', '#7d1122', '#dc1f3a', '#ffb9bf'],
+    sunRamp: ['#5c0c1a', '#a81730', '#e8324c', '#ffdcd9'],
+    glow: [220, 31, 58],
   },
   /* image: rebuilt from the wallpaper's own colors by setImageTheme(); these
      classic-like values only show until a wallpaper has been sampled */
@@ -684,7 +699,8 @@ const bgApi = (function background() {
        glyph  — ASCII characters, with scanlines (Terminal)
        ink    — halftone circles, with paper grain (Editorial)
        dash   — engraved hairline dashes, with paper grain (Paper)
-     Desktop uses the squares too, at the size of a stuck pixel. */
+     Desktop uses the squares too, at the size of a stuck pixel, and Blood a
+     finer halftone, like a stipple print. */
   const BG_STYLES = {
     amochi:    { mark: 'square', pitch: 12, size: 6 },
     cloud:     { mark: 'blob', pitch: 14, size: 8 },
@@ -693,6 +709,7 @@ const bgApi = (function background() {
     editorial: { mark: 'ink', pitch: 12, size: 10, post: 'grain', grain: 0.07 },
     paper:     { mark: 'dash', pitch: 12, size: 10, post: 'grain', grain: 0.1 },
     desktop:   { mark: 'square', pitch: 12, size: 2 },
+    blood:     { mark: 'ink', pitch: 9, size: 7, post: 'grain', grain: 0.05 },
   };
   // Settings → Look → Fine-tune can pin one of these regardless of the UI
   // style ('home:bgLook'); unset / 'auto' follows the style
@@ -1245,6 +1262,7 @@ const bgApi = (function background() {
       case 'dither': return drawDither();
       case 'ruins': return drawRuins(t);
       case 'bay': return drawBay(t);
+      case 'blood': return drawBlood(t);
       case 'photo': return drawPhoto(t);
       case 'solid': return drawSolid(t);
       case 'dusk': return drawDusk(t, dt);
@@ -1820,6 +1838,22 @@ const bgApi = (function background() {
         g.fillStyle = on ? P.accent : P.line; g.fillRect(8, 29, w - 16, 1);
         ovFrame(g, w, h, P.mute, 1);
         g.strokeStyle = P.line; g.strokeRect(3.5, 3.5, w - 7, h - 7);
+      },
+    },
+    blood: { // a slab with no frame; the front one's name is stamped
+      font: OV_JB, mono: OV_JB, bar: 30,
+      frame(g, w, h, title, on, P) {
+        g.font = `700 11px ${P.mono}`;
+        const s = title.toUpperCase(), tw = Math.min(g.measureText(s).width, w - 32);
+        if (on) {
+          g.fillStyle = P.bar;
+          g.beginPath(); // a stamp's edges are never straight
+          for (let i = 0; i <= 12; i++) g.lineTo(8 + (tw + 12) * i / 12, 7 + (i * 5 % 3) * 0.6);
+          for (let i = 12; i >= 0; i--) g.lineTo(8 + (tw + 12) * i / 12, 24 - (i * 7 % 3) * 0.6);
+          g.fill();
+        }
+        ovText(g, s, 14, 20, 11, on ? P.barFg : P.dim, tw, { w: 700, mono: true });
+        if (!on) { g.fillStyle = P.line; g.fillRect(0, h - 1, w, 1); }
       },
     },
   };
@@ -3172,6 +3206,40 @@ const bgApi = (function background() {
     ctx.drawImage(b.c, 0, 0, cols * cell / rs, rows * cell / rs);
   }
 
+  /* blood — masses of liquid circling the search box in the dark, simulated and printed in three
+     tones by blood.js. It leans towards the cursor and a click splashes it. */
+  const BLOOD_CELL = 1.5; // CSS px per pixel; larger on very wide screens
+  let bloodInk = 'blood'; // 'blood': always red · 'theme': the theme's glow
+  function bloodColor() {
+    if (bloodInk !== 'theme') return Blood.INK;
+    const glow = (THEMES[themeKey] || THEMES.classic).glow, lift = 240 / Math.max(...glow, 1);
+    return glow.map(c => Math.min(255, Math.round(c * lift)));
+  }
+  function drawBlood(t) {
+    const rs = renderScale();
+    const cell = Math.max(1, Math.round(BLOOD_CELL * rs), Math.ceil(canvas.width / 1300));
+    const cols = Math.ceil(canvas.width / cell), rows = Math.ceil(canvas.height / cell);
+    if (!cols || !rows) return;
+    let b = modeState.blood;
+    if (!b || b.c.width !== cols || b.c.height !== rows) {
+      const c = document.createElement('canvas');
+      c.width = cols; c.height = rows;
+      const g = c.getContext('2d'), img = g.createImageData(cols, rows);
+      b = modeState.blood = { c, g, img, px: new Uint32Array(img.data.buffer), art: Blood.create(), at: -1e9 };
+    }
+    b.k = rs / cell; // CSS px to picture pixels
+    if (reduced || t - b.at >= 30 || t < b.at) {
+      b.at = t;
+      b.art.paint(b.px, cols, rows, {
+        t, ink: bloodColor(), light: pal.light, dust: pal.sparklesOn !== false, still: reduced,
+        pull: { x: pointer.x * b.k, y: pointer.y * b.k, k: pointer.k },
+      });
+      b.g.putImageData(b.img, 0, 0);
+    }
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(b.c, 0, 0, cols / b.k, rows / b.k);
+  }
+
   // plain halftone tints dots with the theme; the colour one keeps the photo's
   const isHalftone = () => bgMode === 'halftone' || bgMode === 'halftone-color';
 
@@ -3787,6 +3855,9 @@ const bgApi = (function background() {
       if (orb && k > 0.1) L.push({ x: orb.x * W, y: orb.y * H * Bay.HORIZON, c: s.sun ? pal.sunGlow : th.glow, k, reach: far });
       const lamp = modeState.bay && modeState.bay.art.lamp(), on = Math.max(1 - s.day * 1.3, wx.fog, wx.storm);
       if (lamp && on > 0.05) L.push({ x: lamp.x * W, y: lamp.y * H, c: [255, 226, 160], k: 0.7 * on, reach: Math.min(W, H) * 0.45, near: true });
+    } else if (bgMode === 'blood' && modeState.blood) {
+      const c = modeState.blood.art.core();
+      L.push({ x: c.x * W, y: c.y * H, c: bloodColor(), k: 0.5, reach: Math.min(W, H) * 0.6, near: true });
     } else if (bgMode === 'noise') {
       L.push({ x: W * (0.5 + 0.18 * Math.sin(t / 17000)), y: H * (0.42 + 0.08 * Math.cos(t / 13000)), c: pal.gridBright, k: 0.35, reach: far * 0.5, near: true });
     }
@@ -4187,6 +4258,7 @@ const bgApi = (function background() {
     ripple(x, y) {
       if (reduced || !pointer.enabled) return;
       ripples.push({ x, y, t0: performance.now() });
+      if (bgMode === 'blood' && modeState.blood) modeState.blood.art.splash(x * modeState.blood.k, y * modeState.blood.k);
       if (ripples.length > 4) ripples.shift();
     },
     // the search box is focused: lamp warms up a touch
@@ -4202,6 +4274,8 @@ const bgApi = (function background() {
     setRuinsPic(v) { ruinsPic = v; if (reduced) draw(0); },
     // Bay's colours: 'day' or 'theme'
     setBayInk(v) { bayInk = v; if (modeState.bay) modeState.bay.at = -1e9; if (reduced) draw(0); },
+    // Blood's colour: 'blood' or 'theme'
+    setBloodInk(v) { bloodInk = v; if (modeState.blood) modeState.blood.at = -1e9; if (reduced) draw(0); },
     // the Overload warning was accepted: let its windows open
     setOverload(ok) { overloadOk = !!ok; if (reduced) draw(0); },
     setFocus(on) {
@@ -4678,7 +4752,7 @@ const bgApi = (function background() {
 
   // background style
   const bgSelect = document.getElementById('bg-select');
-  const VALID_BGS = ['scene', 'aurora', 'grid', 'lamp', 'noise', 'particles', 'retro', 'shooting', 'grain', 'halftone', 'halftone-color', 'dither', 'photo', 'solid', 'dusk', 'overload', 'ruins', 'bay'];
+  const VALID_BGS = ['scene', 'aurora', 'grid', 'lamp', 'noise', 'particles', 'retro', 'shooting', 'grain', 'halftone', 'halftone-color', 'dither', 'photo', 'solid', 'dusk', 'overload', 'ruins', 'bay', 'blood'];
   const WALL_BGS = ['halftone', 'halftone-color', 'dither', 'photo']; // modes that draw the wallpaper
   // Overload can sit on the wallpaper too (Background → Behind)
   const ovBackdrop = () => (loadStored('home:ovBack') === 'photo' ? 'photo' : 'dusk');
@@ -4727,6 +4801,17 @@ const bgApi = (function background() {
     renderBgOpts();
   });
   bgApi.setBayInk(bayInk());
+  // Blood is red unless told to take the theme's colour
+  const bloodInkOpts = document.getElementById('blood-ink-opts');
+  const bloodInk = () => (loadStored('home:bloodInk') === 'theme' ? 'theme' : 'blood');
+  bloodInkOpts.addEventListener('click', e => {
+    const b = e.target.closest('button[data-ink]');
+    if (!b) return;
+    store('home:bloodInk', b.dataset.ink);
+    bgApi.setBloodInk(b.dataset.ink);
+    renderBgOpts();
+  });
+  bgApi.setBloodInk(bloodInk());
   function renderBgOpts() {
     const cur = currentBg();
     bgSelect.value = cur;
@@ -4741,6 +4826,8 @@ const bgApi = (function background() {
     for (const b of ruinsPicOpts.children) markOn(b, b.dataset.pic === ruinsPicture());
     document.getElementById('bay-ink-row').hidden = cur !== 'bay';
     for (const b of bayInkOpts.children) markOn(b, b.dataset.ink === bayInk());
+    document.getElementById('blood-ink-row').hidden = cur !== 'blood';
+    for (const b of bloodInkOpts.children) markOn(b, b.dataset.ink === bloodInk());
     document.getElementById('bg-blur-row').hidden = !wallKnobs;
     document.getElementById('bg-bright-row').hidden = !wallKnobs;
   }
@@ -8111,6 +8198,7 @@ const bgApi = (function background() {
     ['Behind the windows', 'ov-back-opts', undefined, 'overload wallpaper'],
     ['Ruins picture', 'ruins-pic-opts', undefined, 'dots wallpaper'],
     ['Bay colour', 'bay-ink-opts', undefined, 'lighthouse theme'],
+    ['Blood colour', 'blood-ink-opts', undefined, 'liquid fluid theme'],
     ['Weather', 'wx-sky-opts', undefined, 'sky'],
     ['Weather', 'wx-units-opts', undefined, 'units temperature'],
   ];
@@ -10981,6 +11069,10 @@ const bgApi = (function background() {
         'home:theme': 'red', 'home:phase': 'night', 'home:bg': 'ruins', 'home:ruinsPic': 'ruins', 'home:bgLook': 'auto',
       },
       bay: { 'home:theme': 'classic', 'home:phase': 'auto', 'home:bg': 'bay', 'home:bayInk': 'day', 'home:bgLook': 'auto' },
+      blood: {
+        'home:style': 'blood', 'home:styleV': '2', 'home:theme': 'blood', 'home:phase': 'auto',
+        'home:bg': 'blood', 'home:bloodInk': 'blood', 'home:bgLook': 'auto', 'home:frame': 'auto',
+      },
       logon: {
         'home:style': 'desktop', 'home:styleV': '2', 'home:theme': 'dusk', 'home:phase': 'evening',
         'home:bg': 'dusk', 'home:bgLook': 'auto', 'home:frame': 'auto',

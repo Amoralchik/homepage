@@ -19,8 +19,8 @@
 ## Highlights
 
 - **A sky that keeps time** — morning, day, evening and night palettes blend with the local clock; the pixel sun and moon arc across the screen.
-- **7 UI styles** — Amochi (the default, after [amochi.dev](https://amochi.dev)), Cloud, Pixel, Terminal, Editorial, Paper and Desktop. Each one restyles the page and redraws the sky in its own look: squares, round dots, chunky pixels, ASCII, halftone or engraved lines.
-- **18 backgrounds × 15 themes** — Scene, Aurora, Retro, Lamp, Dither, Halftone (mono or colour), Particles, Solid and more, every one theme- and phase-aware — plus **your own colour themes** and your own **photos and videos** with blur / brightness controls.
+- **8 UI styles** — Amochi (the default, after [amochi.dev](https://amochi.dev)), Cloud, Pixel, Terminal, Editorial, Paper, Desktop and Blood (after [blood-lang.org](https://blood-lang.org)). Each one restyles the page and redraws the sky in its own look: squares, round dots, chunky pixels, ASCII, halftone or engraved lines.
+- **19 backgrounds × 16 themes** — Scene, Aurora, Retro, Lamp, Dither, Halftone (mono or colour), Particles, Solid and more, every one theme- and phase-aware — plus **your own colour themes** and your own **photos and videos** with blur / brightness controls.
 - **An omnibox, not just a box** — autocomplete, bangs (`!yt`, `!gh`, …), recent searches, URL detection, an instant calculator, and your open tabs and bookmarks — bring your own engine with a `{q}` URL template.
 - **Live weather** — temperature in the pill (click it for the day hour by hour, feels-like, humidity, wind, sun times and the week) and rain, snow, fog or storms drawn into the scenery, via [Open-Meteo](https://open-meteo.com) with no API key.
 - **Widgets that work** — a greeting that knows your name, a quote of the day, Markdown-lite notes and to-dos, a pomodoro timer with focus mode and a tab-title countdown — pin any widget to the page and drag it wherever you like, snapping to a grid and to guide lines for the page centre and other widgets.
@@ -192,7 +192,7 @@ The sun (06–21) and moon (21–06) travel left → right, arcing high at mid-p
 </details>
 
 <details>
-<summary><b>UI styles</b> — Amochi, Cloud, Pixel, Terminal, Editorial, Paper</summary>
+<summary><b>UI styles</b> — Amochi, Cloud, Pixel, Terminal, Editorial, Paper, Desktop, Blood</summary>
 
 <br>
 
@@ -206,14 +206,16 @@ Pick one in **Settings → Look → Style**. Every theme works with every style.
 | **Terminal** | A TUI: left-bar slabs, a block cursor, mono type and a two-tone pixel clock |
 | **Editorial** | Newspaper rules, a dateline pill and a ruled greeting in Fraunces |
 | **Paper** | The first Editorial, kept: hairline borders on paper, with a soft halo on focus |
+| **Desktop** | A 2017 desktop: flat windows with title bars, a black taskbar and a tray clock |
+| **Blood** | After [blood-lang.org](https://blood-lang.org): frameless slabs, mono type, rough-edged ink stamps and a big clock like a worn wordmark |
 
 - **Borders** (**Look → Fine-tune**): *Auto*, *White*, *Black* or *Accent* recolours the borders of the search box, panels, widgets and buttons in any style.
-- **Background look:** the canvas follows the style by default: crisp squares (Amochi), round dots (Cloud), chunky pixels at ⅓ resolution (Pixel), ASCII characters with CRT scanlines (Terminal), halftone circles with paper grain (Editorial) or engraved lines with grain (Paper). Weather follows it too. You get falling `| / '` rain in Terminal, line-art clouds in Editorial and hatched fog in Paper. To keep one look whatever the style, set **Look → Fine-tune → Background drawn as**.
+- **Background look:** the canvas follows the style by default: crisp squares (Amochi), round dots (Cloud), chunky pixels at ⅓ resolution (Pixel), ASCII characters with CRT scanlines (Terminal), halftone circles with paper grain (Editorial) engraved lines with grain (Paper) or a fine stipple (Blood). Weather follows it too. You get falling `| / '` rain in Terminal, line-art clouds in Editorial and hatched fog in Paper. To keep one look whatever the style, set **Look → Fine-tune → Background drawn as**.
 
 </details>
 
 <details>
-<summary><b>Backgrounds</b> — 17 styles</summary>
+<summary><b>Backgrounds</b> — 19 styles</summary>
 
 <br>
 
@@ -234,9 +236,10 @@ Pick one in **Settings → Look → Style**. Every theme works with every style.
 | **Photo** | Your wallpaper as-is — image or muted looping video — with a slow drift and a phase-tinted veil |
 | **Ruins** | An old temple in the woods, printed in dots of one theme-coloured ink. *Picture → My wallpaper* prints your own image the same way |
 | **Bay** | A lighthouse over the water in five colours that move from dawn to night. Your live weather brings its clouds, rain, snow, fog and storms. *Colour → Theme* tints it |
+| **Blood** | Liquid circling the search box, merging and pulling apart, simulated live and printed in three tones, in honour of the fluid on [blood-lang.org](https://blood-lang.org). It leans towards the cursor and a click splashes it. *Colour → Theme* takes your theme's colour |
 | **Solid** | A two-color gradient of your choosing, stars still twinkle |
 
-Every background is theme- and phase-aware — except the Lamp, which ignores the theme picker like a real lamp would, and Bay, which keeps its time-of-day colours unless you ask for the theme's.
+Every background is theme- and phase-aware — except the Lamp, which ignores the theme picker like a real lamp would, and Bay and Blood, which keep their own colours unless you ask for the theme's.
 **Pointer effects:** grids, dots, dither pixels and particles light up around the cursor and clicks send a ripple through the scene (off under **Look → Motion** or with `prefers-reduced-motion`).
 
 **The page is part of the scene:** rain breaks on the search box, pill and widgets, runs down their faces and leaves the space below them dry. Snow piles up on their edges until you click into the search box, move a widget or brush it off with the cursor. The Lamp lights the panels and throws their shadows, and the sun, moon, aurora, meteors, lightning and your cursor catch their edges. Turn it off under **Look → Motion**.
@@ -248,7 +251,7 @@ Every background is theme- and phase-aware — except the Lamp, which ignores th
 
 <br>
 
-- **Themes:** Amochi (the default), Normal (plain white and gray, blue accent), Classic, Dark, Bright, Cyberpunk, Violet, Red, Amber, Green, Teal, Blue, Rose — each recolours the planet, glow, sky, grid, stars and the whole interface while the day cycle keeps running. Dark stays dark and Bright stays light in every phase.
+- **Themes:** Amochi (the default), Normal (plain white and gray, blue accent), Classic, Dark, Bright, Cyberpunk, Violet, Red, Amber, Green, Teal, Blue, Rose, Dusk, Blood (near-black, white and one red ink) — each recolours the planet, glow, sky, grid, stars and the whole interface while the day cycle keeps running. Dark and Blood stay dark and Bright stays light in every phase.
 - **Custom themes:** **+ New** opens a colour editor with accent, second accent, sky, surface and text. Changes show live. You can name, copy or delete each theme, and save as many as you like. Tick *Use my surface & text colours* to override the phase colours for the panels too.
 - **Image theme:** samples your wallpaper's dominant colour (accent, planet) and a second distinct hue (sun, borders); mostly-gray pictures give a neutral monochrome theme.
 - **Wallpapers:** save up to 5 — pick files (images **and videos**), drag & drop or paste a URL — stored locally in IndexedDB, never synced. Used by **Photo**, **Halftone** and **Dither**; the Look tab adds **blur** and **brightness** sliders.
@@ -440,10 +443,11 @@ The default example tracks a specific stop with **real-time arrivals** from the 
 ├── style.css        # layout, search box, dropdown, pill, settings
 ├── lib.js           # conversions, time zones and the ICS reader (no DOM)
 ├── bay.js           # the lighthouse bay background
+├── blood.js         # the liquid background
 ├── app.js           # backgrounds, day cycle, search, settings, widgets
 ├── background.js    # service worker — "Most used" counts, pomodoro notifications
 ├── icons/           # extension icons
-├── tests/           # tests for lib.js — run with: node --test
+├── tests/           # tests for lib.js, bay.js and blood.js — run with: node --test
 ├── manifest.json    # Manifest V3 — makes the folder a load-unpacked extension
 ├── serve.py         # optional dev server with no-cache headers
 ├── THEME.md         # design notes for themes, styles and backgrounds

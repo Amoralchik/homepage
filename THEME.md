@@ -742,3 +742,29 @@ popover has no picture of its own.
   so text and sky always agree. Live weather is held back by `wxSky` meanwhile.
 - The bars are one slider: arrows 1 h, Page Up/Down 3 h, Home/End. With reduced
   motion the page jumps to the hour instead of travelling.
+
+---
+
+# 22. Blood (2026-12-26)
+
+In honour of [blood-lang.org](https://blood-lang.org): a style, a theme and a
+background, and a starter ("Blood") that puts them together. Colours and ideas
+come from the site; the drawings, filters, simulation and code are our own.
+
+- **Theme**: near-black paper, warm gray slabs, white type, one red ink. The site
+  has no light scheme, so it stays dark in every phase, like Dark. Three reds, on
+  purpose: `#dc1f3a` is the ink, `#ff4258` is red text on a slab, `#e8324c` is
+  the fill under near-black text. The plain ink misses 4.5:1 in that last role.
+- **Style**: no frames. What matters is stamped: `::before` is the ink and gets
+  the `#ink` filter (in index.html), so the edges are rough and the words stay
+  sharp. Never put the filter on the text itself; only the big clock takes one,
+  a gentler `#ink-type`. Fields and tabs get an inked line, not a border.
+- **Background** (`blood.js`): soft balls on springs, summed into a field, shaded
+  as one surface and stippled with blue noise in three tones. Transparent where
+  there is no liquid, so the sky, phases and weather still show.
+- The liquid circles the page on a rounded loop, so the clock and search box stay
+  clear. Uneven masses wander along it out of step: they meet, stretch into necks
+  and part. One long body under the box was tried first and read as a sausage.
+- **Colour** (`home:bloodInk`): `blood` by default, or the theme's glow.
+- The cursor pulls it a little and a click splashes it (both off with Pointer
+  glow). It paints about 30 times a second; reduced motion holds one pose.

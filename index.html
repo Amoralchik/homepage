@@ -20,12 +20,17 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Pixelify+Sans:wght@400..700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wdth,wght@62..125,300..900&family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Pixelify+Sans:wght@400..700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <canvas id="bg" aria-hidden="true"></canvas>
   <canvas id="fx" aria-hidden="true" hidden></canvas>
+  <!-- rough ink edges for the Blood style: #ink for stamps, #ink-type for the clock -->
+  <svg class="ink-defs" width="0" height="0" aria-hidden="true">
+    <filter id="ink" x="-10%" y="-30%" width="120%" height="160%"><feTurbulence type="fractalNoise" baseFrequency="0.06 0.09" numOctaves="2" seed="11" /><feDisplacementMap in="SourceGraphic" scale="3.6" xChannelSelector="R" yChannelSelector="G" /></filter>
+    <filter id="ink-type" x="-3%" y="-5%" width="106%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="4" /><feDisplacementMap in="SourceGraphic" scale="4" xChannelSelector="R" yChannelSelector="G" /></filter>
+  </svg>
 
   <nav class="tab-strip" id="tab-strip" aria-label="Tabs"></nav>
 
@@ -125,6 +130,7 @@
           <button type="button" data-style="editorial" title="A newspaper page: serif type, rules, a dateline">Editorial</button>
           <button type="button" data-style="paper" title="Serif type in boxed hairline panels with soft paper shadows">Paper</button>
           <button type="button" data-style="desktop" title="A 2017 desktop: flat windows, title bars and a taskbar">Desktop</button>
+          <button type="button" data-style="blood" title="Frameless slabs, mono type and rough ink stamps, after blood-lang.org">Blood</button>
         </div>
       </div>
       <div class="set-block">
@@ -147,6 +153,7 @@
           <button type="button" data-theme="blue"><i class="sw" style="--sw:#3f9af0"></i><span class="sr-only">Blue</span></button>
           <button type="button" data-theme="rose"><i class="sw" style="--sw:#e05a94"></i><span class="sr-only">Rose</span></button>
           <button type="button" data-theme="dusk" title="Gray windows and system blue over a sunset"><i class="sw" style="--sw:linear-gradient(135deg,#dc8d62 50%,#1f5fae 50%)"></i><span class="sr-only">Dusk</span></button>
+          <button type="button" data-theme="blood" title="The blood-lang.org colors: near-black, white and one red ink"><i class="sw" style="--sw:linear-gradient(135deg,#dc1f3a 50%,#0a0a0a 50%)"></i><span class="sr-only">Blood</span></button>
           <button type="button" data-theme="image" title="Colors taken from your wallpaper"><i class="sw sw-img" id="img-sw"></i><span class="sr-only">Image</span></button>
           <button type="button" class="opt-new" id="custom-new" title="Make your own theme from colors you pick" aria-label="New theme">+</button>
         </div>
@@ -193,6 +200,7 @@
           </optgroup>
           <optgroup label="Patterns &amp; colour">
             <option value="grid">Grid</option>
+            <option value="blood">Blood — living liquid</option>
             <option value="particles">Particles</option>
             <option value="noise">Noise</option>
             <option value="grain">Grain</option>
@@ -226,6 +234,13 @@
           <div class="phase-opts" id="bay-ink-opts" role="group" aria-label="Colours of the bay">
             <button type="button" data-ink="day" title="Dawn, noon, dusk and night each have their own">Time of day</button>
             <button type="button" data-ink="theme" title="The same light, tinted by your theme">Theme</button>
+          </div>
+        </div>
+        <div class="set-row" id="blood-ink-row" hidden>
+          <span class="set-name">Colour</span>
+          <div class="phase-opts" id="blood-ink-opts" role="group" aria-label="Colour of the liquid">
+            <button type="button" data-ink="blood" title="Red, whatever the theme">Blood</button>
+            <button type="button" data-ink="theme" title="The same liquid in your theme's colour">Theme</button>
           </div>
         </div>
         <div class="set-row" id="wall-row">
@@ -291,6 +306,7 @@
             <option value="editorial">Halftone + grain — Editorial</option>
             <option value="paper">Engraved lines — Paper</option>
             <option value="desktop">Tiny pixels — Desktop</option>
+            <option value="blood">Fine stipple — Blood</option>
           </select>
         </label>
       </details>
@@ -576,6 +592,7 @@
             <button type="button" data-profile="paper">Paper</button>
             <button type="button" data-profile="ruins" title="An old temple printed in ember dots">Ruins at night</button>
             <button type="button" data-profile="bay" title="A lighthouse that follows your clock and weather">Lighthouse bay</button>
+            <button type="button" data-profile="blood" title="Style, colors and liquid in honor of blood-lang.org">Blood</button>
             <button type="button" data-profile="logon" title="A lonely desktop at sunset">Desktop at dusk</button>
             <button type="button" data-profile="overload" title="The same desktop with far too much open. Fast motion">Overload</button>
           </div>
@@ -772,6 +789,7 @@
 
   <script src="lib.js"></script>
   <script src="bay.js"></script>
+  <script src="blood.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

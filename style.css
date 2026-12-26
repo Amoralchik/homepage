@@ -131,6 +131,7 @@ body[data-theme="amber"] { --tone: #f0a830; --accent: var(--tone); }
 body[data-theme="teal"] { --tone: #22b3a8; --accent: var(--tone); }
 body[data-theme="amochi"] { --tone: #c8ec2c; --accent: var(--tone); }
 body[data-theme="dusk"] { --tone: #2f7fd6; --base: #8b8a8d; --accent: var(--tone); }
+body[data-theme="blood"] { --tone: #dc1f3a; --accent: var(--tone); }
 /* image: sampled from the wallpaper at runtime by setImageTheme() */
 body[data-theme="image"] { --tone: var(--img-accent, #6c8cff); --accent: var(--tone); }
 
@@ -1159,6 +1160,7 @@ select.set-input optgroup { color: color-mix(in srgb, var(--text) 55%, var(--sug
   body[data-style="pixel"] select.set-input { --dd-r: 0px; --dd-border: 2px solid var(--border-strong); --dd-shadow: none; }
   body[data-style="cloud"] select.set-input { --dd-r: 18px; }
   body[data-style="desktop"] select.set-input { --dd-r: 0px; --dd-shadow: 0 6px 22px rgba(0, 0, 0, 0.38); }
+  body[data-style="blood"] select.set-input { --dd-r: 0px; --dd-shadow: none; }
   body[data-frame] select.set-input { --dd-border: 1px solid var(--frame); }
   body[data-frame][data-style="pixel"] select.set-input { --dd-border: 2px solid var(--frame); }
 }
@@ -2847,6 +2849,43 @@ body[data-theme="amochi"][data-phase="day"] {
   --hit: #c8ec2c;
 }
 
+/* ================= Blood colors — the blood-lang.org palette =================
+   Near-black paper, warm gray slabs, white type and one red ink. The site has
+   no light scheme, so like Dark this stays dark in every phase. --hit is a step
+   brighter than the logo's red: near-black text on it passes 4.5:1. */
+body[data-theme="blood"][data-phase] {
+  --bg: #0a0a0a;
+  --panel: rgba(19, 18, 17, 0.94);
+  --suggest-bg: rgba(21, 20, 19, 0.98);
+  --border: #343230;
+  --border-strong: #e8324c;
+  --edge: rgba(0, 0, 0, 0.55);
+  --text: #f2f2f2;
+  --text-2: #b4b1ac;
+  --text-3: #928f8a;
+  --accent: #ff4258;
+  --halo1: rgba(220, 31, 58, 0.05);
+  --halo2: rgba(220, 31, 58, 0.07);
+  --hover: rgba(255, 246, 240, 0.07);
+  --chip-bg: rgba(220, 31, 58, 0.24);
+  --chip-fg: #ff97a1;
+  --submit-bg: #e8324c;
+  --submit-bg-hover: #f4475f;
+  --submit-fg: #0a0a0a;
+  --pill-bg: rgba(19, 18, 17, 0.9);
+  --pill-border: #343230;
+  --pill-text: #b4b1ac;
+  --pill-dim: #928f8a;
+  --hint: #a8a5a0;
+  --key-border: #3d3a38;
+  --key-bg: #1b1a18;
+  --key-fg: #cfccc7;
+  --glow: transparent;
+  --glow-strong: rgba(220, 31, 58, 0.18);
+  --sel: rgba(220, 31, 58, 0.55);
+  --hit: #e8324c;
+}
+
 /* ================= Amochi style — the amochi.dev shapes =================
    Settings → Look → Style. Independent of the color theme: square corners,
    solid panels, hard offset shadows, Archivo + JetBrains Mono. Strong rules
@@ -3822,6 +3861,7 @@ body[data-style="desktop"] :focus-visible { outline-color: var(--accent); }
 body[data-style="amochi"] .ask { border: 2px solid var(--text); box-shadow: 6px 6px 0 var(--hit); }
 body[data-style="terminal"] .ask { border: 0; border-left: 2px solid var(--accent); box-shadow: none; }
 body:is([data-style="editorial"], [data-style="paper"]) .ask { box-shadow: 0 1px 0 var(--edge), 0 30px 60px -30px var(--edge); }
+body[data-style="blood"] .ask { border: 0; border-bottom: 3px solid var(--hit); box-shadow: 0 30px 80px var(--edge); }
 body[data-style="pixel"] .ask { border: 3px solid var(--border-strong); box-shadow: none; }
 body[data-style="pixel"] .ask[open] { animation: none; }
 body[data-style="cloud"] .ask { border-radius: 24px; }
@@ -3893,3 +3933,144 @@ body[data-style="desktop"] .mod-card.mod-float .mod-card-head :is(.mod-move, .mo
 body[data-style="desktop"].pos-locked .mod-card.mod-float .mod-card-head .mod-move { display: none; }
 body[data-style="desktop"] .mod-card.mod-float .mod-card-head :is(.mod-move, .mod-pin, .mod-remove):hover { background: rgb(from var(--submit-fg) r g b / 0.16); }
 body[data-style="desktop"] .mod-card.mod-float .mod-card-head :focus-visible { outline: 2px solid var(--submit-fg); outline-offset: -3px; }
+
+/* ================= Blood style — after blood-lang.org =================
+   Everything is type on flat slabs without frames. What matters is stamped: a
+   block of ink with rough edges (the #ink filter in index.html) under dark mono
+   capitals. Fields and tabs get a hand-inked line instead of a border. The big
+   clock is set in Anton, a little eaten at the edges, like the wordmark. */
+
+body[data-style="blood"] {
+  --hit: var(--tone, var(--accent));
+  --slab: rgb(from var(--suggest-bg) r g b / 0.97);
+  --drop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 28'%3E%3Cpath d='M10 0C8 5 1 12 1 18.6a9 9 0 0 0 18 0C19 12 12 5 10 0z'/%3E%3C/svg%3E");
+}
+.ink-defs { position: absolute; }
+html:not([style*="--font-text"]) body[data-style="blood"] {
+  --font-text: "JetBrains Mono", ui-monospace, "Cascadia Mono", monospace;
+  --font-pixel: "JetBrains Mono", ui-monospace, "Cascadia Mono", monospace;
+}
+body[data-style="blood"] *,
+body[data-style="blood"] *::before,
+body[data-style="blood"] *::after { border-radius: 0 !important; }
+
+/* slabs */
+body[data-style="blood"] :is(
+  .search, .settings, .menu, .suggest, .tab-menu, .mod-layer, .mod-add-menu,
+  .mod-card.mod-float, .mod-alert, .wx-pop, .ctx-menu, .pill, .tab-strip, .settings-btn, .mod-tab
+) {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: var(--slab);
+  border: 0;
+  box-shadow: none;
+}
+body[data-style="blood"] :is(.menu, .suggest, .tab-menu, .mod-add-menu, .wx-pop, .ctx-menu) { box-shadow: 0 24px 60px var(--edge); }
+
+/* the stamp: put behind the text, so only the ink is rough and never the words */
+body[data-style="blood"] :is(
+  .submit, .hint .key, .phase-opts:not(.theme-opts, .check-opts) button.active, .mod-layer .mod-head .mod-title
+) {
+  position: relative;
+  isolation: isolate;
+  border-color: transparent;
+  background: none;
+  color: var(--on-hit);
+  font-weight: 700;
+}
+body[data-style="blood"] :is(
+  .submit, .hint .key, .phase-opts:not(.theme-opts, .check-opts) button.active, .mod-layer .mod-head .mod-title
+)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--hit);
+  filter: url("#ink");
+}
+
+/* search: the line under it is drawn from left to right when you click in */
+body[data-style="blood"] .search {
+  border-bottom: 1px solid var(--border);
+  animation: rise 0.45s 0.05s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  transition: none;
+}
+body[data-style="blood"] .search::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -2px;
+  height: 4px;
+  background: var(--frame, var(--hit));
+  filter: url("#ink");
+  clip-path: inset(-4px 100% -4px -4px);
+  transition: clip-path 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+  pointer-events: none;
+}
+body[data-style="blood"] .search:focus-within::after { clip-path: inset(-4px); }
+body[data-style="blood"] #query,
+body[data-style="blood"] .vanish-ph { font-size: 16px; font-weight: 400; }
+body[data-style="blood"] .provider-btn { color: var(--accent); }
+body[data-style="blood"] .provider-btn:hover { color: var(--text); }
+body[data-style="blood"] .provider-ico { display: none; }
+body[data-style="blood"] .submit:hover::before { background: color-mix(in oklab, var(--hit), #fff 16%); }
+
+/* quiet lowercase lines around it */
+body[data-style="blood"] .pill { font-size: 12px; letter-spacing: 0; text-transform: lowercase; }
+body[data-style="blood"] .pill #clock { color: var(--text); font-weight: 700; }
+body[data-style="blood"] .hint { letter-spacing: 0; text-transform: lowercase; }
+body[data-style="blood"] .hint .key {
+  display: inline-block;
+  padding: 3px 6px;
+  font-size: 10px;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+body[data-style="blood"] :is(.settings-btn, .mod-tab) { color: var(--text-2); }
+body[data-style="blood"] :is(.settings-btn, .mod-tab):is(:hover, [aria-expanded="true"]) { transform: none; color: var(--accent); }
+
+/* capitals for names of things, an inked line under the open tab */
+body[data-style="blood"] :is(.set-tabs button, .mod-title, .set-group > summary h3) { text-transform: uppercase; letter-spacing: 0.04em; }
+body[data-style="blood"] .set-tabs button { position: relative; font-size: 10px; }
+body[data-style="blood"] .set-tabs button.active { border-bottom-color: transparent; }
+body[data-style="blood"] .set-tabs button.active::after {
+  content: "";
+  position: absolute;
+  inset: auto 3px 0;
+  height: 3px;
+  background: var(--hit);
+  filter: url("#ink");
+}
+body[data-style="blood"] .mod-layer .mod-head .mod-title { flex: 0 1 auto; margin-right: auto; padding: 5px 8px; }
+body[data-style="blood"] .mod-head { border-bottom-color: transparent; }
+
+/* wordmark clock, and a drop before the greeting */
+html:not([style*="--font-text"]) body[data-style="blood"] .big-digits { font-family: "Anton", Impact, "Arial Narrow Bold", sans-serif; }
+body[data-style="blood"] .big-digits {
+  font-size: calc(clamp(60px, 11vw, 116px) * var(--clock-scale, 1));
+  line-height: 1.12;
+  letter-spacing: 0.01em;
+  filter: url("#ink-type");
+}
+body[data-style="blood"] .big-digits .bd-sep { color: var(--hit); }
+body[data-style="blood"] .greeting { text-transform: lowercase; letter-spacing: 0; }
+body[data-style="blood"] .greeting::before {
+  content: "";
+  display: inline-block;
+  width: 0.8em;
+  height: 1.12em;
+  margin-right: 0.6em;
+  vertical-align: -0.16em;
+  background: var(--hit);
+  -webkit-mask: var(--drop) center / contain no-repeat;
+  mask: var(--drop) center / contain no-repeat;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-style="blood"] .search { animation: none; }
+  body[data-style="blood"] .search::after { transition: none; }
+}
+/* forced colors drop backgrounds: give the stamps an outline back */
+@media (forced-colors: active) {
+  body[data-style="blood"] :is(.submit, .hint .key, .phase-opts button.active) { border: 1px solid; }
+}
