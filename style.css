@@ -2283,6 +2283,7 @@ body.ink-light .big-digits, body.ink-light .greeting { color: rgba(255, 255, 255
 body.ink-light .big-digits .sec, body.ink-light .big-digits .ampm { color: rgba(255, 255, 255, 0.72); }
 body.ink-light .big-digits { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 2px 22px rgba(0, 0, 0, 0.45); }
 body.ink-light .greeting { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6), 0 1px 12px rgba(0, 0, 0, 0.5); }
+body.on-hell.ink-light :is(.big-digits, .greeting) { text-shadow: 0 0 3px #000, 0 0 8px rgba(0, 0, 0, 0.9), 0 0 22px rgba(0, 0, 0, 0.75); }
 body.ink-dark .big-digits, body.ink-dark .greeting { color: #0e1a33; color: oklch(from var(--tone, #0e1a33) 0.26 min(c, 0.05) h); }
 body.ink-dark .big-digits .sec, body.ink-dark .big-digits .ampm { color: rgba(14, 26, 51, 0.7); }
 body.ink-dark .big-digits { text-shadow: 0 1px 2px rgba(255, 255, 255, 0.45), 0 2px 22px rgba(255, 255, 255, 0.4); }

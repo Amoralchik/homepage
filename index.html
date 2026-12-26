@@ -195,6 +195,7 @@
             <option value="bay">Bay — lighthouse &amp; live weather</option>
             <option value="dusk">Dusk — power lines</option>
             <option value="overload">Overload — too many windows</option>
+            <option value="overload-hell">Overload Hell — the picture breaks</option>
             <option value="ruins">Ruins — dot print</option>
             <option value="retro">Retro</option>
           </optgroup>
@@ -595,6 +596,7 @@
             <button type="button" data-profile="blood" title="Style, colors and liquid in honor of blood-lang.org">Blood</button>
             <button type="button" data-profile="logon" title="A lonely desktop at sunset">Desktop at dusk</button>
             <button type="button" data-profile="overload" title="The same desktop with far too much open. Fast motion">Overload</button>
+            <button type="button" data-profile="overload-hell" title="Overload until the picture itself breaks. Fast motion, inverted colours and dense patterns">Overload Hell</button>
           </div>
         </div>
         <p class="set-note">Presets leave your notes, links and quotes alone.</p>
@@ -729,12 +731,13 @@
   <dialog class="ov-warn" id="ov-warn" aria-labelledby="ov-warn-title" aria-describedby="ov-warn-text">
     <form method="dialog">
       <button class="ov-x" value="no" aria-label="Close">×</button>
-      <h2 id="ov-warn-title">Warning: this scene moves a lot</h2>
+      <h2 id="ov-warn-title"><span data-for="overload">Warning: this scene moves a lot</span><span data-for="overload-hell" hidden>Warning: this scene breaks the picture</span></h2>
       <div id="ov-warn-text">
-        <p>Windows open and close quickly, many at once. It has no strobe, but fast motion can still cause discomfort or trigger seizures in people with photosensitive epilepsy.</p>
+        <p data-for="overload-hell" hidden>Everything in Overload, cut up like a fast video: hard cuts up to six times a second, static, freezes, inverted and split colours, dense stripes and dots. It is made to stay under three full-screen flashes a second, but it can still trigger seizures in people with photosensitive epilepsy, and cause headaches or nausea in others.</p>
+        <p data-for="overload">Windows open and close quickly, many at once, and now and then the picture glitches. It has no strobe, but fast motion can still cause discomfort or trigger seizures in people with photosensitive epilepsy.</p>
         <p>Please don’t run it if that could be you.</p>
       </div>
-      <dl><dt>App:</dt><dd>overload.exe</dd><dt>Publisher:</dt><dd>Unknown</dd></dl>
+      <dl><dt>App:</dt><dd data-for="overload">overload.exe</dd><dd data-for="overload-hell" hidden>overload_hell.exe</dd><dt>Publisher:</dt><dd>Unknown</dd></dl>
       <div class="ov-acts">
         <button value="run">Run anyway</button>
         <button value="no" autofocus>Don’t run</button>
@@ -790,6 +793,7 @@
   <script src="lib.js"></script>
   <script src="bay.js"></script>
   <script src="blood.js"></script>
+  <script src="hell.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

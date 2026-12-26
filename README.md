@@ -20,7 +20,7 @@
 
 - **A sky that keeps time** — morning, day, evening and night palettes blend with the local clock; the pixel sun and moon arc across the screen.
 - **8 UI styles** — Amochi (the default, after [amochi.dev](https://amochi.dev)), Cloud, Pixel, Terminal, Editorial, Paper, Desktop and Blood (after [blood-lang.org](https://blood-lang.org)). Each one restyles the page and redraws the sky in its own look: squares, round dots, chunky pixels, ASCII, halftone or engraved lines.
-- **19 backgrounds × 16 themes** — Scene, Aurora, Retro, Lamp, Dither, Halftone (mono or colour), Particles, Solid and more, every one theme- and phase-aware — plus **your own colour themes** and your own **photos and videos** with blur / brightness controls.
+- **20 backgrounds × 16 themes** — Scene, Aurora, Retro, Lamp, Dither, Halftone (mono or colour), Particles, Solid and more, every one theme- and phase-aware — plus **your own colour themes** and your own **photos and videos** with blur / brightness controls.
 - **An omnibox, not just a box** — autocomplete, bangs (`!yt`, `!gh`, …), recent searches, URL detection, an instant calculator, and your open tabs and bookmarks — bring your own engine with a `{q}` URL template.
 - **Live weather** — temperature in the pill (click it for the day hour by hour, feels-like, humidity, wind, sun times and the week) and rain, snow, fog or storms drawn into the scenery, via [Open-Meteo](https://open-meteo.com) with no API key.
 - **Widgets that work** — a greeting that knows your name, a quote of the day, Markdown-lite notes and to-dos, a pomodoro timer with focus mode and a tab-title countdown — pin any widget to the page and drag it wherever you like, snapping to a grid and to guide lines for the page centre and other widgets.
@@ -215,7 +215,7 @@ Pick one in **Settings → Look → Style**. Every theme works with every style.
 </details>
 
 <details>
-<summary><b>Backgrounds</b> — 19 styles</summary>
+<summary><b>Backgrounds</b> — 20 styles</summary>
 
 <br>
 
@@ -237,6 +237,8 @@ Pick one in **Settings → Look → Style**. Every theme works with every style.
 | **Ruins** | An old temple in the woods, printed in dots of one theme-coloured ink. *Picture → My wallpaper* prints your own image the same way |
 | **Bay** | A lighthouse over the water in five colours that move from dawn to night. Your live weather brings its clouds, rain, snow, fog and storms. *Colour → Theme* tints it |
 | **Blood** | Liquid circling the search box, merging and pulling apart, simulated live and printed in three tones, in honour of the fluid on [blood-lang.org](https://blood-lang.org). It leans towards the cursor and a click splashes it. *Colour → Theme* takes your theme's colour |
+| **Overload** | A desktop at dusk with far too many windows open, where a window that hangs breaks the picture around it, then one quiet note. Asks before it runs |
+| **Overload Hell** | The same desktop cut up like a fast, broken video edit: RGB split, inversion, datamosh, static, dropped frames and freezes, a new cut every round, then the quiet note. Asks separately, and is not for anyone with photosensitive epilepsy |
 | **Solid** | A two-color gradient of your choosing, stars still twinkle |
 
 Every background is theme- and phase-aware — except the Lamp, which ignores the theme picker like a real lamp would, and Bay and Blood, which keep their own colours unless you ask for the theme's.
@@ -444,10 +446,11 @@ The default example tracks a specific stop with **real-time arrivals** from the 
 ├── lib.js           # conversions, time zones and the ICS reader (no DOM)
 ├── bay.js           # the lighthouse bay background
 ├── blood.js         # the liquid background
+├── hell.js          # the shader behind Overload Hell
 ├── app.js           # backgrounds, day cycle, search, settings, widgets
 ├── background.js    # service worker — "Most used" counts, pomodoro notifications
 ├── icons/           # extension icons
-├── tests/           # tests for lib.js, bay.js and blood.js — run with: node --test
+├── tests/           # tests for lib.js, bay.js, blood.js and hell.js — run with: node --test
 ├── manifest.json    # Manifest V3 — makes the folder a load-unpacked extension
 ├── serve.py         # optional dev server with no-cache headers
 ├── THEME.md         # design notes for themes, styles and backgrounds

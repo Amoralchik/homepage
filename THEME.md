@@ -636,6 +636,11 @@ charts, logs and trivia piling up over Dusk for 42 s, then a quiet one. A
 blue prompt asks first and "Don't run" falls back to Dusk. The answer lives in
 `overload:ok`, outside the synced `home:` keys, so every device asks. Clutter
 and motion carry it; do not add strobing, inversion or full-screen flashes.
+When a window hangs and drags copies of itself, the picture breaks around it
+through `hell.js` (section 23): `hang()` in app.js picks the window, `Hell.glitch`
+gives two or three hits of a fraction of a second, one of them frozen. At least
+8 s apart, and one last, wider hang brings the pile down. Never fade a glitch in
+or lay it over the whole page: that was tried, and reads as a filter.
 
 Its windows read their colors and font from the page (`readOvPalette`), and
 only the front one gets the colored bar, like the search box. `OV_LOOKS` draws
@@ -768,3 +773,36 @@ come from the site; the drawings, filters, simulation and code are our own.
 - **Colour** (`home:bloodInk`): `blood` by default, or the theme's glow.
 - The cursor pulls it a little and a click splashes it (both off with Pointer
   glow). It paints about 30 times a second; reduced motion holds one pose.
+
+---
+
+# 23. Overload Hell (2026-12-26)
+
+A background (`overload-hell`) and a starter: Overload for people who ask for the
+rest of the video. Same windows, blob and last note; more of them, and then
+`hell.js` runs the finished canvas through a WebGL 2 shader.
+
+- **Looks**: clean, bleed (RGB drift, dragged blocks), negative, split (negative
+  with the channels far apart), burn (overexposed, black specks), weave (every
+  other pixel inverted, tones giving out below), blue (two inks, crushed blocks),
+  mosh (blocks keep moving the last frame).
+- **It is an edit, not a slideshow.** Slow wipes between looks were tried first
+  and felt like a screensaver. `edit()` cuts ~39 s into some 130 shots on a 170 bpm
+  beat: bursts, single beats, a few longer looks, and hangs at 2.5 fps that catch
+  up with a jolt. Shots also get dropped frames, torn slices, holes into another
+  look, zoom punches, rolls, tiles and static. Each round is cut anew. At the
+  end the pieces snap back beat by beat, then ~16 s of quiet.
+- **Under the flash limit** (WCAG 2.3.1: three a second). No shot is under half a
+  beat, and going between bright looks and dark ones takes a whole beat;
+  `tests/hell.test.js` holds both. Measured on a 16 x 9 grid over five rounds, the
+  worst second had 21.5% of the screen above three flashes, the limit being 25%.
+  Measure again before making cuts, slips or `rip` any stronger.
+- It has its own warning and its own answer (`overload-hell:ok`): a yes to
+  Overload is not a yes to this.
+- Its windows are always white, whatever the theme, so that the negative turns
+  them black on a pale sky.
+- The page's own text is never touched, only the canvas behind it. The big clock
+  and greeting stay white on a dark halo here (`on-hell`), whatever is behind.
+- Reduced motion shows one still split. Without WebGL 2 the windows and the crowd
+  stay, unbroken.
+- Window texts are our own words, as in Overload: no lyrics from the song.
