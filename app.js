@@ -4571,12 +4571,13 @@ const bgApi = (function background() {
   // an on/off setting stored as 'on' | 'off' (on unless switched off)
   function bindSwitch(id, key, apply) {
     const cb = document.getElementById(id);
-    cb.checked = loadStored(key) !== 'off';
+    const read = () => { cb.checked = loadStored(key) !== 'off'; apply(cb.checked); };
     cb.addEventListener('change', () => {
       store(key, cb.checked ? 'on' : 'off');
       apply(cb.checked);
     });
-    apply(cb.checked);
+    read();
+    onKeyChange(key, read);
   }
 
   // tell screen readers about something that only shows on screen for a moment
@@ -4696,6 +4697,7 @@ const bgApi = (function background() {
     applyDayCycle();
   });
   renderPhaseOpts();
+  onKeyChange('home:phase', () => { renderPhaseOpts(); applyDayCycle(); });
 
   // celestial theme
   const themeOpts = document.getElementById('theme-opts');
@@ -4738,11 +4740,16 @@ const bgApi = (function background() {
     const b = e.target.closest('button[data-style]');
     if (!b) return;
     store('home:style', b.dataset.style);
-    document.body.dataset.style = b.dataset.style;
-    bgApi.setStyle(b.dataset.style); // the canvas background re-skins too
-    renderStyleOpts();
+    applyStyle();
   });
+  function applyStyle() {
+    const style = activeStyle();
+    document.body.dataset.style = style;
+    bgApi.setStyle(style); // the canvas background re-skins too
+    renderStyleOpts();
+  }
   renderStyleOpts();
+  onKeyChange('home:style', applyStyle);
 
   // frame color, for whichever style is on
   const frameOpts = document.getElementById('frame-opts');
@@ -4758,6 +4765,7 @@ const bgApi = (function background() {
     renderFrameOpts();
   });
   renderFrameOpts();
+  onKeyChange('home:frame', () => { applyFrame(); renderFrameOpts(); });
 
   // custom themes: a button per saved theme in the theme row, "+ New" to make
   // one, and an editor that shows while one of them is active
@@ -4871,6 +4879,15 @@ const bgApi = (function background() {
   themeOpts.addEventListener('click', e => { if (e.target.closest('button[data-theme]')) renderCustomEditor(); });
   renderCustomButtons();
   renderCustomEditor();
+  onKeyChange(['home:theme', 'home:customThemes'], () => {
+    installCustomThemes();
+    renderCustomButtons();
+    applyDayCycle();
+    // the theme can be the same one with other colors
+    applyCustomVars(activeTheme());
+    bgApi.setTheme(activeTheme());
+    renderCustomEditor();
+  });
 
   // show/hide toggles: planet, stars, input, time, help
   const showOpts = document.getElementById('show-opts');
@@ -4911,6 +4928,7 @@ const bgApi = (function background() {
   });
   renderShowOpts();
   applyShow(loadShow());
+  onKeyChange('home:show', () => { applyShow(loadShow()); renderShowOpts(); });
 
   // background style
   const bgSelect = document.getElementById('bg-select');
@@ -5046,10 +5064,14 @@ const bgApi = (function background() {
     try { if (v) localStorage.setItem(ovKey(), v); return localStorage.getItem(ovKey()); } catch (e) { return v || null; }
   }
   let ovAsked = ''; // which of the two the open warning is about
+  // '1': everything · 'calm': only without effects, so an effect that is on asks again
+  function ovAllowed() {
+    const said = ovSaid();
+    return said === '1' || (said === 'calm' && !Object.values(OV_FX).some(fx => fx.bg === currentBg() && fxOn(fx)));
+  }
   function askOverload() {
     if (!onOverload()) return;
-    // '1': everything · 'calm': only without effects, so an effect that is on asks again
-    const said = ovSaid(), ok = said === '1' || (said === 'calm' && !Object.values(OV_FX).some(fx => fx.bg === currentBg() && fxOn(fx)));
+    const ok = ovAllowed();
     bgApi.setOverload(ok); // a yes to one is not a yes to the other
     if (ok) return;
     const dlg = document.getElementById('ov-warn');
@@ -5077,11 +5099,33 @@ const bgApi = (function background() {
   }
   bgSelect.addEventListener('change', () => setBg(bgSelect.value));
   renderBgOpts();
+  // Changed in another tab. That tab asks about Overload; this one holds it
+  // back until the answer is in, and drops a question that got answered there.
+  onKeyChange(['home:bg', 'home:ovBack', 'home:ovEnd', 'home:ruinsPic', 'home:bayInk', 'home:bloodInk',
+    ...Object.values(OV_FX).map(fx => fx.key), 'overload:ok2', 'overload-hell:ok'], () => {
+    const ok = !onOverload() || ovAllowed();
+    bgApi.setOverload(onOverload() && ok);
+    applyFx();
+    bgApi.setBackdrop(ovBackdrop());
+    bgApi.setEndless(ovEnd() === 'never');
+    bgApi.setRuinsPic(ruinsPicture());
+    bgApi.setBayInk(bayInk());
+    bgApi.setBloodInk(bloodInk());
+    bgApi.setMode(currentBg());
+    renderBgOpts();
+    const dlg = document.getElementById('ov-warn');
+    if (ok && dlg.open) { ovAsked = ''; dlg.close(); } // '' = not an answer
+    dispatchEvent(new Event('bgchange'));
+  });
 
   // background look: follow the UI style, or pin one style's rendering
   const bgLookSel = document.getElementById('bg-look');
-  bgLookSel.value = loadStored('home:bgLook') || 'auto';
-  if (!bgLookSel.value) bgLookSel.value = 'auto';
+  const renderBgLook = () => {
+    bgLookSel.value = loadStored('home:bgLook') || 'auto';
+    if (!bgLookSel.value) bgLookSel.value = 'auto';
+  };
+  renderBgLook();
+  onKeyChange('home:bgLook', () => { renderBgLook(); bgApi.setStyle(activeStyle()); });
   bgLookSel.addEventListener('change', () => {
     store('home:bgLook', bgLookSel.value);
     bgApi.setStyle(activeStyle());
@@ -5268,9 +5312,7 @@ const bgApi = (function background() {
           c.width = 320;
           c.height = Math.max(1, Math.round(320 * v.videoHeight / v.videoWidth));
           c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
-          if (loadStored('home:imgthemeKey') !== wallKey(src)) {
-            try { refreshImageTheme(c, wallKey(src)); } catch (e) { /* tainted frame: keep the current theme */ }
-          }
+          try { wallColors(c, wallKey(src)); } catch (e) { /* tainted frame: keep the current theme */ }
           resolve(true); // playback is started/paused by the background per mode
         };
         v.onerror = () => {
@@ -5287,8 +5329,7 @@ const bgApi = (function background() {
       img.onload = () => {
         bgApi.setWallpaper(img);
         hasWallpaper = true;
-        // same picture as last time → its colors are already cached
-        if (loadStored('home:imgthemeKey') !== wallKey(src)) refreshImageTheme(img, wallKey(src));
+        wallColors(img, wallKey(src));
         resolve(true);
       };
       img.onerror = () => resolve(false);
@@ -5382,6 +5423,28 @@ const bgApi = (function background() {
     return idbSet('wallpapers', walls.length ? walls.slice() : null).catch(() => { });
   }
 
+  /* the pictures are in IndexedDB, which has no change event: tell the other
+     open tabs by hand. `show` is the key of a wallpaper they should switch to;
+     without it each keeps its own, as long as it still exists. */
+  const wallChan = 'BroadcastChannel' in window ? new BroadcastChannel('home:walls') : null;
+  function tellWalls(show = '') { if (wallChan) wallChan.postMessage({ show }); }
+  let wallNews = 0;
+  if (wallChan) wallChan.onmessage = async ({ data }) => {
+    const turn = ++wallNews;
+    let list;
+    try { list = await idbGet('wallpapers'); } catch (e) { return; }
+    if (turn !== wallNews) return; // newer news is on its way
+    const had = wallShown >= 0 ? walls[wallShown] : null;
+    walls = Array.isArray(list) ? list.slice(0, WALL_MAX) : [];
+    rules = loadRules();
+    if (!walls.length) { dropWallpaper(); return; }
+    let i = data.show ? walls.findIndex(src => wallKey(src) === data.show) : -1;
+    if (i < 0) i = Math.max(0, walls.indexOf(had));
+    if (walls[i] !== had) { showWall(i, true); return; }
+    wallShown = i;
+    renderWallStrip();
+  };
+
   function pickRandomWall() {
     if (!walls.length) return -1;
     if (walls.length === 1) return 0;
@@ -5402,6 +5465,13 @@ const bgApi = (function background() {
     if (shot) releaseFade(shot);
     scheduleReady();
     return ok;
+  }
+
+  // chosen by hand: the other open tabs show it too
+  async function pickWall(i) {
+    const key = wallKey(walls[i]);
+    await showWall(i, true);
+    tellWalls(key);
   }
 
   // video thumbnails are reused across re-renders (the strip is rebuilt on every
@@ -5436,7 +5506,7 @@ const bgApi = (function background() {
       } else {
         pick.style.backgroundImage = `url("${src.replace(/"/g, '%22')}")`;
       }
-      pick.addEventListener('click', () => showWall(i, true));
+      pick.addEventListener('click', () => pickWall(i));
       const del = document.createElement('button');
       del.type = 'button';
       del.className = 'wall-thumb-del';
@@ -5653,6 +5723,8 @@ const bgApi = (function background() {
     renderWallSched();
   });
 
+  onKeyChange(['home:wallRotate', 'home:wallRules'], () => { rules = loadRules(); renderWallSched(); });
+
   document.getElementById('wall-rule-add').addEventListener('click', () => {
     // default: the hour after the latest rule (or the next full hour)
     const last = rules.length ? Math.max(...rules.map(r => toMin(r.t))) : new Date().getHours() * 60;
@@ -5670,7 +5742,7 @@ const bgApi = (function background() {
   }
 
   async function addWallpaper(src) {
-    if (walls.includes(src)) { await showWall(walls.indexOf(src)); return true; }
+    if (walls.includes(src)) { await showWall(walls.indexOf(src)); tellWalls(wallKey(src)); return true; }
     if (walls.length >= WALL_MAX) return false;
     const ok = await applyWallpaper(src);
     if (!ok) {
@@ -5685,6 +5757,7 @@ const bgApi = (function background() {
     wallUrl.placeholder = 'paste image URL…';
     renderWallStrip();
     showWallpaperMode();
+    tellWalls(wallKey(src));
     scheduleReady();
     return true;
   }
@@ -5695,6 +5768,7 @@ const bgApi = (function background() {
     saveRules();
     if (!walls.length) { clearWallpaper(); return; }
     await persistWalls();
+    tellWalls();
     if (i === wallShown) await showWall(Math.min(i, walls.length - 1));
     else {
       if (i < wallShown) wallShown--;
@@ -5712,6 +5786,12 @@ const bgApi = (function background() {
     try { await idbSet('wallpapers', null); } catch (e) { }
     try { await idbSet('wallpaper', null); } catch (e) { }
     try { await clearReady(); } catch (e) { }
+    dropWallpaper();
+    tellWalls();
+  }
+  // nothing left to show
+  function dropWallpaper() {
+    wallShown = -1;
     bgApi.setWallpaper(null);
     hasWallpaper = false;
     resetImageTheme();
@@ -5728,6 +5808,22 @@ const bgApi = (function background() {
     store('home:imgtheme', JSON.stringify(built));
     store('home:imgthemeKey', key || '');
     if (activeTheme() === 'image') { bgApi.setTheme('image'); applyDayCycle(); }
+  }
+
+  // the Image theme for the wallpaper now on screen. Its colors may be cached
+  // already, by this page or by another tab
+  function wallColors(img, key) {
+    if (loadStored('home:imgthemeKey') === key) {
+      try {
+        const cached = JSON.parse(loadStored('home:imgtheme'));
+        if (cached && cached.theme && cached.accent) {
+          setImageTheme(cached);
+          if (activeTheme() === 'image') { bgApi.setTheme('image'); applyDayCycle(); }
+          return;
+        }
+      } catch (e) { }
+    }
+    refreshImageTheme(img, key);
   }
 
   function resetImageTheme() {
@@ -5863,10 +5959,14 @@ const bgApi = (function background() {
   // halftone dot size slider
   const dotSlider = document.getElementById('dot-size');
   const dotVal = document.getElementById('dot-size-val');
-  const savedDots = Math.max(8, Math.min(26, +(loadStored('home:dots') || 14)));
-  dotSlider.value = String(savedDots);
-  dotVal.textContent = String(savedDots);
-  bgApi.setDotSize(savedDots);
+  function readDots() {
+    const v = Math.max(8, Math.min(26, +(loadStored('home:dots') || 14)));
+    dotSlider.value = String(v);
+    dotVal.textContent = String(v);
+    bgApi.setDotSize(v);
+  }
+  readDots();
+  onKeyChange('home:dots', readDots);
   dotSlider.addEventListener('input', () => {
     const v = +dotSlider.value;
     dotVal.textContent = String(v);
@@ -6334,6 +6434,7 @@ const bgApi = (function background() {
   if (!tabsApi()) tabsRow.closest('details').hidden = true; // no tab data outside the extension
   renderTabOpts();
   applyTabStrip();
+  onKeyChange('home:tabs', () => { renderTabOpts(); applyTabStrip(); });
 
   // live updates: react to bookmark/tab/usage changes as they happen; a slow
   // poll remains only as a safety net
@@ -6437,6 +6538,7 @@ const bgApi = (function background() {
       Object.keys(localStorage).filter(k => k.startsWith('home:')).forEach(k => localStorage.removeItem(k));
     } catch (e) { }
     try { await idbSet('wallpaper', null); await idbSet('wallpapers', null); } catch (e) { }
+    tellWalls();
     location.reload();
   });
 
@@ -6493,11 +6595,16 @@ const bgApi = (function background() {
     try { const v = JSON.parse(loadStored(key)); return Array.isArray(v) ? v.filter(Boolean) : []; } catch (e) { return []; }
   }
   // re-render when the key changes in another tab or through sync
-  function onKeyChange(key, fn) {
-    const h = e => { if (e.key === key || e.key === null) fn(); };
+  function onKeyChange(key, fn) { // one key, or a list of them
+    const keys = [].concat(key);
+    const h = e => { if (e.key === null || keys.includes(e.key)) fn(); };
     addEventListener('storage', h);
     return () => removeEventListener('storage', h);
   }
+  // a page restored by Back missed the events: look at everything again
+  addEventListener('pageshow', e => { if (e.persisted) dispatchEvent(new StorageEvent('storage', { key: null })); });
+  // put a stored value in a text field, but never under someone's typing
+  function refill(field, value) { if (document.activeElement !== field) field.value = value; }
   const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const localDay = d => { const t = new Date(d); return Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()); };
   const dayKey = ms => new Date(ms).toISOString().slice(0, 10); // for localDay() values
@@ -8451,7 +8558,7 @@ const bgApi = (function background() {
     add('', 'Focus mode (pomodoro)', pomoCmd('focus'), pomo && pomo.focus ? 'on' : 'off', 'timer');
     add('', 'Toggle widget panel', () => setLayer(!modLayer.classList.contains('open')), keysOn() ? 'W' : '');
     add('', positionsLocked() ? 'Unlock widget positions' : 'Lock widget positions', () => setPositionLock(!positionsLocked()));
-    if (walls.length > 1) add('', 'Next wallpaper', () => showWall((wallShown + 1) % walls.length, true));
+    if (walls.length > 1) add('', 'Next wallpaper', () => pickWall((wallShown + 1) % walls.length));
     add('', 'Wallpapers…', () => setWallModal(true), '', 'image photo video background');
     if (document.querySelector('.mod-card[data-type="quotes"]')) {
       add('', 'Next quote', () => document.dispatchEvent(new Event('home:next-quote')));
@@ -9203,6 +9310,12 @@ const bgApi = (function background() {
       tick();
     });
     sel.addEventListener('change', () => { store('home:tz', sel.value); tick(); });
+    onKeyChange(['home:clock', 'home:clockSize', 'home:clockFace', 'home:clockSec', 'home:trayClock', 'home:tz'], () => {
+      on.dataset.pending = '';
+      sel.value = validZone(loadStored('home:tz') || '') || here;
+      renderClockOpts();
+      tick();
+    });
   })();
   var clockReady = true; // eslint-disable-line no-var — read by applyShow before this block runs
   renderClockOpts();
@@ -9805,6 +9918,7 @@ const bgApi = (function background() {
       }
       renderGreeting();
     });
+    onKeyChange('home:greet', () => { refill(inp, loadStored('home:greet') || ''); renderGreeting(); });
   })();
 
   /* ---------- big clock + greeting: size and ink ---------- */
@@ -9825,15 +9939,19 @@ const bgApi = (function background() {
     for (const [id, key] of [['clock-scale', 'home:clockScale'], ['greet-scale', 'home:greetScale']]) {
       const sl = document.getElementById(id);
       const val = document.getElementById(id + '-val');
-      sl.value = String(Math.round(displayScale(key) * 100));
-      val.textContent = sl.value + '%';
-      sl.addEventListener('input', () => {
-        store(key, sl.value);
+      const render = () => {
+        sl.value = String(Math.round(displayScale(key) * 100));
         val.textContent = sl.value + '%';
+      };
+      const apply = () => {
+        render();
         applyDisplayScales();
         tick(); // redraw the analog face at its new size
         sampleInk();
-      });
+      };
+      render();
+      sl.addEventListener('input', () => { store(key, sl.value); apply(); });
+      onKeyChange(key, apply);
     }
     applyDisplayScales();
   })();
@@ -9900,6 +10018,7 @@ const bgApi = (function background() {
       sampleInk();
     });
     render();
+    onKeyChange('home:ink', () => { render(); sampleInk(); });
     sampleInk(); // a sensible class right away (light until the first sample)
     // the background drifts, crossfades and changes phase: re-check now and then
     setTimeout(sampleInk, 300);
@@ -10094,6 +10213,12 @@ const bgApi = (function background() {
       store('home:fontBold', boldIn.checked ? '1' : '0');
       document.body.classList.toggle('bold-text', boldIn.checked);
     });
+    onKeyChange(['home:font', 'home:fontPixel', 'home:fontBold'], () => {
+      if (document.activeElement !== custom) sel.dataset.custom = '';
+      boldIn.checked = loadStored('home:fontBold') === '1';
+      document.body.classList.toggle('bold-text', boldIn.checked);
+      applyFont();
+    });
     document.getElementById('set-font-pixel').addEventListener('change', e => {
       store('home:fontPixel', e.target.checked ? '1' : '0');
       applyFont();
@@ -10133,6 +10258,7 @@ const bgApi = (function background() {
       clearTimeout(deb);
       deb = setTimeout(() => { store('home:css', ta.value); applyUserCss(); }, 300);
     });
+    onKeyChange('home:css', () => { refill(ta, loadStored('home:css') || ''); applyUserCss(); });
   })();
 
   /* ---------- tab title + emoji favicon ---------- */
@@ -10173,6 +10299,12 @@ const bgApi = (function background() {
     f.value = loadStored('home:favicon') || '';
     t.addEventListener('input', () => { store('home:tabTitle', t.value); renderTabTitle(); });
     f.addEventListener('input', () => { store('home:favicon', f.value); renderFavicon(); });
+    onKeyChange(['home:tabTitle', 'home:favicon'], () => {
+      refill(t, loadStored('home:tabTitle') || '');
+      refill(f, loadStored('home:favicon') || '');
+      renderTabTitle();
+      renderFavicon();
+    });
   })();
 
   /* ---------- analog clock face (big clock) ---------- */
@@ -10230,9 +10362,13 @@ const bgApi = (function background() {
   (function wireBgKnobs() {
     const a = document.getElementById('solid-a');
     const b = document.getElementById('solid-b');
-    a.value = loadStored('home:solidA') || '#101a3a';
-    b.value = loadStored('home:solidB') || '#3a2a6a';
-    bgApi.setSolid(a.value, b.value);
+    const readSolid = () => {
+      a.value = loadStored('home:solidA') || '#101a3a';
+      b.value = loadStored('home:solidB') || '#3a2a6a';
+      bgApi.setSolid(a.value, b.value);
+    };
+    readSolid();
+    onKeyChange(['home:solidA', 'home:solidB'], readSolid);
     const applySolid = () => {
       store('home:solidA', a.value);
       store('home:solidB', b.value);
@@ -10245,11 +10381,15 @@ const bgApi = (function background() {
     const blurVal = document.getElementById('bg-blur-val');
     const bright = document.getElementById('bg-bright');
     const brightVal = document.getElementById('bg-bright-val');
-    const sb = Math.max(0, Math.min(24, +(loadStored('home:bgBlur') || 0)));
-    const br = Math.max(50, Math.min(150, +(loadStored('home:bgBright') || 100)));
-    blur.value = String(sb); blurVal.textContent = String(sb);
-    bright.value = String(br); brightVal.textContent = br + '%';
-    bgApi.setFilters(sb, br / 100);
+    const readFilters = () => {
+      const sb = Math.max(0, Math.min(24, +(loadStored('home:bgBlur') || 0)));
+      const br = Math.max(50, Math.min(150, +(loadStored('home:bgBright') || 100)));
+      blur.value = String(sb); blurVal.textContent = String(sb);
+      bright.value = String(br); brightVal.textContent = br + '%';
+      bgApi.setFilters(sb, br / 100);
+    };
+    readFilters();
+    onKeyChange(['home:bgBlur', 'home:bgBright'], readFilters);
     blur.addEventListener('input', () => {
       blurVal.textContent = blur.value;
       store('home:bgBlur', blur.value);
@@ -11402,7 +11542,7 @@ const bgApi = (function background() {
         showSetTab('links');
       }],
     ];
-    if (walls.length > 1) items.push(['Next wallpaper', () => showWall((wallShown + 1) % walls.length, true)]);
+    if (walls.length > 1) items.push(['Next wallpaper', () => pickWall((wallShown + 1) % walls.length)]);
     if (document.querySelector('.mod-card[data-type="quotes"]')) {
       items.push(['Next quote', () => document.dispatchEvent(new Event('home:next-quote'))]);
     }
