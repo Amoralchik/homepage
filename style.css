@@ -2283,6 +2283,7 @@ body.ink-light .big-digits, body.ink-light .greeting { color: rgba(255, 255, 255
 body.ink-light .big-digits .sec, body.ink-light .big-digits .ampm { color: rgba(255, 255, 255, 0.72); }
 body.ink-light .big-digits { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 2px 22px rgba(0, 0, 0, 0.45); }
 body.ink-light .greeting { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6), 0 1px 12px rgba(0, 0, 0, 0.5); }
+body.on-hell.ink-light :is(.big-digits, .greeting) { text-shadow: 0 0 3px #000, 0 0 8px rgba(0, 0, 0, 0.9), 0 0 22px rgba(0, 0, 0, 0.75); }
 body.ink-dark .big-digits, body.ink-dark .greeting { color: #0e1a33; color: oklch(from var(--tone, #0e1a33) 0.26 min(c, 0.05) h); }
 body.ink-dark .big-digits .sec, body.ink-dark .big-digits .ampm { color: rgba(14, 26, 51, 0.7); }
 body.ink-dark .big-digits { text-shadow: 0 1px 2px rgba(255, 255, 255, 0.45), 0 2px 22px rgba(255, 255, 255, 0.4); }
@@ -3887,7 +3888,7 @@ body[data-style="desktop"] .ask-text { margin-top: 18px; }
 .ov-warn h2 { margin: 0 40px 16px 0; font-size: 24px; font-weight: 400; line-height: 1.25; }
 .ov-warn p { margin-bottom: 14px; }
 .ov-warn dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 4px 0 40px; font-size: 13px; }
-.ov-acts { display: flex; justify-content: flex-end; gap: 8px; }
+.ov-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .ov-warn button { min-width: 118px; padding: 9px 16px; border: 0; background: #fff; color: #111; font: 600 14px/1.2 inherit; font-family: inherit; cursor: pointer; }
 .ov-warn button:hover { background: #dbe7f7; }
 .ov-warn .ov-x { position: absolute; top: 0; right: 0; min-width: 0; width: 44px; height: 34px; padding: 0; font-size: 18px; font-weight: 400; }

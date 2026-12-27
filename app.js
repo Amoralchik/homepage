@@ -1074,7 +1074,10 @@ const bgApi = (function background() {
     else if (bgMode === 'photo' && !modeState.photo) drawScene(t); // no wallpaper yet
     else drawAltMode(t, dt);
     drawWeather(t, dt);
-    if (bgMode === 'overload') drawOverload(t, dt);
+    const home = bgMode === 'overload-hell' && overloadOk && !reduced && modeState.ov && modeState.ov.age > Hell.LENGTH;
+    if (home) drawCrowd(t, modeState.ov.age, modeState.ov.past); // going home behind the note, not over it
+    if (isOverload()) drawOverload(t, dt);
+    if (isOverload()) breakPicture(t, bgMode === 'overload-hell' && !home);
     drawFinish();
     drawTouch(t, dt);
   }
@@ -1266,6 +1269,7 @@ const bgApi = (function background() {
       case 'photo': return drawPhoto(t);
       case 'solid': return drawSolid(t);
       case 'dusk': return drawDusk(t, dt);
+      case 'overload-hell':
       case 'overload': // its windows go over the weather, later
         if (!showsPhoto() || !modeState.photo) return drawDusk(t, dt);
         drawPhoto(t);
@@ -1412,19 +1416,22 @@ const bgApi = (function background() {
     const breathe = Math.sin(t / 1100) * 0.6;
     const w = 17, h = 14 + breathe, floor = H - 48; // clear of the Desktop taskbar
     const y = floor - h - hop;
+    const up = seen ? Math.max(-2, Math.min(2, (pointer.y - y) / 200)) : 0;
+    paintBlob(b.x, floor, w, h, y, b.look, up, !reduced && t % 5200 < 130);
+  }
+
+  function paintBlob(x, floor, w, h, y, look, up, shut) {
     ctx.fillStyle = 'rgba(0,0,0,0.3)';
     ctx.beginPath();
-    ctx.ellipse(b.x, floor, w * 0.85, 2.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, floor, w * 0.85, 2.5, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#f6f6f4';
     ctx.beginPath();
-    ctx.ellipse(b.x, y, w, h, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, y, w, h, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#16171c';
-    const shut = !reduced && t % 5200 < 130;
-    const up = seen ? Math.max(-2, Math.min(2, (pointer.y - y) / 200)) : 0;
     for (const s of [-1, 1]) {
-      const ex = b.x + s * 5 + b.look * 5, ey = y - 2 + up;
+      const ex = x + s * 5 + look * 5, ey = y - 2 + up;
       if (shut) ctx.fillRect(ex - 2, ey, 4, Math.max(1, HAIR / 2));
       else ctx.fillRect(ex - 1.25, ey - 2, 2.5, 4);
     }
@@ -1436,10 +1443,16 @@ const bgApi = (function background() {
      page has been accepted (setOverload); until then it is plain Dusk.
      Intensity comes from clutter and motion, never from strobing: windows ease
      in and out, stay well under a quarter of the screen, and nothing blinks or
-     inverts. Keep it that way: this is a page people see dozens of times a day. */
+     inverts the page. When a window hangs, the picture breaks around it for a
+     second (hang()), and only there; and now and then a second of Hell goes
+     over everything (burstMaybe()). Other than that, keep it that way: this is a page people see dozens of times a day.
+     Overload Hell (below) is the same desktop for those who ask for the rest. */
   let overloadOk = false;
+  let ovFx = { glitch: true, burst: true, hell: true }; // which ways of breaking the picture are allowed
+  let ovEndless = false; // never closes the windows for the last note, just goes on
   let ovBack = 'dusk'; // what is behind the windows: 'dusk' or 'photo' (the wallpaper)
-  const showsPhoto = () => bgMode === 'photo' || (bgMode === 'overload' && ovBack === 'photo');
+  const isOverload = () => bgMode === 'overload' || bgMode === 'overload-hell';
+  const showsPhoto = () => bgMode === 'photo' || (isOverload() && ovBack === 'photo');
   const OV_UI = '"Segoe UI", "Selawik", system-ui, sans-serif';
   const OV_MONO = 'Consolas, "Cascadia Mono", "JetBrains Mono", monospace';
   const OV_FACTS = [
@@ -1718,6 +1731,63 @@ const bgApi = (function background() {
   });
   const OV_NAMES = Object.keys(OV_KINDS);
 
+  // Hell opens these as well, and more often than the rest
+  Object.assign(OV_KINDS, {
+    again: {
+      w: 340, h: 170, title: () => `Untitled (${Math.ceil(Math.random() * 99)}) - Notepad`,
+      init: () => ({ l: ovPick([['make a copy', 'make it two', 'again'], ['open the door', 'open them all', 'again'], ['i was one', 'i am many', 'again'], ['do not close', 'do not close', 'do not close']]) }),
+      paint(g, s, w, h, P) { s.l.forEach((x, i) => ovText(g, x, 12, 40 + i * 36, 27, P.text, w - 24, { mono: true })); },
+    },
+    ransom: {
+      w: 440, h: 300, title: () => 'feelings.decryptor',
+      init: () => ({ n: 72 * 3600 - Math.floor(Math.random() * 9000) }),
+      tick: s => { s.n--; },
+      paint(g, s, w, h, P) {
+        const clock = [s.n / 3600, s.n / 60 % 60, s.n % 60].map(v => String(Math.floor(v)).padStart(2, '0')).join(':');
+        g.fillStyle = '#b3121d'; g.fillRect(0, 0, w, h);
+        g.strokeStyle = '#fff'; g.lineWidth = 6; g.beginPath(); g.arc(58, 42, 14, Math.PI, 0); g.stroke();
+        g.fillStyle = '#fff'; g.fillRect(36, 42, 44, 36);
+        ovText(g, 'Open up in', 26, 112, 13, '#ffd76a', 80); ovText(g, clock, 20, 136, 20, '#fff', 84, { w: 700, mono: true });
+        g.fillStyle = '#fff'; g.fillRect(118, 14, w - 132, h - 78);
+        ovText(g, 'Oops, your feelings are locked.', 130, 40, 16, '#111', w - 156, { w: 700 });
+        ['What happened to me?', 'You kept everything in one folder.', '', 'Can I get them back?', 'Yes. Tell somebody. It costs nothing', 'and there is no deadline, whatever', 'the clock says.']
+          .forEach((x, i) => ovText(g, x, 130, 66 + i * 19, 13, '#333', w - 156, { w: i % 3 ? 400 : 700 }));
+        g.fillStyle = '#f3e9d2'; g.fillRect(118, h - 54, 142, 28); g.fillRect(w - 156, h - 54, 142, 28);
+        ovText(g, 'Check feelings', 144, h - 35, 13, '#111', 100); ovText(g, 'Unlock', w - 106, h - 35, 13, '#111', 60);
+      },
+    },
+    menu: {
+      w: 300, h: 224, deep: true, title: () => 'autopilot',
+      init: () => ({ v: Array.from({ length: 4 }, Math.random) }),
+      tick: s => { const i = Math.floor(Math.random() * 4); s.v[i] = ovWalk(s.v[i], 0.3); },
+      paint(g, s, w, h, P) {
+        g.fillStyle = P.accent; g.fillRect(12, 14, 11, 11); ovText(g, 'enabled (on bad days)', 32, 24, 13, P.text, w - 40, { mono: true });
+        ['small talk', 'sleep', 'smile', 'delay, ms'].forEach((x, i) => {
+          const y = 42 + i * 30;
+          g.fillStyle = P.line; g.fillRect(12, y, 170, 20);
+          g.fillStyle = P.cols[i]; g.fillRect(12, y, 170 * s.v[i], 20);
+          ovText(g, x, 192, y + 15, 13, P.text, w - 198, { mono: true });
+        });
+        g.fillStyle = P.accent; g.fillRect(12, 168, 11, 11); ovText(g, 'seem fine', 32, 178, 13, P.text, w - 40, { mono: true });
+      },
+    },
+    grades: {
+      w: 400, h: 226, title: () => 'Grades - Spring',
+      init: () => ({ v: [['Lab 0: Get up', 10, 10], ['Homework 1: Reply', 3, 20], ['Homework 2: Rest', 0, 20], ['Project: Be normal', '-', 100], ['Final: Ask for help', '-', 50]] }),
+      paint(g, s, w, h, P) {
+        ovText(g, 'Grades', 14, 30, 20, P.text, 200); ovText(g, 'Total: 97.0%', w - 104, 28, 14, P.dim, 96);
+        g.fillStyle = '#2b2b2b'; g.fillRect(12, 42, w - 24, 26);
+        ovText(g, 'Name', 22, 60, 13, '#fff', 200); ovText(g, 'Score', w - 140, 60, 13, '#fff', 50); ovText(g, 'Out of', w - 72, 60, 13, '#fff', 50);
+        s.v.forEach(([a, b, c], i) => {
+          const y = 88 + i * 24;
+          ovText(g, a, 22, y, 14, P.text, w - 180); ovText(g, String(b), w - 132, y, 14, P.text, 40); ovText(g, String(c), w - 64, y, 14, P.text, 40);
+          g.fillStyle = P.line; g.fillRect(12, y + 7, w - 24, 1);
+        });
+      },
+    },
+  });
+  const HELL_NAMES = [...OV_NAMES, 'again', 'again', 'again', 'again', 'again', 'ransom', 'ransom', 'menu', 'menu', 'grades', 'grades'];
+
   /* The last window: once the pile has closed, one note types itself in the
      quiet, the blob comes over to sit with it, and it closes without saving.
      Not in OV_NAMES on purpose, it never opens among the others. */
@@ -1885,6 +1955,8 @@ const bgApi = (function background() {
     }
     const P = Object.fromEntries(ovProbes.map(([k, el]) => [k, getComputedStyle(el).color]));
     P.cols = [P.c0, P.c1, P.c2, P.c3, P.c4];
+    // Hell needs white windows on a dark desktop: inverted, they turn black
+    if (bgMode === 'overload-hell') Object.assign(P, { win: '#f7f7f7', deep: '#ededed', text: '#0d0d0d', dim: '#444', mute: '#777', line: '#cfcfcf' });
     P.look = ovLookName();
     const L = OV_LOOKS[P.look];
     P.ui = document.body.dataset.style === P.look ? getComputedStyle(document.body).fontFamily : L.font;
@@ -1950,27 +2022,39 @@ const bgApi = (function background() {
   function drawOverload(t, dt) {
     if (!overloadOk) return;
     const recolor = readOvPalette(t);
-    const o = modeState.ov || (modeState.ov = { wins: [], age: 0, open: 0, trails: [] });
+    const o = modeState.ov || (modeState.ov = { wins: [], age: 0, clock: 0, past: 0, round: Math.floor(Math.random() * 1e4), open: 0, trails: [] });
     const zoom = OV_LOOKS[ovPal.look].zoom || 1;
-    const max = Math.round(Math.max(7, Math.min(52, W * H / 23000)) / zoom);
+    const hell = bgMode === 'overload-hell', names = hell ? HELL_NAMES : OV_NAMES;
+    const max = Math.round((hell ? Math.max(9, Math.min(64, W * H / 19000)) : Math.max(7, Math.min(52, W * H / 23000))) / zoom);
     if (reduced) { // one still pile, nothing moving
-      if (!o.wins.length) o.wins = Array.from({ length: Math.min(14, max) }, (_, i) => openOvWindow(OV_NAMES[i % OV_NAMES.length]));
+      if (!o.wins.length) o.wins = Array.from({ length: Math.min(14, max) }, (_, i) => openOvWindow(names[(hell ? i * 5 : i) % names.length]));
       if (!o.note) { o.note = openOvNote(); o.note.s.n = 99; o.wins.push(o.note); }
       o.wins.forEach((w, i) => { paintOvWindow(w, i === o.wins.length - 1); drawOvWindow(w, 1); });
       return;
     }
-    // 42 s of piling up, ~3 s of closing, then one note alone for ~13 s
-    o.age = (o.age + dt) % 58000;
-    const quiet = o.age > 42000;
+    // 42 s of piling up (Hell: all its acts), ~3 s of closing, then one note alone for ~13 s
+    const full = hell ? Hell.LENGTH : 42000;
+    o.age += dt; // in this round
+    o.clock += dt; // since the start
+    if (ovEndless && o.age >= full) { o.past += full; o.age %= full; o.round++; }
+    else if (o.age >= full + 16000) { o.past = 0; o.age %= full + 16000; o.round++; }
+    const quiet = o.age > full;
+    const fast = hell && ovFx.hell; // without its effects Hell keeps Overload's pace
+    if (!hell) burstMaybe(o, quiet || (!ovEndless && o.age > full - 3000));
     o.open -= dt;
     const live = o.wins.filter(w => !w.closing);
     if (quiet) {
+      if (!o.fell) { // the hang that brings the whole pile down
+        o.fell = true;
+        o.hangAt = null;
+        if (live.length) hang(o, live.at(-1), 2);
+      }
       o.trails = [];
       if (o.open <= 0) {
-        for (const w of live.filter(x => x !== o.note).slice(0, 2)) w.closing = true;
+        for (const w of live.filter(x => x !== o.note).slice(0, hell ? 3 : 2)) w.closing = true;
         o.open = 110;
       }
-      if (!o.note && !o.wins.length && o.age < 48000) {
+      if (!o.note && !o.wins.length && o.age < full + 6000) {
         o.note = openOvNote();
         o.noteAt = o.age + 900;
         o.wins.push(o.note);
@@ -1978,23 +2062,24 @@ const bgApi = (function background() {
       if (o.note) {
         const n = Math.max(0, Math.min(o.note.s.x.length, Math.floor((o.age - o.noteAt) / 75)));
         if (n !== o.note.s.n) { o.note.s.n = n; o.note.on = null; } // null: repaint below
-        if (o.age > 57000) o.note.closing = true;
+        if (o.age > full + 15000) o.note.closing = true;
         if (modeState.blob) modeState.blob.sit = o.note.closing ? null : o.note.x + o.note.w + 26;
       }
     } else {
       if (o.note) { o.note.closing = true; o.note = null; }
+      o.fell = false;
       if (modeState.blob) modeState.blob.sit = null;
       if (o.open <= 0) {
-        const kind = ovPick(OV_NAMES);
-        if (o.trails.length < 2 && Math.random() < 0.09) {
+        const kind = ovPick(names);
+        if (o.trails.length < (fast ? 3 : 2) && Math.random() < (fast ? 0.16 : 0.09)) {
           // a hung window: every step of its wandering leaves a copy behind
-          const tk = Math.random() < 0.6 ? ovPick(['dialog', 'dialog', 'charm']) : kind, a = Math.random() * 6.28;
+          const tk = Math.random() < 0.6 ? ovPick(hell ? ['again', 'again', 'dialog', 'charm'] : ['dialog', 'dialog', 'charm']) : kind, a = Math.random() * 6.28;
           o.trails.push({
-            kind: tk, s: OV_KINDS[tk].init(), z: 0.7 + Math.random() * 0.3, n: 8 + Math.floor(Math.random() * 9), wait: 0,
+            kind: tk, s: OV_KINDS[tk].init(), z: 0.7 + Math.random() * 0.3, n: 8 + Math.floor(Math.random() * 9), wait: 0, made: 0,
             x: W * (0.1 + Math.random() * 0.5), y: H * (0.05 + Math.random() * 0.5), a, turn: (Math.random() - 0.5) * 0.5,
           });
         } else o.wins.push(openOvWindow(kind));
-        o.open = 150 + Math.random() * 260;
+        o.open = fast ? 40 + Math.random() * (Math.random() < 0.15 ? 900 : 110) : 150 + Math.random() * 260;
         // now and then an old window is clicked back to the front
         if (live.length > 6 && Math.random() < 0.12) {
           const w = live[Math.floor(Math.random() * live.length)];
@@ -2005,14 +2090,16 @@ const bgApi = (function background() {
       for (const a of o.trails) {
         a.wait -= dt;
         if (a.wait > 0) continue;
-        a.wait = 130;
+        a.wait = fast ? 45 : 130;
         a.a += a.turn;
         // bounce off the edges, so a trail never wanders out of sight
         if ((a.x < 0 && Math.cos(a.a) < 0) || (a.x > W * 0.75 && Math.cos(a.a) > 0)) a.a = Math.PI - a.a;
         if ((a.y < 0 && Math.sin(a.a) < 0) || (a.y > H * 0.7 && Math.sin(a.a) > 0)) a.a = -a.a;
         a.x += Math.cos(a.a) * 26; a.y += Math.sin(a.a) * 22;
-        o.wins.push(openOvWindow(a.kind, a));
+        const copy = openOvWindow(a.kind, a);
+        o.wins.push(copy);
         a.n--;
+        if (++a.made === 4 && o.clock > 4000 && (ovEndless || o.age < full - 5000)) hang(o, copy); // it has been dragging copies for a moment: now it sticks
       }
       o.trails = o.trails.filter(a => a.n > 0);
       for (let i = 0; i < live.length - max; i++) live[i].closing = true;
@@ -2026,6 +2113,72 @@ const bgApi = (function background() {
       if (due) { K.tick(w.s); w.next = t + 200 + Math.random() * 120; }
       if (due || recolor || w.on !== on) paintOvWindow(w, on);
       drawOvWindow(w, 1 - (1 - w.k) ** 3);
+    }
+  }
+
+  /* overload hell — the same desktop, but the picture itself gives way. More
+     windows, a crowd of blobs along the floor, and hell.js cutting it up like a
+     video edit. It ends on the same quiet note, with everything whole again. */
+  // Plain Overload: a window that hangs takes the picture around it along. Seldom:
+  // there are at least 8 s between two of them.
+  function hang(o, w, wide = 1) {
+    if (reduced || !ovFx.glitch || bgMode !== 'overload' || (o.hangAt != null && o.clock - o.hangAt < 8000)) return;
+    if (o.burst && o.clock - o.burst.at < 2500) return; // one thing at a time
+    o.hangAt = o.clock;
+    o.hung = { w, wide, hits: Hell.glitch(Math.floor(Math.random() * 1e9)) };
+  }
+  // And for no reason at all, 8 to 13 s apart, a second of Hell over everything.
+  function burstMaybe(o, no) {
+    if (o.nextBurst == null) o.nextBurst = o.clock + 8000 + Math.random() * 5000;
+    if (o.clock < o.nextBurst || (o.hangAt != null && o.clock - o.hangAt < 3500)) return;
+    if (!no && ovFx.burst) o.burst = { at: o.clock, hits: Hell.burst(Math.floor(Math.random() * 1e9)) };
+    o.nextBurst = null;
+  }
+  function brokenNow(o) {
+    if (reduced || !o) return { plain: true };
+    const all = o.burst && ovFx.burst ? Hell.during(o.burst.hits, o.clock - o.burst.at) : { plain: true };
+    if (!all.plain || !o.hung || !ovFx.glitch) return all;
+    const { w, wide, hits } = o.hung, at = Hell.during(hits, o.clock - o.hangAt);
+    if (at.plain) return at;
+    return { ...at, area: [w.x + w.w / 2, w.y + w.h / 2, w.w * at.reach * wide, w.h * at.reach * wide] };
+  }
+
+  let breaker = null, broken = false, breakerDead = false; // the shader; null until first needed
+  function breakPicture(t, crowd) {
+    if (!overloadOk) return;
+    const o = modeState.ov, age = o ? o.age : 0;
+    if (crowd) drawCrowd(t, reduced ? Hell.LENGTH : age, o ? o.past : 0);
+    const at = bgMode === 'overload' ? brokenNow(o)
+      : !ovFx.hell ? { plain: true } : reduced ? Hell.STILL : Hell.plan(age, o ? o.round : 0, !!(o && o.past));
+    broken = !at.plain;
+    if (breakerDead || at.plain) return;
+    if (breaker && breaker.lost()) breaker = null;
+    if (!breaker && !(breaker = Hell.create())) { breakerDead = true; return; }
+    breaker.paint(canvas, { ...at, scale: renderScale(), t });
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(breaker.canvas, 0, 0, canvas.width / renderScale(), canvas.height / renderScale());
+  }
+
+  // one after another they walk in from the sides, stand around, and go home
+  // when the windows close
+  function drawCrowd(t, age, past = 0) {
+    const n = Math.min(26, Math.round(W / 62)), floor = H - 48, last = Hell.LENGTH;
+    for (let i = 0; i < n; i++) {
+      const r = k => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
+      const side = r(1) < 0.5 ? -1 : 1, edge = side < 0 ? -40 : W + 40;
+      const spot = W * ((i + 0.15 + 0.7 * r(2)) / n), far = Math.abs(spot - edge) / (130 + 90 * r(3)) * 1000;
+      const come = (past + age - 1500 - i / n * 15000) / far, go = (age - last - 1500 * r(4)) / far;
+      if (come <= 0 || go >= 1) continue;
+      const here = Math.min(1, come) - Math.max(0, go), walking = here < 1;
+      const x = edge + (spot - edge) * here, z = 0.85 + 0.35 * r(5);
+      const h = 14 * z + (reduced ? 0 : Math.sin(t / 1100 + i) * 0.6), legs = 9 * z, step = walking ? Math.sin(t / 90 + i) * 4 : 0;
+      const y = floor + 6 * r(6) - legs - h - Math.abs(step) * 0.6;
+      ctx.strokeStyle = '#f6f6f4'; ctx.lineWidth = Math.max(2.5, HAIR);
+      ctx.beginPath();
+      for (const s of [-1, 1]) { ctx.moveTo(x + s * 3, y + h - 2); ctx.lineTo(x + s * 4 + s * step, floor + 6 * r(6)); }
+      ctx.stroke();
+      const look = walking ? (go > 0 ? side : -side) * 0.9 : reduced ? r(7) * 2 - 1 : Math.sin(t / 2600 + i * 2);
+      paintBlob(x, floor + 6 * r(6), 17 * z, h, y, look, 0, !reduced && (t + i * 700) % 5200 < 130);
     }
   }
 
@@ -2081,7 +2234,7 @@ const bgApi = (function background() {
     const p = modeState.photo;
     if (!p) return;
     const pw = W * p.over, ph = H * p.over;
-    const drift = reduced || bgMode === 'overload' ? 0 : 1; // a desktop's wallpaper holds still
+    const drift = reduced || isOverload() ? 0 : 1; // a desktop's wallpaper holds still
     const ox = (pw - W) / 2 * (1 + 0.9 * Math.sin(t / 23000) * drift);
     const oy = (ph - H) / 2 * (1 + 0.9 * Math.sin(t / 31000 + 1.3) * drift);
     ctx.imageSmoothingEnabled = true;
@@ -3842,7 +3995,7 @@ const bgApi = (function background() {
       L.push({ x: W / 2, y: LAMP_Y, c: cone, k: a * flick * (1 + 0.15 * focusBoost), reach: far * 1.3, lamp: true });
     } else if (bgMode === 'retro' && (pal.sun || pal.moon)) {
       L.push({ x: W / 2, y: H * 0.44 - Math.min(W, H) * 0.05, c: pal.sun ? pal.sunGlow : th.glow, k: 0.7, reach: far * 0.7 });
-    } else if (bgMode === 'dusk' || (bgMode === 'overload' && !(showsPhoto() && modeState.photo))) {
+    } else if (bgMode === 'dusk' || (isOverload() && !(showsPhoto() && modeState.photo))) {
       L.push({ x: W * 0.7, y: H * 0.84, c: pal.sunGlow, k: pal.sun ? 0.8 : 0.4, reach: far * 0.7 });
     } else if (bgMode === 'shooting' && modeState.meteor) {
       const m = modeState.meteor;
@@ -4201,6 +4354,9 @@ const bgApi = (function background() {
     setMode(mode) {
       if (mode === bgMode) return;
       bgMode = mode;
+      ovPalAt = -1e9; // Hell has its own window colors
+      broken = false;
+      if (breaker && !isOverload()) { breaker.free(); breaker = null; }
       syncVideoPlayback();
       buildModeExtras();
       if (reduced) draw(0);
@@ -4270,12 +4426,18 @@ const bgApi = (function background() {
       syncVideoPlayback();
       if (reduced) draw(0);
     },
+    // Overload goes on for good instead of ending on its note
+    setEndless(v) { ovEndless = !!v; },
+    // { glitch, burst, hell }: what may break the picture
+    setOverloadFx(fx) { ovFx = fx; if (reduced) draw(0); },
     // what Ruins prints: its own temple or 'photo'
     setRuinsPic(v) { ruinsPic = v; if (reduced) draw(0); },
     // Bay's colours: 'day' or 'theme'
     setBayInk(v) { bayInk = v; if (modeState.bay) modeState.bay.at = -1e9; if (reduced) draw(0); },
     // Blood's colour: 'blood' or 'theme'
     setBloodInk(v) { bloodInk = v; if (modeState.blood) modeState.blood.at = -1e9; if (reduced) draw(0); },
+    // Overload is mid-glitch: not the moment to judge what is behind the clock
+    broken: () => broken,
     // the Overload warning was accepted: let its windows open
     setOverload(ok) { overloadOk = !!ok; if (reduced) draw(0); },
     setFocus(on) {
@@ -4752,13 +4914,14 @@ const bgApi = (function background() {
 
   // background style
   const bgSelect = document.getElementById('bg-select');
-  const VALID_BGS = ['scene', 'aurora', 'grid', 'lamp', 'noise', 'particles', 'retro', 'shooting', 'grain', 'halftone', 'halftone-color', 'dither', 'photo', 'solid', 'dusk', 'overload', 'ruins', 'bay', 'blood'];
+  const VALID_BGS = ['scene', 'aurora', 'grid', 'lamp', 'noise', 'particles', 'retro', 'shooting', 'grain', 'halftone', 'halftone-color', 'dither', 'photo', 'solid', 'dusk', 'overload', 'overload-hell', 'ruins', 'bay', 'blood'];
   const WALL_BGS = ['halftone', 'halftone-color', 'dither', 'photo']; // modes that draw the wallpaper
   // Overload can sit on the wallpaper too (Background → Behind)
   const ovBackdrop = () => (loadStored('home:ovBack') === 'photo' ? 'photo' : 'dusk');
   // Ruins can print the wallpaper instead of its temple (Background → Picture)
   const ruinsPicture = () => (loadStored('home:ruinsPic') === 'photo' ? 'photo' : 'ruins');
-  const usesWall = () => WALL_BGS.includes(currentBg()) || (currentBg() === 'overload' && ovBackdrop() === 'photo')
+  const onOverload = () => currentBg().startsWith('overload');
+  const usesWall = () => WALL_BGS.includes(currentBg()) || (onOverload() && ovBackdrop() === 'photo')
     || (currentBg() === 'ruins' && ruinsPicture() === 'photo');
   function currentBg() {
     const b = loadStored('home:bg');
@@ -4777,6 +4940,37 @@ const bgApi = (function background() {
     if (b.dataset.back === 'photo' && !hasWallpaper) setWallModal(true); // nothing to show yet
   });
   bgApi.setBackdrop(ovBackdrop());
+  // what breaks the picture in either Overload can be switched off, for people it
+  // could harm: the windows alone are a scene too
+  const OV_FX = {
+    'ov-glitch-on': { bg: 'overload', name: 'glitch', key: 'home:ovGlitch' },
+    'ov-burst-on': { bg: 'overload', name: 'burst', key: 'home:ovBurst' },
+    'ov-hell-on': { bg: 'overload-hell', name: 'hell', key: 'home:ovHell' },
+  };
+  const fxOn = fx => loadStored(fx.key) !== 'off';
+  const applyFx = () => bgApi.setOverloadFx(Object.fromEntries(Object.values(OV_FX).map(fx => [fx.name, fxOn(fx)])));
+  function fxOff() { // all of this background's effects
+    for (const fx of Object.values(OV_FX)) if (fx.bg === currentBg()) store(fx.key, 'off');
+    applyFx();
+    renderBgOpts();
+  }
+  for (const [id, fx] of Object.entries(OV_FX)) document.getElementById(id).addEventListener('change', e => {
+    store(fx.key, e.target.checked ? 'on' : 'off');
+    applyFx();
+    askOverload(); // turning one on may need the full warning
+  });
+  applyFx();
+  // both Overloads end each round on a quiet note, unless told never to stop
+  const ovEndOpts = document.getElementById('ov-end-opts');
+  const ovEnd = () => (loadStored('home:ovEnd') === 'never' ? 'never' : 'note');
+  ovEndOpts.addEventListener('click', e => {
+    const b = e.target.closest('button[data-end]');
+    if (!b) return;
+    store('home:ovEnd', b.dataset.end);
+    bgApi.setEndless(b.dataset.end === 'never');
+    renderBgOpts();
+  });
+  bgApi.setEndless(ovEnd() === 'never');
   const ruinsPicOpts = document.getElementById('ruins-pic-opts');
   function setRuinsPic(v) {
     store('home:ruinsPic', v);
@@ -4820,8 +5014,14 @@ const bgApi = (function background() {
     document.getElementById('dots-row').hidden = !cur.startsWith('halftone');
     document.getElementById('solid-row').hidden = cur !== 'solid';
     const wallKnobs = usesWall();
-    document.getElementById('ov-back-row').hidden = cur !== 'overload';
+    document.getElementById('ov-back-row').hidden = !onOverload();
     for (const b of ovBackOpts.children) markOn(b, b.dataset.back === ovBackdrop());
+    document.getElementById('ov-end-row').hidden = !onOverload();
+    for (const [id, fx] of Object.entries(OV_FX)) {
+      document.getElementById(id).checked = fxOn(fx);
+      document.getElementById(id).closest('label').hidden = fx.bg !== cur;
+    }
+    for (const b of ovEndOpts.children) markOn(b, b.dataset.end === ovEnd());
     document.getElementById('ruins-pic-row').hidden = cur !== 'ruins';
     for (const b of ruinsPicOpts.children) markOn(b, b.dataset.pic === ruinsPicture());
     document.getElementById('bay-ink-row').hidden = cur !== 'bay';
@@ -4836,24 +5036,40 @@ const bgApi = (function background() {
     bgApi.setMode(mode);
     renderBgOpts();
     askOverload();
+    dispatchEvent(new Event('bgchange'));
   }
 
   // Overload asks before it runs. The answer is kept outside the 'home:' keys
   // on purpose: a synced, imported or shared setup must ask on each device.
+  const ovKey = () => (currentBg() === 'overload-hell' ? 'overload-hell:ok' : 'overload:ok2'); // 2: it got harsher, so it asks again
+  function ovSaid(v) {
+    try { if (v) localStorage.setItem(ovKey(), v); return localStorage.getItem(ovKey()); } catch (e) { return v || null; }
+  }
+  let ovAsked = ''; // which of the two the open warning is about
   function askOverload() {
-    if (currentBg() !== 'overload') return;
-    let ok = false;
-    try { ok = localStorage.getItem('overload:ok') === '1'; } catch (e) { }
-    if (ok) { bgApi.setOverload(true); return; }
+    if (!onOverload()) return;
+    // '1': everything · 'calm': only without effects, so an effect that is on asks again
+    const said = ovSaid(), ok = said === '1' || (said === 'calm' && !Object.values(OV_FX).some(fx => fx.bg === currentBg() && fxOn(fx)));
+    bgApi.setOverload(ok); // a yes to one is not a yes to the other
+    if (ok) return;
     const dlg = document.getElementById('ov-warn');
+    for (const el of dlg.querySelectorAll('[data-for]')) el.hidden = el.dataset.for !== currentBg();
+    ovAsked = currentBg();
     if (!dlg.open) dlg.showModal();
   }
   {
     const dlg = document.getElementById('ov-warn');
     dlg.addEventListener('keydown', e => e.stopPropagation()); // no page shortcuts behind it
     dlg.addEventListener('close', () => {
+      // the answer is only good for the scene it was asked about
+      if (ovAsked !== currentBg()) { dlg.returnValue = ''; return askOverload(); }
+      const back = ovSaid() === 'calm'; // it already ran without effects: a no goes back to that
       if (dlg.returnValue === 'run') {
-        try { localStorage.setItem('overload:ok', '1'); } catch (e) { }
+        ovSaid('1');
+        bgApi.setOverload(true);
+      } else if (dlg.returnValue === 'calm' || back) {
+        fxOff();
+        ovSaid('calm');
         bgApi.setOverload(true);
       } else setBg('dusk'); // Don't run, × and Esc
       dlg.returnValue = '';
@@ -5449,7 +5665,7 @@ const bgApi = (function background() {
   // happened — hop to Photo so the pick is visible right away
   function showWallpaperMode() {
     if (usesWall()) return;
-    if (currentBg() === 'overload') setBackdrop('photo');
+    if (onOverload()) setBackdrop('photo');
     else setBg('photo');
   }
 
@@ -8196,6 +8412,7 @@ const bgApi = (function background() {
     ['Clock', 'clock-size-opts'],
     ['Clock', 'clock-opts', undefined, 'hour format'],
     ['Behind the windows', 'ov-back-opts', undefined, 'overload wallpaper'],
+    ['Overload ending', 'ov-end-opts', undefined, 'continuous endless loop'],
     ['Ruins picture', 'ruins-pic-opts', undefined, 'dots wallpaper'],
     ['Bay colour', 'bay-ink-opts', undefined, 'lighthouse theme'],
     ['Blood colour', 'blood-ink-opts', undefined, 'liquid fluid theme'],
@@ -8208,6 +8425,9 @@ const bgApi = (function background() {
     ['Background animation', 'anim-on', 'motion pause stop still animate'],
     ['Pointer glow', 'motion-on', 'motion effects'],
     ['Weather and light on panels', 'touch-on', 'rain snow shadow react'],
+    ['Overload: glitches', 'ov-glitch-on', 'effects flashing hanging windows'],
+    ['Overload: bursts of Hell', 'ov-burst-on', 'effects flashing glitch'],
+    ['Overload Hell: effects', 'ov-hell-on', 'glitch flashing cuts'],
     ['Weather in the info bar', 'wx-on', ''],
     ['Search suggestions', 'suggest-on', 'autocomplete'],
     ['Recent searches', 'history-on', 'history remember'],
@@ -9632,6 +9852,11 @@ const bgApi = (function background() {
   function sampleInk() {
     const mode = inkMode();
     if (mode !== 'auto') { setInkClass(mode === 'theme' ? null : mode); return; }
+    // Overload Hell cuts between light and dark all the time: hold still, on a dark halo (style.css)
+    const hell = loadStored('home:bg') === 'overload-hell';
+    document.body.classList.toggle('on-hell', hell);
+    if (hell) { setInkClass('light'); return; }
+    if (bgApi.broken()) return;
     const stack = document.querySelector('.top-stack');
     const bg = document.getElementById('bg');
     const r = stack && stack.getBoundingClientRect();
@@ -9679,6 +9904,7 @@ const bgApi = (function background() {
     // the background drifts, crossfades and changes phase: re-check now and then
     setTimeout(sampleInk, 300);
     setTimeout(sampleInk, 1500);
+    addEventListener('bgchange', sampleInk);
     setInterval(() => { if (!document.hidden) sampleInk(); }, 4000);
   })();
 
@@ -11064,6 +11290,10 @@ const bgApi = (function background() {
       overload: {
         'home:style': 'desktop', 'home:styleV': '2', 'home:theme': 'dusk', 'home:phase': 'evening',
         'home:bg': 'overload', 'home:bgLook': 'auto', 'home:frame': 'auto',
+      },
+      'overload-hell': {
+        'home:style': 'desktop', 'home:styleV': '2', 'home:theme': 'dusk', 'home:phase': 'evening',
+        'home:bg': 'overload-hell', 'home:bgLook': 'auto', 'home:frame': 'auto',
       },
       ruins: {
         'home:theme': 'red', 'home:phase': 'night', 'home:bg': 'ruins', 'home:ruinsPic': 'ruins', 'home:bgLook': 'auto',
