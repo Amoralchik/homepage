@@ -645,6 +645,11 @@ exception is `Hell.burst`: every 8 to 13 s about one second of Hell, hard cuts a
 all, over the whole picture. It keeps clear of the hangs, so the two together
 stay under three flashes a second.
 
+**Switches.** `home:ovGlitch`, `home:ovBurst` and `home:ovHell` turn off what
+breaks the picture. The warning offers the same as "Run without effects", stored
+as `calm` instead of `1`: turning an effect on after that asks again, and so does
+an imported setup that has one on. Any new effect needs a switch in `OV_FX`.
+
 **Ending** (`home:ovEnd`, both Overloads): `note` by default, or `never`, which
 skips the quiet part. Hell then cuts a new round straight onto the last one.
 

@@ -230,6 +230,9 @@
             <button type="button" data-end="never" title="The windows and effects go on without a pause">Never stops</button>
           </div>
         </div>
+        <label class="set-switch" title="A window that hangs breaks the picture around it" hidden><span>Glitches around hanging windows</span><input type="checkbox" id="ov-glitch-on" /></label>
+        <label class="set-switch" title="Every so often the whole background breaks up for a second" hidden><span>One-second bursts of Hell</span><input type="checkbox" id="ov-burst-on" /></label>
+        <label class="set-switch" title="Hard cuts, inverted colours and static. Without them the windows stay, at a calmer pace" hidden><span>Hell effects</span><input type="checkbox" id="ov-hell-on" /></label>
         <div class="set-row" id="ruins-pic-row" hidden>
           <span class="set-name">Picture</span>
           <div class="phase-opts" id="ruins-pic-opts" role="group" aria-label="What the dots show">
@@ -742,11 +745,12 @@
       <div id="ov-warn-text">
         <p data-for="overload-hell" hidden>Everything in Overload, cut up like a fast video: hard cuts up to six times a second, static, freezes, inverted and split colours, dense stripes and dots. It is made to stay under three full-screen flashes a second, but it can still trigger seizures in people with photosensitive epilepsy, and cause headaches or nausea in others.</p>
         <p data-for="overload">Windows open and close quickly, many at once, and now and then the whole picture breaks up for a second, with hard cuts, inverted colours and static. It has no strobe, but fast motion can still cause discomfort or trigger seizures in people with photosensitive epilepsy.</p>
-        <p>Please don’t run it if that could be you.</p>
+        <p>Without effects the picture never breaks, but windows still open and close quickly. Please don’t run either if that could harm you.</p>
       </div>
       <dl><dt>App:</dt><dd data-for="overload">overload.exe</dd><dd data-for="overload-hell" hidden>overload_hell.exe</dd><dt>Publisher:</dt><dd>Unknown</dd></dl>
       <div class="ov-acts">
         <button value="run">Run anyway</button>
+        <button value="calm">Run without effects</button>
         <button value="no" autofocus>Don’t run</button>
       </div>
     </form>

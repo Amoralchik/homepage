@@ -237,7 +237,7 @@ Pick one in **Settings → Look → Style**. Every theme works with every style.
 | **Ruins** | An old temple in the woods, printed in dots of one theme-coloured ink. *Picture → My wallpaper* prints your own image the same way |
 | **Bay** | A lighthouse over the water in five colours that move from dawn to night. Your live weather brings its clouds, rain, snow, fog and storms. *Colour → Theme* tints it |
 | **Blood** | Liquid circling the search box, merging and pulling apart, simulated live and printed in three tones, in honour of the fluid on [blood-lang.org](https://blood-lang.org). It leans towards the cursor and a click splashes it. *Colour → Theme* takes your theme's colour |
-| **Overload** | A desktop at dusk with far too many windows open, where a window that hangs breaks the picture around it and now and then everything breaks for a second, then one quiet note. *Ending → Never stops* keeps this one and Overload Hell going without the pause. Asks before it runs |
+| **Overload** | A desktop at dusk with far too many windows open, where a window that hangs breaks the picture around it and now and then everything breaks for a second, then one quiet note. *Ending → Never stops* keeps this one and Overload Hell going without the pause. The effects in both can be switched off, in the warning or under the background picker. Asks before it runs |
 | **Overload Hell** | The same desktop cut up like a fast, broken video edit: RGB split, inversion, datamosh, static, dropped frames and freezes, a new cut every round, then the quiet note. Asks separately, and is not for anyone with photosensitive epilepsy |
 | **Solid** | A two-color gradient of your choosing, stars still twinkle |
 

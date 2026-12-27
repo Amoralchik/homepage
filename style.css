@@ -3888,7 +3888,7 @@ body[data-style="desktop"] .ask-text { margin-top: 18px; }
 .ov-warn h2 { margin: 0 40px 16px 0; font-size: 24px; font-weight: 400; line-height: 1.25; }
 .ov-warn p { margin-bottom: 14px; }
 .ov-warn dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 4px 0 40px; font-size: 13px; }
-.ov-acts { display: flex; justify-content: flex-end; gap: 8px; }
+.ov-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .ov-warn button { min-width: 118px; padding: 9px 16px; border: 0; background: #fff; color: #111; font: 600 14px/1.2 inherit; font-family: inherit; cursor: pointer; }
 .ov-warn button:hover { background: #dbe7f7; }
 .ov-warn .ov-x { position: absolute; top: 0; right: 0; min-width: 0; width: 44px; height: 34px; padding: 0; font-size: 18px; font-weight: 400; }

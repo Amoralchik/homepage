@@ -1448,6 +1448,7 @@ const bgApi = (function background() {
      over everything (burstMaybe()). Other than that, keep it that way: this is a page people see dozens of times a day.
      Overload Hell (below) is the same desktop for those who ask for the rest. */
   let overloadOk = false;
+  let ovFx = { glitch: true, burst: true, hell: true }; // which ways of breaking the picture are allowed
   let ovEndless = false; // never closes the windows for the last note, just goes on
   let ovBack = 'dusk'; // what is behind the windows: 'dusk' or 'photo' (the wallpaper)
   const isOverload = () => bgMode === 'overload' || bgMode === 'overload-hell';
@@ -2038,6 +2039,7 @@ const bgApi = (function background() {
     if (ovEndless && o.age >= full) { o.past += full; o.age %= full; o.round++; }
     else if (o.age >= full + 16000) { o.past = 0; o.age %= full + 16000; o.round++; }
     const quiet = o.age > full;
+    const fast = hell && ovFx.hell; // without its effects Hell keeps Overload's pace
     if (!hell) burstMaybe(o, quiet || (!ovEndless && o.age > full - 3000));
     o.open -= dt;
     const live = o.wins.filter(w => !w.closing);
@@ -2069,7 +2071,7 @@ const bgApi = (function background() {
       if (modeState.blob) modeState.blob.sit = null;
       if (o.open <= 0) {
         const kind = ovPick(names);
-        if (o.trails.length < (hell ? 3 : 2) && Math.random() < (hell ? 0.16 : 0.09)) {
+        if (o.trails.length < (fast ? 3 : 2) && Math.random() < (fast ? 0.16 : 0.09)) {
           // a hung window: every step of its wandering leaves a copy behind
           const tk = Math.random() < 0.6 ? ovPick(hell ? ['again', 'again', 'dialog', 'charm'] : ['dialog', 'dialog', 'charm']) : kind, a = Math.random() * 6.28;
           o.trails.push({
@@ -2077,7 +2079,7 @@ const bgApi = (function background() {
             x: W * (0.1 + Math.random() * 0.5), y: H * (0.05 + Math.random() * 0.5), a, turn: (Math.random() - 0.5) * 0.5,
           });
         } else o.wins.push(openOvWindow(kind));
-        o.open = hell ? 40 + Math.random() * (Math.random() < 0.15 ? 900 : 110) : 150 + Math.random() * 260;
+        o.open = fast ? 40 + Math.random() * (Math.random() < 0.15 ? 900 : 110) : 150 + Math.random() * 260;
         // now and then an old window is clicked back to the front
         if (live.length > 6 && Math.random() < 0.12) {
           const w = live[Math.floor(Math.random() * live.length)];
@@ -2088,7 +2090,7 @@ const bgApi = (function background() {
       for (const a of o.trails) {
         a.wait -= dt;
         if (a.wait > 0) continue;
-        a.wait = hell ? 45 : 130;
+        a.wait = fast ? 45 : 130;
         a.a += a.turn;
         // bounce off the edges, so a trail never wanders out of sight
         if ((a.x < 0 && Math.cos(a.a) < 0) || (a.x > W * 0.75 && Math.cos(a.a) > 0)) a.a = Math.PI - a.a;
@@ -2120,7 +2122,7 @@ const bgApi = (function background() {
   // Plain Overload: a window that hangs takes the picture around it along. Seldom:
   // there are at least 8 s between two of them.
   function hang(o, w, wide = 1) {
-    if (reduced || bgMode !== 'overload' || (o.hangAt != null && o.clock - o.hangAt < 8000)) return;
+    if (reduced || !ovFx.glitch || bgMode !== 'overload' || (o.hangAt != null && o.clock - o.hangAt < 8000)) return;
     if (o.burst && o.clock - o.burst.at < 2500) return; // one thing at a time
     o.hangAt = o.clock;
     o.hung = { w, wide, hits: Hell.glitch(Math.floor(Math.random() * 1e9)) };
@@ -2129,13 +2131,13 @@ const bgApi = (function background() {
   function burstMaybe(o, no) {
     if (o.nextBurst == null) o.nextBurst = o.clock + 8000 + Math.random() * 5000;
     if (o.clock < o.nextBurst || (o.hangAt != null && o.clock - o.hangAt < 3500)) return;
-    if (!no) o.burst = { at: o.clock, hits: Hell.burst(Math.floor(Math.random() * 1e9)) };
+    if (!no && ovFx.burst) o.burst = { at: o.clock, hits: Hell.burst(Math.floor(Math.random() * 1e9)) };
     o.nextBurst = null;
   }
   function brokenNow(o) {
     if (reduced || !o) return { plain: true };
-    const all = o.burst ? Hell.during(o.burst.hits, o.clock - o.burst.at) : { plain: true };
-    if (!all.plain || !o.hung) return all;
+    const all = o.burst && ovFx.burst ? Hell.during(o.burst.hits, o.clock - o.burst.at) : { plain: true };
+    if (!all.plain || !o.hung || !ovFx.glitch) return all;
     const { w, wide, hits } = o.hung, at = Hell.during(hits, o.clock - o.hangAt);
     if (at.plain) return at;
     return { ...at, area: [w.x + w.w / 2, w.y + w.h / 2, w.w * at.reach * wide, w.h * at.reach * wide] };
@@ -2147,7 +2149,7 @@ const bgApi = (function background() {
     const o = modeState.ov, age = o ? o.age : 0;
     if (crowd) drawCrowd(t, reduced ? Hell.LENGTH : age, o ? o.past : 0);
     const at = bgMode === 'overload' ? brokenNow(o)
-      : reduced ? Hell.STILL : Hell.plan(age, o ? o.round : 0, !!(o && o.past));
+      : !ovFx.hell ? { plain: true } : reduced ? Hell.STILL : Hell.plan(age, o ? o.round : 0, !!(o && o.past));
     broken = !at.plain;
     if (breakerDead || at.plain) return;
     if (breaker && breaker.lost()) breaker = null;
@@ -4426,6 +4428,8 @@ const bgApi = (function background() {
     },
     // Overload goes on for good instead of ending on its note
     setEndless(v) { ovEndless = !!v; },
+    // { glitch, burst, hell }: what may break the picture
+    setOverloadFx(fx) { ovFx = fx; if (reduced) draw(0); },
     // what Ruins prints: its own temple or 'photo'
     setRuinsPic(v) { ruinsPic = v; if (reduced) draw(0); },
     // Bay's colours: 'day' or 'theme'
@@ -4936,6 +4940,26 @@ const bgApi = (function background() {
     if (b.dataset.back === 'photo' && !hasWallpaper) setWallModal(true); // nothing to show yet
   });
   bgApi.setBackdrop(ovBackdrop());
+  // what breaks the picture in either Overload can be switched off, for people it
+  // could harm: the windows alone are a scene too
+  const OV_FX = {
+    'ov-glitch-on': { bg: 'overload', name: 'glitch', key: 'home:ovGlitch' },
+    'ov-burst-on': { bg: 'overload', name: 'burst', key: 'home:ovBurst' },
+    'ov-hell-on': { bg: 'overload-hell', name: 'hell', key: 'home:ovHell' },
+  };
+  const fxOn = fx => loadStored(fx.key) !== 'off';
+  const applyFx = () => bgApi.setOverloadFx(Object.fromEntries(Object.values(OV_FX).map(fx => [fx.name, fxOn(fx)])));
+  function fxOff() { // all of this background's effects
+    for (const fx of Object.values(OV_FX)) if (fx.bg === currentBg()) store(fx.key, 'off');
+    applyFx();
+    renderBgOpts();
+  }
+  for (const [id, fx] of Object.entries(OV_FX)) document.getElementById(id).addEventListener('change', e => {
+    store(fx.key, e.target.checked ? 'on' : 'off');
+    applyFx();
+    askOverload(); // turning one on may need the full warning
+  });
+  applyFx();
   // both Overloads end each round on a quiet note, unless told never to stop
   const ovEndOpts = document.getElementById('ov-end-opts');
   const ovEnd = () => (loadStored('home:ovEnd') === 'never' ? 'never' : 'note');
@@ -4993,6 +5017,10 @@ const bgApi = (function background() {
     document.getElementById('ov-back-row').hidden = !onOverload();
     for (const b of ovBackOpts.children) markOn(b, b.dataset.back === ovBackdrop());
     document.getElementById('ov-end-row').hidden = !onOverload();
+    for (const [id, fx] of Object.entries(OV_FX)) {
+      document.getElementById(id).checked = fxOn(fx);
+      document.getElementById(id).closest('label').hidden = fx.bg !== cur;
+    }
     for (const b of ovEndOpts.children) markOn(b, b.dataset.end === ovEnd());
     document.getElementById('ruins-pic-row').hidden = cur !== 'ruins';
     for (const b of ruinsPicOpts.children) markOn(b, b.dataset.pic === ruinsPicture());
@@ -5014,22 +5042,34 @@ const bgApi = (function background() {
   // Overload asks before it runs. The answer is kept outside the 'home:' keys
   // on purpose: a synced, imported or shared setup must ask on each device.
   const ovKey = () => (currentBg() === 'overload-hell' ? 'overload-hell:ok' : 'overload:ok2'); // 2: it got harsher, so it asks again
+  function ovSaid(v) {
+    try { if (v) localStorage.setItem(ovKey(), v); return localStorage.getItem(ovKey()); } catch (e) { return v || null; }
+  }
+  let ovAsked = ''; // which of the two the open warning is about
   function askOverload() {
     if (!onOverload()) return;
-    let ok = false;
-    try { ok = localStorage.getItem(ovKey()) === '1'; } catch (e) { }
+    // '1': everything · 'calm': only without effects, so an effect that is on asks again
+    const said = ovSaid(), ok = said === '1' || (said === 'calm' && !Object.values(OV_FX).some(fx => fx.bg === currentBg() && fxOn(fx)));
     bgApi.setOverload(ok); // a yes to one is not a yes to the other
     if (ok) return;
     const dlg = document.getElementById('ov-warn');
     for (const el of dlg.querySelectorAll('[data-for]')) el.hidden = el.dataset.for !== currentBg();
+    ovAsked = currentBg();
     if (!dlg.open) dlg.showModal();
   }
   {
     const dlg = document.getElementById('ov-warn');
     dlg.addEventListener('keydown', e => e.stopPropagation()); // no page shortcuts behind it
     dlg.addEventListener('close', () => {
+      // the answer is only good for the scene it was asked about
+      if (ovAsked !== currentBg()) { dlg.returnValue = ''; return askOverload(); }
+      const back = ovSaid() === 'calm'; // it already ran without effects: a no goes back to that
       if (dlg.returnValue === 'run') {
-        try { localStorage.setItem(ovKey(), '1'); } catch (e) { }
+        ovSaid('1');
+        bgApi.setOverload(true);
+      } else if (dlg.returnValue === 'calm' || back) {
+        fxOff();
+        ovSaid('calm');
         bgApi.setOverload(true);
       } else setBg('dusk'); // Don't run, × and Esc
       dlg.returnValue = '';
@@ -8385,6 +8425,9 @@ const bgApi = (function background() {
     ['Background animation', 'anim-on', 'motion pause stop still animate'],
     ['Pointer glow', 'motion-on', 'motion effects'],
     ['Weather and light on panels', 'touch-on', 'rain snow shadow react'],
+    ['Overload: glitches', 'ov-glitch-on', 'effects flashing hanging windows'],
+    ['Overload: bursts of Hell', 'ov-burst-on', 'effects flashing glitch'],
+    ['Overload Hell: effects', 'ov-hell-on', 'glitch flashing cuts'],
     ['Weather in the info bar', 'wx-on', ''],
     ['Search suggestions', 'suggest-on', 'autocomplete'],
     ['Recent searches', 'history-on', 'history remember'],
