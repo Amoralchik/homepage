@@ -28,7 +28,8 @@ const Hell = (() => {
   }
 
   // One round as a list of shots: { at, act, other, seed, fps, ... }
-  function edit(round) {
+  // `going`: it carries on from another round, so it neither starts clean nor slow
+  function edit(round, going = false) {
     const rnd = random(round * 7919 + 17), pick = a => a[Math.floor(rnd() * a.length)];
     const shots = [];
     let at = 0;
@@ -39,14 +40,17 @@ const Hell = (() => {
       at += beats * BEAT;
     };
     // it starts as a desktop with a loose cable
-    cut(3, 0, { noise: 0, plain: true });
-    cut(0.5, 1, { slip: 0.6, noise: 0.6 });
-    cut(2.5, 0, { noise: 0, plain: true });
-    cut(0.5, 1, { slip: 0.8, noise: 0.8 });
-    cut(0.5, 0, { noise: 0.5, fps: 12 });
-    cut(1, 1, { slip: 0.8, zoom: 0.3, noise: 0.9 });
+    if (going) cut(1, 3, { slip: 1, zoom: 0.4, noise: 0.8 });
+    else {
+      cut(3, 0, { noise: 0, plain: true });
+      cut(0.5, 1, { slip: 0.6, noise: 0.6 });
+      cut(2.5, 0, { noise: 0, plain: true });
+      cut(0.5, 1, { slip: 0.8, noise: 0.8 });
+      cut(0.5, 0, { noise: 0.5, fps: 12 });
+      cut(1, 1, { slip: 0.8, zoom: 0.3, noise: 0.9 });
+    }
 
-    let last = 1;
+    let last = shots.at(-1).act;
     const next = beats => {
       const same = beats < 1 || shots.at(-1).at > at - BEAT; // too soon to change the light
       const pool = [1, 2, 3, 4, 5, 6, 7, 3, 7].filter(a => a !== last && (!same || bright(a) === bright(last)));
@@ -69,7 +73,7 @@ const Hell = (() => {
     });
     const end = LENGTH / BEAT;
     while (at / BEAT < end - 4) {
-      const left = end - 4 - at / BEAT, heat = at / LENGTH, r = rnd();
+      const left = end - 4 - at / BEAT, heat = going ? 0.5 + at / LENGTH / 2 : at / LENGTH, r = rnd();
       if (r < 0.34 + heat * 0.2 && left > 4) { // burst
         goDark();
         for (let n = Math.min(left * 2 - 3, 4 + Math.floor(rnd() * 7)); n >= 1; n--) cut(0.5, next(0.5), mess(1));
@@ -89,8 +93,8 @@ const Hell = (() => {
 
   // what is on screen at this age of the round
   let made = null;
-  function plan(age, round = 0) {
-    if (!made || made.round !== round) made = { round, shots: edit(round) };
+  function plan(age, round = 0, going = false) {
+    if (!made || made.round !== round || made.going !== going) made = { round, going, shots: edit(round, going) };
     const { shots } = made, final = shots.at(-1);
     if (age >= LENGTH) {
       // the pieces snap back into place, a few more on every beat
@@ -117,6 +121,23 @@ const Hell = (() => {
     hit(180 + rnd() * 80, 180 + rnd() * 200, 0.8, {});
     hit(420 + rnd() * 380, 180 + rnd() * 120, 1.25, { fps: 3, rip: 0.9, slip: 1, noise: 0.6, other: pick(looks) });
     if (rnd() < 0.6) hit(180 + rnd() * 60, 0, 0.6, { rip: 0.5 });
+    return hits;
+  }
+  // About a second of Hell over the whole picture, for plain Overload: up to four
+  // hard cuts on the same beat, then the desktop is back as if nothing happened
+  function burst(seed) {
+    const rnd = random(seed), pick = a => a[Math.floor(rnd() * a.length)];
+    const looks = ACTS.map((_, i) => i).slice(1), hits = [];
+    let at = 0;
+    for (const n of pick([[2, 2, 2], [3, 1, 2], [1, 1, 2, 2], [2, 1, 1, 2], [4, 2], [2, 4]])) {
+      const act = looks.splice(Math.floor(rnd() * looks.length), 1)[0], ms = n * BEAT / 2;
+      hits.push({
+        at, ms, act, other: pick(looks.filter(i => bright(i) === bright(act)).concat(bright(act) ? 1 : 3)), seed: Math.floor(rnd() * 1e6),
+        fps: n > 2 ? pick([60, 8, 4]) : pick([60, 60, 12]), slip: rnd() < 0.7 ? 0.3 + rnd() * 0.7 : 0, rip: rnd() < 0.5 ? 0.12 + rnd() * 0.2 : 0,
+        noise: 0.3 + rnd() * 0.5, zoom: rnd() < 0.5 ? 0.1 + rnd() * 0.3 : 0, roll: rnd() < 0.15 ? rnd() : 0, tile: rnd() < 0.1 ? 2 : 1,
+      });
+      at += ms;
+    }
     return hits;
   }
   const during = (hits, since) => {
@@ -395,7 +416,7 @@ void main() {
     };
   }
 
-  return { ACTS, BEAT, HEAL, LENGTH, STILL, bright, edit, plan, glitch, during, create };
+  return { ACTS, BEAT, HEAL, LENGTH, STILL, bright, edit, plan, glitch, burst, during, create };
 })();
 
 if (typeof module !== 'undefined') module.exports = Hell;

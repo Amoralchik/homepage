@@ -1075,7 +1075,7 @@ const bgApi = (function background() {
     else drawAltMode(t, dt);
     drawWeather(t, dt);
     const home = bgMode === 'overload-hell' && overloadOk && !reduced && modeState.ov && modeState.ov.age > Hell.LENGTH;
-    if (home) drawCrowd(t, modeState.ov.age); // going home behind the note, not over it
+    if (home) drawCrowd(t, modeState.ov.age, modeState.ov.past); // going home behind the note, not over it
     if (isOverload()) drawOverload(t, dt);
     if (isOverload()) breakPicture(t, bgMode === 'overload-hell' && !home);
     drawFinish();
@@ -1444,9 +1444,11 @@ const bgApi = (function background() {
      Intensity comes from clutter and motion, never from strobing: windows ease
      in and out, stay well under a quarter of the screen, and nothing blinks or
      inverts the page. When a window hangs, the picture breaks around it for a
-     second (hang()), and only there. Keep it that way: this is a page people see dozens of times a day.
+     second (hang()), and only there; and now and then a second of Hell goes
+     over everything (burstMaybe()). Other than that, keep it that way: this is a page people see dozens of times a day.
      Overload Hell (below) is the same desktop for those who ask for the rest. */
   let overloadOk = false;
+  let ovEndless = false; // never closes the windows for the last note, just goes on
   let ovBack = 'dusk'; // what is behind the windows: 'dusk' or 'photo' (the wallpaper)
   const isOverload = () => bgMode === 'overload' || bgMode === 'overload-hell';
   const showsPhoto = () => bgMode === 'photo' || (isOverload() && ovBack === 'photo');
@@ -2019,7 +2021,7 @@ const bgApi = (function background() {
   function drawOverload(t, dt) {
     if (!overloadOk) return;
     const recolor = readOvPalette(t);
-    const o = modeState.ov || (modeState.ov = { wins: [], age: 0, round: Math.floor(Math.random() * 1e4), open: 0, trails: [] });
+    const o = modeState.ov || (modeState.ov = { wins: [], age: 0, clock: 0, past: 0, round: Math.floor(Math.random() * 1e4), open: 0, trails: [] });
     const zoom = OV_LOOKS[ovPal.look].zoom || 1;
     const hell = bgMode === 'overload-hell', names = hell ? HELL_NAMES : OV_NAMES;
     const max = Math.round((hell ? Math.max(9, Math.min(64, W * H / 19000)) : Math.max(7, Math.min(52, W * H / 23000))) / zoom);
@@ -2031,9 +2033,12 @@ const bgApi = (function background() {
     }
     // 42 s of piling up (Hell: all its acts), ~3 s of closing, then one note alone for ~13 s
     const full = hell ? Hell.LENGTH : 42000;
-    o.age += dt;
-    if (o.age >= full + 16000) { o.age %= full + 16000; o.round++; o.hangAt = o.hung = null; }
+    o.age += dt; // in this round
+    o.clock += dt; // since the start
+    if (ovEndless && o.age >= full) { o.past += full; o.age %= full; o.round++; }
+    else if (o.age >= full + 16000) { o.past = 0; o.age %= full + 16000; o.round++; }
     const quiet = o.age > full;
+    if (!hell) burstMaybe(o, quiet || (!ovEndless && o.age > full - 3000));
     o.open -= dt;
     const live = o.wins.filter(w => !w.closing);
     if (quiet) {
@@ -2092,7 +2097,7 @@ const bgApi = (function background() {
         const copy = openOvWindow(a.kind, a);
         o.wins.push(copy);
         a.n--;
-        if (++a.made === 4 && o.age > 4000 && o.age < full - 5000) hang(o, copy); // it has been dragging copies for a moment: now it sticks
+        if (++a.made === 4 && o.clock > 4000 && (ovEndless || o.age < full - 5000)) hang(o, copy); // it has been dragging copies for a moment: now it sticks
       }
       o.trails = o.trails.filter(a => a.n > 0);
       for (let i = 0; i < live.length - max; i++) live[i].closing = true;
@@ -2115,13 +2120,23 @@ const bgApi = (function background() {
   // Plain Overload: a window that hangs takes the picture around it along. Seldom:
   // there are at least 8 s between two of them.
   function hang(o, w, wide = 1) {
-    if (reduced || bgMode !== 'overload' || (o.hangAt != null && o.age - o.hangAt < 8000)) return;
-    o.hangAt = o.age;
+    if (reduced || bgMode !== 'overload' || (o.hangAt != null && o.clock - o.hangAt < 8000)) return;
+    if (o.burst && o.clock - o.burst.at < 2500) return; // one thing at a time
+    o.hangAt = o.clock;
     o.hung = { w, wide, hits: Hell.glitch(Math.floor(Math.random() * 1e9)) };
   }
-  function hangNow(o) {
-    if (reduced || !o || !o.hung) return { plain: true };
-    const { w, wide, hits } = o.hung, at = Hell.during(hits, o.age - o.hangAt);
+  // And for no reason at all, 8 to 13 s apart, a second of Hell over everything.
+  function burstMaybe(o, no) {
+    if (o.nextBurst == null) o.nextBurst = o.clock + 8000 + Math.random() * 5000;
+    if (o.clock < o.nextBurst || (o.hangAt != null && o.clock - o.hangAt < 3500)) return;
+    if (!no) o.burst = { at: o.clock, hits: Hell.burst(Math.floor(Math.random() * 1e9)) };
+    o.nextBurst = null;
+  }
+  function brokenNow(o) {
+    if (reduced || !o) return { plain: true };
+    const all = o.burst ? Hell.during(o.burst.hits, o.clock - o.burst.at) : { plain: true };
+    if (!all.plain || !o.hung) return all;
+    const { w, wide, hits } = o.hung, at = Hell.during(hits, o.clock - o.hangAt);
     if (at.plain) return at;
     return { ...at, area: [w.x + w.w / 2, w.y + w.h / 2, w.w * at.reach * wide, w.h * at.reach * wide] };
   }
@@ -2130,9 +2145,9 @@ const bgApi = (function background() {
   function breakPicture(t, crowd) {
     if (!overloadOk) return;
     const o = modeState.ov, age = o ? o.age : 0;
-    if (crowd) drawCrowd(t, reduced ? Hell.LENGTH : age);
-    const at = bgMode === 'overload' ? hangNow(o)
-      : reduced ? Hell.STILL : Hell.plan(age, o ? o.round : 0);
+    if (crowd) drawCrowd(t, reduced ? Hell.LENGTH : age, o ? o.past : 0);
+    const at = bgMode === 'overload' ? brokenNow(o)
+      : reduced ? Hell.STILL : Hell.plan(age, o ? o.round : 0, !!(o && o.past));
     broken = !at.plain;
     if (breakerDead || at.plain) return;
     if (breaker && breaker.lost()) breaker = null;
@@ -2144,13 +2159,13 @@ const bgApi = (function background() {
 
   // one after another they walk in from the sides, stand around, and go home
   // when the windows close
-  function drawCrowd(t, age) {
+  function drawCrowd(t, age, past = 0) {
     const n = Math.min(26, Math.round(W / 62)), floor = H - 48, last = Hell.LENGTH;
     for (let i = 0; i < n; i++) {
       const r = k => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
       const side = r(1) < 0.5 ? -1 : 1, edge = side < 0 ? -40 : W + 40;
       const spot = W * ((i + 0.15 + 0.7 * r(2)) / n), far = Math.abs(spot - edge) / (130 + 90 * r(3)) * 1000;
-      const come = (age - 1500 - i / n * 15000) / far, go = (age - last - 1500 * r(4)) / far;
+      const come = (past + age - 1500 - i / n * 15000) / far, go = (age - last - 1500 * r(4)) / far;
       if (come <= 0 || go >= 1) continue;
       const here = Math.min(1, come) - Math.max(0, go), walking = here < 1;
       const x = edge + (spot - edge) * here, z = 0.85 + 0.35 * r(5);
@@ -4409,6 +4424,8 @@ const bgApi = (function background() {
       syncVideoPlayback();
       if (reduced) draw(0);
     },
+    // Overload goes on for good instead of ending on its note
+    setEndless(v) { ovEndless = !!v; },
     // what Ruins prints: its own temple or 'photo'
     setRuinsPic(v) { ruinsPic = v; if (reduced) draw(0); },
     // Bay's colours: 'day' or 'theme'
@@ -4919,6 +4936,17 @@ const bgApi = (function background() {
     if (b.dataset.back === 'photo' && !hasWallpaper) setWallModal(true); // nothing to show yet
   });
   bgApi.setBackdrop(ovBackdrop());
+  // both Overloads end each round on a quiet note, unless told never to stop
+  const ovEndOpts = document.getElementById('ov-end-opts');
+  const ovEnd = () => (loadStored('home:ovEnd') === 'never' ? 'never' : 'note');
+  ovEndOpts.addEventListener('click', e => {
+    const b = e.target.closest('button[data-end]');
+    if (!b) return;
+    store('home:ovEnd', b.dataset.end);
+    bgApi.setEndless(b.dataset.end === 'never');
+    renderBgOpts();
+  });
+  bgApi.setEndless(ovEnd() === 'never');
   const ruinsPicOpts = document.getElementById('ruins-pic-opts');
   function setRuinsPic(v) {
     store('home:ruinsPic', v);
@@ -4964,6 +4992,8 @@ const bgApi = (function background() {
     const wallKnobs = usesWall();
     document.getElementById('ov-back-row').hidden = !onOverload();
     for (const b of ovBackOpts.children) markOn(b, b.dataset.back === ovBackdrop());
+    document.getElementById('ov-end-row').hidden = !onOverload();
+    for (const b of ovEndOpts.children) markOn(b, b.dataset.end === ovEnd());
     document.getElementById('ruins-pic-row').hidden = cur !== 'ruins';
     for (const b of ruinsPicOpts.children) markOn(b, b.dataset.pic === ruinsPicture());
     document.getElementById('bay-ink-row').hidden = cur !== 'bay';
@@ -4983,7 +5013,7 @@ const bgApi = (function background() {
 
   // Overload asks before it runs. The answer is kept outside the 'home:' keys
   // on purpose: a synced, imported or shared setup must ask on each device.
-  const ovKey = () => (currentBg() === 'overload-hell' ? 'overload-hell:ok' : 'overload:ok');
+  const ovKey = () => (currentBg() === 'overload-hell' ? 'overload-hell:ok' : 'overload:ok2'); // 2: it got harsher, so it asks again
   function askOverload() {
     if (!onOverload()) return;
     let ok = false;
@@ -8342,6 +8372,7 @@ const bgApi = (function background() {
     ['Clock', 'clock-size-opts'],
     ['Clock', 'clock-opts', undefined, 'hour format'],
     ['Behind the windows', 'ov-back-opts', undefined, 'overload wallpaper'],
+    ['Overload ending', 'ov-end-opts', undefined, 'continuous endless loop'],
     ['Ruins picture', 'ruins-pic-opts', undefined, 'dots wallpaper'],
     ['Bay colour', 'bay-ink-opts', undefined, 'lighthouse theme'],
     ['Blood colour', 'blood-ink-opts', undefined, 'liquid fluid theme'],

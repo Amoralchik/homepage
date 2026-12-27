@@ -634,13 +634,19 @@ brightness over many seconds, and reduced motion holds everything still.
 **Overload** (background, and a starter) is the video's other half: windows of
 charts, logs and trivia piling up over Dusk for 42 s, then a quiet one. A
 blue prompt asks first and "Don't run" falls back to Dusk. The answer lives in
-`overload:ok`, outside the synced `home:` keys, so every device asks. Clutter
-and motion carry it; do not add strobing, inversion or full-screen flashes.
-When a window hangs and drags copies of itself, the picture breaks around it
+`overload:ok2`, outside the synced `home:` keys, so every device asks. Clutter
+and motion carry it; do not add strobing, inversion or full-screen flashes
+beyond the two below. When a window hangs and drags copies of itself, the picture breaks around it
 through `hell.js` (section 23): `hang()` in app.js picks the window, `Hell.glitch`
 gives two or three hits of a fraction of a second, one of them frozen. At least
 8 s apart, and one last, wider hang brings the pile down. Never fade a glitch in
-or lay it over the whole page: that was tried, and reads as a filter.
+or lay it over the whole page: that was tried, and reads as a filter. The
+exception is `Hell.burst`: every 8 to 13 s about one second of Hell, hard cuts and
+all, over the whole picture. It keeps clear of the hangs, so the two together
+stay under three flashes a second.
+
+**Ending** (`home:ovEnd`, both Overloads): `note` by default, or `never`, which
+skips the quiet part. Hell then cuts a new round straight onto the last one.
 
 Its windows read their colors and font from the page (`readOvPalette`), and
 only the front one gets the colored bar, like the search box. `OV_LOOKS` draws

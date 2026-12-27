@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const Hell = require('../hell.js');
 const ROUNDS = Array.from({ length: 300 }, (_, i) => Hell.edit(i));
+const GOING = Array.from({ length: 300 }, (_, i) => Hell.edit(i, true)); // rounds of the endless mode
 
 test('a round starts clean, fills its time and shows every act', () => {
   const seen = new Set();
@@ -17,7 +18,7 @@ test('a round starts clean, fills its time and shows every act', () => {
 });
 
 test('cuts stay under three flashes a second', () => {
-  for (const shots of ROUNDS) {
+  for (const shots of [...ROUNDS, ...GOING]) {
     let light = 0;
     shots.forEach((s, i) => {
       const end = i + 1 < shots.length ? shots[i + 1].at : Hell.LENGTH;
@@ -55,5 +56,24 @@ test('a hang in plain Overload is a few short hits, not a flicker', () => {
     });
     assert.ok(Hell.during(hits, hits.at(-1).at + hits.at(-1).ms).plain);
     assert.ok(hits.at(-1).at + hits.at(-1).ms < 2200);
+  }
+});
+
+test('endless rounds never go clean, and join without a flash', () => {
+  for (const shots of GOING) {
+    assert.ok(shots.every(s => s.act !== 0));
+    assert.ok(Hell.LENGTH - shots.at(-1).at >= Hell.BEAT); // the seam: a whole beat on either side
+    assert.ok(shots[1].at >= Hell.BEAT);
+  }
+});
+
+test('a burst is about a second of hard cuts', () => {
+  for (let seed = 0; seed < 500; seed++) {
+    const hits = Hell.burst(seed), end = hits.at(-1).at + hits.at(-1).ms;
+    assert.ok(end > 900 && end < 1200);
+    assert.ok(hits.length <= 4); // with the way in and out, five changes: under three flashes
+    assert.equal(new Set(hits.map(h => h.act)).size, hits.length);
+    assert.ok(hits.every(h => h.act > 0 && h.other > 0 && Hell.bright(h.other) === Hell.bright(h.act) && !h.area));
+    assert.ok(Hell.during(hits, end).plain);
   }
 });
