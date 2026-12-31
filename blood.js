@@ -148,16 +148,16 @@ const Blood = (() => {
       spray = spray.filter(p => p.age < LIFE);
     }
 
-    // knock the liquid away from (x, y) and throw a few drops
-    function splash(x, y) {
+    // knock the liquid away from (x, y) and throw a few drops; force 1 is a click
+    function splash(x, y, force = 1) {
       if (!cols) return;
       for (const b of balls) {
         const dx = b.x - x, dy = b.y - y, d = Math.hypot(dx, dy) || 1, k = 1 - d / (S * 2.6);
-        if (k > 0) { b.vx += dx / d * S * 6 * k; b.vy += dy / d * S * 6 * k; }
+        if (k > 0) { b.vx += dx / d * S * 6 * k * force; b.vy += dy / d * S * 6 * k * force; }
       }
       const away = m => { const [cx, cy] = center(m, last || 0); return Math.hypot(cx - x, cy - y); };
       const m = MASSES.map((_, k) => k).reduce((a, b) => (away(b) < away(a) ? b : a));
-      for (let i = 0; i < 12; i++) {
+      for (let i = 0; i < 12 * force; i++) {
         const a = Math.random() * Math.PI * 2, v = S * (0.8 + Math.random() * 3.2);
         spray.push({ m, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: S * (0.13 + Math.random() * 0.24), age: 0 });
       }

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Home</title>
-  <meta name="description" content="A tiny pixel world on your new tab: day/night cycle, 18 backgrounds, greeting, quotes, notes, pomodoro, custom links and multi-provider search. Free and open source; everything stays on your machine." />
+  <meta name="description" content="A tiny pixel world on your new tab: day/night cycle, 24 backgrounds, greeting, quotes, notes, pomodoro, custom links and multi-provider search. Free and open source; everything stays on your machine." />
   <script>
     // The extension keeps its short tab title; the served demo (Pages, file://) gets the findable one.
     if (location.protocol !== 'chrome-extension:') {
@@ -20,7 +20,7 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wdth,wght@62..125,300..900&family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Pixelify+Sans:wght@400..700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wdth,wght@62..125,300..900&family=Atkinson+Hyperlegible+Next:wght@400..700&family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Pixelify+Sans:wght@400..700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -59,6 +59,7 @@
         aria-controls="suggest"
       />
 
+      <button class="site-pill" id="site-pill" type="button" tabindex="-1" title="Back to web search (Backspace)" hidden></button>
       <div class="vanish-ph" id="vanish-ph" aria-hidden="true">Search the web…</div>
 
       <div class="search-row">
@@ -131,6 +132,7 @@
           <button type="button" data-style="paper" title="Serif type in boxed hairline panels with soft paper shadows">Paper</button>
           <button type="button" data-style="desktop" title="A 2017 desktop: flat windows, title bars and a taskbar">Desktop</button>
           <button type="button" data-style="blood" title="Frameless slabs, mono type and rough ink stamps, after blood-lang.org">Blood</button>
+          <button type="button" data-style="plate" title="A printed specimen sheet: one plain typeface, one ink, round labels">Plate</button>
         </div>
       </div>
       <div class="set-block">
@@ -154,6 +156,9 @@
           <button type="button" data-theme="rose"><i class="sw" style="--sw:#e05a94"></i><span class="sr-only">Rose</span></button>
           <button type="button" data-theme="dusk" title="Gray windows and system blue over a sunset"><i class="sw" style="--sw:linear-gradient(135deg,#dc8d62 50%,#1f5fae 50%)"></i><span class="sr-only">Dusk</span></button>
           <button type="button" data-theme="blood" title="The blood-lang.org colors: near-black, white and one red ink"><i class="sw" style="--sw:linear-gradient(135deg,#dc1f3a 50%,#0a0a0a 50%)"></i><span class="sr-only">Blood</span></button>
+          <button type="button" data-theme="amethyst" title="Amethyst ink on paper"><i class="sw" style="--sw:linear-gradient(135deg,#6a40b0 50%,#efeeea 50%)"></i><span class="sr-only">Amethyst</span></button>
+          <button type="button" data-theme="jasper" title="Jasper ink on paper"><i class="sw" style="--sw:linear-gradient(135deg,#9b2e25 50%,#efeeea 50%)"></i><span class="sr-only">Jasper</span></button>
+          <button type="button" data-theme="turquoise" title="Turquoise ink on paper"><i class="sw" style="--sw:linear-gradient(135deg,#16888f 50%,#efeeea 50%)"></i><span class="sr-only">Turquoise</span></button>
           <button type="button" data-theme="image" title="Colors taken from your wallpaper"><i class="sw sw-img" id="img-sw"></i><span class="sr-only">Image</span></button>
           <button type="button" class="opt-new" id="custom-new" title="Make your own theme from colors you pick" aria-label="New theme">+</button>
         </div>
@@ -198,6 +203,12 @@
             <option value="overload-hell">Overload Hell — the picture breaks</option>
             <option value="ruins">Ruins — dot print</option>
             <option value="retro">Retro</option>
+            <option value="underpass">Underpass — red &amp; teal dither</option>
+          </optgroup>
+          <optgroup label="Prints">
+            <option value="courbes">Courbes — height map</option>
+            <option value="gravure">Gravure — engraved mountains</option>
+            <option value="aquarelle">Aquarelle — your image in watercolour</option>
           </optgroup>
           <optgroup label="Patterns &amp; colour">
             <option value="grid">Grid</option>
@@ -252,6 +263,34 @@
           <div class="phase-opts" id="blood-ink-opts" role="group" aria-label="Colour of the liquid">
             <button type="button" data-ink="blood" title="Red, whatever the theme">Blood</button>
             <button type="button" data-ink="theme" title="The same liquid in your theme's colour">Theme</button>
+          </div>
+        </div>
+        <div class="set-row" id="under-pic-row" hidden>
+          <span class="set-name">Picture</span>
+          <div class="phase-opts" id="under-pic-opts" role="group" aria-label="What is dithered">
+            <button type="button" data-pic="place" title="The place under the road bridge">Underpass</button>
+            <button type="button" data-pic="photo" title="Your own picture in the same four colours">My wallpaper</button>
+          </div>
+        </div>
+        <div class="set-row" id="under-ink-row" hidden>
+          <span class="set-name">Colour</span>
+          <div class="phase-opts" id="under-ink-opts" role="group" aria-label="Colours of the underpass">
+            <button type="button" data-ink="own" title="Red shade, teal concrete and bone light, whatever the theme">Red &amp; teal</button>
+            <button type="button" data-ink="theme" title="The same place, tinted by your theme">Theme</button>
+          </div>
+        </div>
+        <div class="set-row" id="print-pic-row" hidden>
+          <span class="set-name">Picture</span>
+          <div class="phase-opts" id="print-pic-opts" role="group" aria-label="What is printed">
+            <button type="button" data-pic="form" title="Mountains and valleys seen from space">Highlands</button>
+            <button type="button" data-pic="photo" title="Your own picture as if it were land: dark is high">My wallpaper</button>
+          </div>
+        </div>
+        <div class="set-row" id="print-ink-row" hidden>
+          <span class="set-name">Colour</span>
+          <div class="phase-opts" id="print-ink-opts" role="group" aria-label="Colour of the print">
+            <button type="button" data-ink="own" title="The print's own colours, whatever the theme">Ink on paper</button>
+            <button type="button" data-ink="theme" title="The same print in your theme's colour, on its sky">Theme</button>
           </div>
         </div>
         <div class="set-row" id="wall-row">
@@ -318,6 +357,7 @@
             <option value="paper">Engraved lines — Paper</option>
             <option value="desktop">Tiny pixels — Desktop</option>
             <option value="blood">Fine stipple — Blood</option>
+            <option value="plate">Fine dashes — Plate</option>
           </select>
         </label>
       </details>
@@ -342,6 +382,8 @@
         <label class="set-switch" title="Holds still anyway if your system asks for reduced motion"><span>Animate the background</span><input type="checkbox" id="anim-on" /></label>
         <label class="set-switch"><span>Glow around the pointer</span><input type="checkbox" id="motion-on" /></label>
         <label class="set-switch"><span>Weather and light touch the panels</span><input type="checkbox" id="touch-on" /></label>
+        <label class="set-switch"><span>Move to the music on this computer</span><input type="checkbox" id="music-on" autocomplete="off" aria-describedby="music-note" /></label>
+        <p class="set-note" id="music-note" role="status">Your browser will ask what to share: pick Entire screen and turn on “Also share system audio”. Only the sound is used, and it never leaves this computer.</p>
       </details>
     </div>
 
@@ -604,6 +646,10 @@
             <button type="button" data-profile="ruins" title="An old temple printed in ember dots">Ruins at night</button>
             <button type="button" data-profile="bay" title="A lighthouse that follows your clock and weather">Lighthouse bay</button>
             <button type="button" data-profile="blood" title="Style, colors and liquid in honor of blood-lang.org">Blood</button>
+            <button type="button" data-profile="underpass" title="Under a road bridge, in four dithered colours">Underpass</button>
+            <button type="button" data-profile="courbes" title="A height map of mountains seen from space, amethyst ink">Courbes</button>
+            <button type="button" data-profile="gravure" title="The same mountains in low sunlight, engraved in jasper ink">Gravure</button>
+            <button type="button" data-profile="aquarelle" title="Your own image, painted in watercolour">Aquarelle</button>
             <button type="button" data-profile="logon" title="A lonely desktop at sunset">Desktop at dusk</button>
             <button type="button" data-profile="overload" title="The same desktop with far too much open. Fast motion">Overload</button>
             <button type="button" data-profile="overload-hell" title="Overload until the picture itself breaks. Fast motion, inverted colours and dense patterns">Overload Hell</button>
@@ -743,8 +789,8 @@
       <button class="ov-x" value="no" aria-label="Close">×</button>
       <h2 id="ov-warn-title"><span data-for="overload">Warning: this scene moves a lot</span><span data-for="overload-hell" hidden>Warning: this scene breaks the picture</span></h2>
       <div id="ov-warn-text">
-        <p data-for="overload-hell" hidden>Everything in Overload, cut up like a fast video: hard cuts up to six times a second, static, freezes, inverted and split colours, dense stripes and dots. It is made to stay under three full-screen flashes a second, but it can still trigger seizures in people with photosensitive epilepsy, and cause headaches or nausea in others.</p>
-        <p data-for="overload">Windows open and close quickly, many at once, and now and then the whole picture breaks up for a second, with hard cuts, inverted colours and static. It has no strobe, but fast motion can still cause discomfort or trigger seizures in people with photosensitive epilepsy.</p>
+        <p data-for="overload-hell" hidden>Everything in Overload, cut up like a fast video: hard cuts up to six times a second, static, freezes, inverted and split colours, dense stripes and dots. With <em>Move to the music</em> on, the song does the cutting and it does not end until the song does. It is made to stay under three full-screen flashes a second, but it can still trigger seizures in people with photosensitive epilepsy, and cause headaches or nausea in others.</p>
+        <p data-for="overload">Windows open and close quickly, many at once, and now and then the whole picture breaks up for a second, with hard cuts, inverted colours and static. With <em>Move to the music</em> on it breaks on the beat, for as long as the song lasts. It has no strobe, but fast motion can still cause discomfort or trigger seizures in people with photosensitive epilepsy.</p>
         <p>Without effects the picture never breaks, but windows still open and close quickly. Please don’t run either if that could harm you.</p>
       </div>
       <dl><dt>App:</dt><dd data-for="overload">overload.exe</dd><dd data-for="overload-hell" hidden>overload_hell.exe</dd><dt>Publisher:</dt><dd>Unknown</dd></dl>
@@ -778,7 +824,7 @@
         <div class="h-row"><span><span class="key">/</span> or <span class="key">Ctrl K</span> focus search</span><span>search</span></div>
         <div class="h-row"><span><span class="key">Enter</span> / <span class="key">Ctrl Enter</span> / <span class="key">Shift Enter</span></span><span>same / new / background tab</span></div>
         <div class="h-row"><span><span class="key">Alt ↑</span> <span class="key">Alt ↓</span> in the box</span><span>switch engine</span></div>
-        <div class="h-row"><span><span class="key">!</span> then <span class="key">Tab</span></span><span>complete a bang (!yt …)</span></div>
+        <div class="h-row"><span><span class="key">youtube</span> then <span class="key">Tab</span></span><span>search that site (<span class="key">!</span> lists them)</span></div>
         <div class="h-row"><span><span class="key">&gt;</span> then type</span><span>commands: themes, timer, to-dos…</span></div>
         <div class="h-row"><span><span class="key">50 usd in eur</span></span><span>convert money, units, time zones</span></div>
         <div class="h-row"><span><span class="key">↑</span> <span class="key">↓</span> <span class="key">Enter</span> <span class="key">Esc</span></span><span>walk suggestions</span></div>
@@ -804,7 +850,10 @@
   <script src="lib.js"></script>
   <script src="bay.js"></script>
   <script src="blood.js"></script>
+  <script src="underpass.js"></script>
+  <script src="prints.js"></script>
   <script src="hell.js"></script>
+  <script src="music.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

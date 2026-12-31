@@ -634,7 +634,7 @@ brightness over many seconds, and reduced motion holds everything still.
 **Overload** (background, and a starter) is the video's other half: windows of
 charts, logs and trivia piling up over Dusk for 42 s, then a quiet one. A
 blue prompt asks first and "Don't run" falls back to Dusk. The answer lives in
-`overload:ok2`, outside the synced `home:` keys, so every device asks. Clutter
+`overload:ok3`, outside the synced `home:` keys, so every device asks. Clutter
 and motion carry it; do not add strobing, inversion or full-screen flashes
 beyond the two below. When a window hangs and drags copies of itself, the picture breaks around it
 through `hell.js` (section 23): `hang()` in app.js picks the window, `Hell.glitch`
@@ -808,6 +808,14 @@ rest of the video. Same windows, blob and last note; more of them, and then
   `tests/hell.test.js` holds both. Measured on a 16 x 9 grid over five rounds, the
   worst second had 21.5% of the screen above three flashes, the limit being 25%.
   Measure again before making cuts, slips or `rip` any stronger.
+- **Music** (`music.js`, both Overloads): `Hell.live` replaces the finished edit
+  with one made on the spot. A beat cuts, a hi-hat only jolts (slices jump), a
+  drop after a calm part gets everything. Looks are at least
+  440 ms apart (`CUT_GAP`), and the zoom goes in on one cut and out on the next.
+  Punches that ease back, as in the edit, are two changes a beat: over still,
+  bright windows they put up to 46% of the screen over the limit at a drop. The rest is movement, not light: windows,
+  colour split, `bands` throwing the lines aside, the crowd. When the song has been
+  over for 4 s the pile falls and the last note comes.
 - It has its own warning and its own answer (`overload-hell:ok`): a yes to
   Overload is not a yes to this.
 - Its windows are always white, whatever the theme, so that the negative turns
@@ -817,3 +825,67 @@ rest of the video. Same windows, blob and last note; more of them, and then
 - Reduced motion shows one still split. Without WebGL 2 the windows and the crowd
   stay, unbroken.
 - Window texts are our own words, as in Overload: no lyrics from the song.
+
+---
+
+# 24. Prints (2026-12-29)
+
+After three specimen posters, "Courbes", "Gravure" and "Aquarelle". A style (Plate), three themes (Amethyst, Jasper,
+Turquoise), three backgrounds, and a starter for each set.
+
+- **One style, not three.** The posters share their type and layout and differ
+  only in ink and technique, so the style is shared and the themes carry the ink.
+- **Themes**: warm paper, near-black type, gray labels. Light in every phase, like
+  Bright. Turquoise type is `#0f737a`, darker than the ink in the picture.
+- **Highlands** (`terrain.js`), for Courbes and Gravure. The posters' stone and then
+  a twisted ring came first; both prints looked alike, and neither said anything.
+  Land seen from space gives the lines a meaning: height.
+  - Made once by `tools/make-terrain.js`: the land rises while simulated rivers cut
+    it down. Plain noise looks like clouds from above, not like mountains.
+  - **Broad slopes, few valleys.** Soil creep (`CREEP`) is strong on purpose: with
+    little of it the first version had hundreds of gullies, and its contours looked
+    like crumpled paper. Rings should nest around a summit, as on a hiking map.
+  - Its sides meet, so it can drift past forever, at 3 px a second.
+  - 68 KB, and it loads only when one of the two is shown.
+- **Courbes says how high.** A thin line every 100 m, every fifth a little bolder and
+  numbered, over soft hill shading. No dark steps and no heavy lines: they hid the
+  shape. The cursor shows a height and picks out that
+  line, near itself only and never as a filled area.
+- **Gravure says how steep.** No tints and no numbers: line width alone makes light
+  and shade, and the cursor is the sun. Keep the two this far apart.
+- **Aquarelle is for the user's picture only.** A Kuwahara filter turns it into
+  strokes once; every frame then adds wandering wet edges, pigment that gathers at
+  them, and paper grain. It fills the page: a ragged white border was tried, and
+  taken out at the user's wish. Without a picture it shows a sample.
+- **Own picture as land** (`home:printPic`): dark is high. Lines follow a blurred
+  copy, tone comes from the sharp one.
+- **Sample heights with `texelFetch`**: the card's own blending is too coarse and
+  puts steps in the lines.
+- **Crowded lines** settle into an even tone (`lines()`). Fading them out was tried,
+  and left pale, crumbling patches.
+- All three are quieter behind the clock, and weather clouds are left out.
+- **Colour** (`home:printInk`): `own` prints on opaque paper; `theme` prints on the
+  sky, and Aquarelle in one ink. On a dark sky Gravure is cut in negative.
+
+---
+
+# 25. Underpass (2026-12-29)
+
+After a photo of a road bridge cut down to four colours (`underpass.js`, background
+`underpass`, starter "Underpass").
+
+- **The colours run by brightness**: maroon, red, teal, bone. That is the whole look:
+  any shade turns red and any light turns bone, without colouring things one by one.
+- **A place, not the photo.** Boxes seen from one spot with real sun and shade, so it
+  fits any screen and the light can move. The vanishing point sits left, as in the photo.
+- **Built once per size** (about 0.2 s); a frame only moves the light and dithers.
+- **Texture matters more than detail.** Stains and grit in the concrete are what make
+  the dither read as a photo; flat tones look like a drawing.
+- **Night** bends the brightness instead of lowering it. Lowered evenly, all of it
+  turned red.
+- **Motion is slow**: passing clouds, now and then a lorry behind the slots. The cursor
+  is a torch.
+- **Own picture** (`home:underPic`): goes by how bright the four colours really are, then
+  its middle is moved, or a bright photo would have no red. One already printed in
+  these colours is recognised and keeps them.
+- **Colour** (`home:underInk`): `own` or `theme`, tinted like Bay.
