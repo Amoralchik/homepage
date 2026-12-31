@@ -132,6 +132,9 @@ body[data-theme="teal"] { --tone: #22b3a8; --accent: var(--tone); }
 body[data-theme="amochi"] { --tone: #c8ec2c; --accent: var(--tone); }
 body[data-theme="dusk"] { --tone: #2f7fd6; --base: #8b8a8d; --accent: var(--tone); }
 body[data-theme="blood"] { --tone: #dc1f3a; --accent: var(--tone); }
+body[data-theme="amethyst"] { --tone: #6a40b0; --accent: var(--tone); }
+body[data-theme="jasper"] { --tone: #9b2e25; --accent: var(--tone); }
+body[data-theme="turquoise"] { --tone: #0f737a; --accent: var(--tone); }
 /* image: sampled from the wallpaper at runtime by setImageTheme() */
 body[data-theme="image"] { --tone: var(--img-accent, #6c8cff); --accent: var(--tone); }
 
@@ -398,6 +401,41 @@ body.no-pulse .search,
   pointer-events: none;
 }
 
+/* site search: the picked site sits in the box as a pill, in its own color.
+   --site-w is the pill's measured width (app.js) */
+
+.site-pill {
+  position: absolute;
+  left: 20px;
+  top: 20px;
+  max-width: 45%;
+  height: 24px;
+  padding: 0 10px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  border: 1px solid rgb(255 255 255 / 0.22); /* keeps the near-black ones visible at night */
+  border-radius: 999px;
+  background: var(--site, var(--accent));
+  color: #fff;
+  font: 600 13px/22px var(--font-text);
+  cursor: pointer;
+  animation: site-in 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.site-pill[hidden] { display: none; }
+.site-own .site-pill { background: var(--submit-bg); color: var(--submit-fg); }
+.search.has-site #query { padding-left: calc(20px + var(--site-w, 80px) + 9px); }
+.search.has-site .vanish-ph {
+  left: calc(20px + var(--site-w, 80px) + 9px);
+  max-width: calc(100% - var(--site-w, 80px) - 51px);
+}
+.search.has-site .suggest-item.active { background: color-mix(in srgb, var(--site, var(--accent)) 30%, transparent); }
+@keyframes site-in { from { opacity: 0; transform: scale(0.85); } }
+@media (prefers-reduced-motion: reduce) { .site-pill { animation: none; } }
+body[data-style="terminal"] .site-pill { top: 21px; border-radius: 0; }
+body[data-style="pixel"] .site-pill { top: 21px; border-radius: 0; }
+body:is([data-style="editorial"], [data-style="paper"]) .site-pill { top: 23px; }
+
 .search-row {
   display: flex;
   align-items: center;
@@ -616,7 +654,7 @@ body.no-pulse .search,
 .suggest-item .s-del:hover { color: var(--text); background: var(--hover); }
 
 .suggest-item.history-row .mag { color: var(--text-3); }
-.suggest-item.bang-row .provider-ico { width: 18px; height: 18px; font-size: 10px; flex: none; }
+.suggest-item:is(.bang-row, .site-row, .bangpick-row) .provider-ico { width: 18px; height: 18px; font-size: 10px; flex: none; }
 
 .suggest-head {
   padding: 6px 12px 4px;
@@ -1161,6 +1199,7 @@ select.set-input optgroup { color: color-mix(in srgb, var(--text) 55%, var(--sug
   body[data-style="cloud"] select.set-input { --dd-r: 18px; }
   body[data-style="desktop"] select.set-input { --dd-r: 0px; --dd-shadow: 0 6px 22px rgba(0, 0, 0, 0.38); }
   body[data-style="blood"] select.set-input { --dd-r: 0px; --dd-shadow: none; }
+  body[data-style="plate"] select.set-input { --dd-r: 12px; --dd-border: 1.5px solid var(--text); --dd-shadow: none; }
   body[data-frame] select.set-input { --dd-border: 1px solid var(--frame); }
   body[data-frame][data-style="pixel"] select.set-input { --dd-border: 2px solid var(--frame); }
 }
@@ -2213,7 +2252,7 @@ body.pos-locked .mod-card.mod-float .mod-move + .mod-pin { margin-left: auto; }
 
 /* a typed bang (!yt …) takes over the provider chip while it's active */
 .provider-btn.bang-on { color: var(--text); background: var(--hover); }
-.provider-btn.bang-on .provider-ico { background: var(--accent); color: var(--submit-fg); }
+.provider-btn.bang-on .provider-ico { background: var(--submit-bg); color: var(--submit-fg); }
 
 /* an open dropdown outranks the widget layer and bottom docks, and scrolls
    instead of running off short screens */
@@ -2885,6 +2924,44 @@ body[data-theme="blood"][data-phase] {
   --glow-strong: rgba(220, 31, 58, 0.18);
   --sel: rgba(220, 31, 58, 0.55);
   --hit: #e8324c;
+}
+
+/* ================= Print colors — ink on paper =================
+   Amethyst, Jasper and Turquoise share one warm paper, near-black type and gray
+   labels; only the ink differs. Paper stays paper, so like Bright they are light
+   in every phase. Turquoise type is a step darker than the ink in the picture:
+   the ink itself misses 4.5:1 on paper. */
+body:is([data-theme="amethyst"], [data-theme="jasper"], [data-theme="turquoise"])[data-phase] {
+  --bg: #efeeea;
+  --panel: rgba(245, 244, 241, 0.96);
+  --suggest-bg: rgba(247, 246, 243, 0.98);
+  --border: #d3d0c8;
+  --border-strong: #1b1a17;
+  --edge: rgba(40, 36, 28, 0.14);
+  --text: #1b1a17;
+  --text-2: #4b4944;
+  --text-3: #66635c;
+  --accent: var(--tone);
+  --halo1: transparent;
+  --halo2: transparent;
+  --hover: rgb(from var(--tone) r g b / 0.09);
+  --chip-bg: rgb(from var(--tone) r g b / 0.13);
+  --chip-fg: var(--tone);
+  --submit-bg: var(--tone);
+  --submit-bg-hover: color-mix(in oklab, var(--tone), #000 16%);
+  --submit-fg: #fbfaf7;
+  --pill-bg: rgba(243, 242, 238, 0.96);
+  --pill-border: #d3d0c8;
+  --pill-text: #1b1a17;
+  --pill-dim: #66635c;
+  --hint: #4b4944;
+  --key-border: #cbc8bf;
+  --key-bg: #fbfaf8;
+  --key-fg: #34322d;
+  --glow: transparent;
+  --glow-strong: rgb(from var(--tone) r g b / 0.16);
+  --sel: rgb(from var(--tone) r g b / 0.24);
+  --hit: var(--tone);
 }
 
 /* ================= Amochi style — the amochi.dev shapes =================
@@ -4074,4 +4151,96 @@ body[data-style="blood"] .greeting::before {
 /* forced colors drop backgrounds: give the stamps an outline back */
 @media (forced-colors: active) {
   body[data-style="blood"] :is(.submit, .hint .key, .phase-opts button.active) { border: 1px solid; }
+}
+
+/* ================= Plate style — a printed specimen sheet =================
+   After the three prints it was made for (prints.js): one plain grotesque, large
+   and tight for the clock, the line under it in ink, gray labels over black
+   values, and small facts on round paper labels. Flat: no blur, no shadows. */
+
+body[data-style="plate"] { --hit: var(--tone, var(--accent)); }
+html:not([style*="--font-text"]) body[data-style="plate"] {
+  --font-text: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", system-ui, sans-serif;
+  --font-pixel: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", system-ui, sans-serif;
+}
+body[data-style="plate"] :is(
+  .search, .settings, .menu, .suggest, .tab-menu, .mod-layer, .mod-add-menu,
+  .mod-card.mod-float, .mod-alert, .wx-pop, .ctx-menu, .pill, .tab-strip, .settings-btn, .mod-tab, .hint
+) {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+}
+body[data-style="plate"] :is(.settings, .menu, .suggest, .tab-menu, .mod-layer, .mod-add-menu, .wx-pop, .ctx-menu) {
+  background: rgb(from var(--suggest-bg) r g b / 1);
+  border: 1.5px solid var(--frame, var(--text));
+}
+body[data-style="plate"] .mod-card.mod-float { border: 1px solid var(--frame, var(--border)); }
+
+/* the search box: a sheet with a drawn outline that takes the ink on focus */
+body[data-style="plate"] .search {
+  background: rgb(from var(--suggest-bg) r g b / 1);
+  border: 1.5px solid var(--frame, var(--text));
+  border-radius: 16px;
+  animation: rise 0.5s 0.05s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  transition: border-color 0.2s;
+}
+body[data-style="plate"] .search:focus-within { border-color: var(--accent); }
+body[data-style="plate"] :is(#query, .vanish-ph) { font-size: 19px; font-weight: 400; letter-spacing: -0.005em; }
+body[data-style="plate"] .submit { border-radius: 99px; }
+
+/* round paper labels */
+body[data-style="plate"] :is(.pill, .hint) {
+  border: 0;
+  border-radius: 99px;
+  background: rgb(from var(--pill-bg) r g b / 1);
+  letter-spacing: 0;
+}
+body[data-style="plate"] .pill { font-size: 14px; font-weight: 500; padding: 9px 18px; }
+body[data-style="plate"] .hint { font-size: 12.5px; }
+body[data-style="plate"] .hint .key { font-size: 11px; border-radius: 99px; padding: 2px 8px; }
+body[data-style="plate"] :is(.settings-btn, .mod-tab) { background: rgb(from var(--pill-bg) r g b / 1); color: var(--text-2); }
+body[data-style="plate"] :is(.settings-btn, .mod-tab):is(:hover, [aria-expanded="true"]) { color: var(--accent); }
+body[data-style="plate"] .settings-btn { border-radius: 99px; }
+
+/* labels in plain sentence case */
+body[data-style="plate"] :is(.set-tabs button, .mod-title, .set-group > summary h3) {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+body[data-style="plate"] .phase-opts:not(.theme-opts, .check-opts) button { border-radius: 99px; }
+body[data-style="plate"] .phase-opts:not(.theme-opts, .check-opts) button.active {
+  background: var(--hit);
+  border-color: var(--hit);
+  color: var(--on-hit);
+}
+
+/* title and subtitle, set flush left with the search box like on the sheet */
+body[data-style="plate"] .top-stack { align-items: flex-start; gap: 6px; padding-left: 4px; }
+body[data-style="plate"] .big-clock { align-items: flex-start; }
+body[data-style="plate"] .big-digits {
+  font-family: var(--font-text);
+  font-size: calc(clamp(60px, 10vw, 118px) * var(--clock-scale, 1));
+  font-weight: 500;
+  font-variant-numeric: normal;
+  line-height: 0.95;
+  letter-spacing: -0.045em;
+}
+body[data-style="plate"] .greeting {
+  font-family: var(--font-text);
+  font-size: calc(24px * var(--greet-scale, 1));
+  line-height: 1.25;
+  letter-spacing: -0.005em;
+  text-align: left;
+  text-transform: none;
+}
+/* ink on paper needs no halo, and the greeting takes the ink */
+body[data-style="plate"].ink-dark :is(.big-digits, .greeting) { text-shadow: none; }
+body[data-style="plate"].ink-dark:is([data-theme="amethyst"], [data-theme="jasper"], [data-theme="turquoise"]) .big-digits { color: var(--text); }
+body[data-style="plate"].ink-dark:is([data-theme="amethyst"], [data-theme="jasper"], [data-theme="turquoise"]) .greeting { color: var(--accent); }
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-style="plate"] .search { animation: none; transition: none; }
 }

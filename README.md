@@ -19,8 +19,8 @@
 ## Highlights
 
 - **A sky that keeps time** — morning, day, evening and night palettes blend with the local clock; the pixel sun and moon arc across the screen.
-- **8 UI styles** — Amochi (the default, after [amochi.dev](https://amochi.dev)), Cloud, Pixel, Terminal, Editorial, Paper, Desktop and Blood (after [blood-lang.org](https://blood-lang.org)). Each one restyles the page and redraws the sky in its own look: squares, round dots, chunky pixels, ASCII, halftone or engraved lines.
-- **20 backgrounds × 16 themes** — Scene, Aurora, Retro, Lamp, Dither, Halftone (mono or colour), Particles, Solid and more, every one theme- and phase-aware — plus **your own colour themes** and your own **photos and videos** with blur / brightness controls.
+- **9 UI styles** — Amochi (the default, after [amochi.dev](https://amochi.dev)), Cloud, Pixel, Terminal, Editorial, Paper, Desktop, Blood (after [blood-lang.org](https://blood-lang.org)) and Plate. Each one restyles the page and redraws the sky in its own look: squares, round dots, chunky pixels, ASCII, halftone or engraved lines.
+- **24 backgrounds × 19 themes** — Scene, Aurora, Retro, Lamp, Dither, Halftone (mono or colour), Particles, Solid and more, every one theme- and phase-aware — plus **your own colour themes** and your own **photos and videos** with blur / brightness controls.
 - **An omnibox, not just a box** — autocomplete, bangs (`!yt`, `!gh`, …), recent searches, URL detection, an instant calculator, and your open tabs and bookmarks — bring your own engine with a `{q}` URL template.
 - **Live weather** — temperature in the pill (click it for the day hour by hour, feels-like, humidity, wind, sun times and the week) and rain, snow, fog or storms drawn into the scenery, via [Open-Meteo](https://open-meteo.com) with no API key.
 - **Widgets that work** — a greeting that knows your name, a quote of the day, Markdown-lite notes and to-dos, a pomodoro timer with focus mode and a tab-title countdown — pin any widget to the page and drag it wherever you like, snapping to a grid and to guide lines for the page centre and other widgets.
@@ -152,7 +152,8 @@ Append `?phase=morning` / `day` / `evening` / `night` to preview a phase without
 <br>
 
 - **Providers:** Google · DuckDuckGo · Perplexity. The choice is remembered; <kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd> switches engine without leaving the box.
-- **Bangs:** start (or end) a query with a bang to search elsewhere — `!yt lofi beats`, `rust lifetimes !so`. Typing `!` lists them (<kbd>Tab</kbd> completes one) and a bang alone (`!gh`) opens the site. The chip on the left follows the active bang.
+- **Site search:** type the start of a site's name, key or address (`yout`, `yt`, `github.com`) and press <kbd>Tab</kbd>: the site becomes a pill in the box, and what you type next goes straight to its results page. <kbd>Enter</kbd> with nothing typed opens the site, <kbd>Backspace</kbd> at the start of the box (or a click on the pill) goes back to web search. Works for every bang below, your own included.
+- **Bangs:** start (or end) a query with a bang to search elsewhere — `!yt lofi beats`, `rust lifetimes !so`. Press space after it and it turns into the same pill. Typing `!` lists them (<kbd>Tab</kbd> picks one) and a bang alone (`!gh`) opens the site. The chip on the left follows the active bang.
 
   | Bang | Site | Bang | Site | Bang | Site |
   |---|---|---|---|---|---|
@@ -161,7 +162,7 @@ Append `?phase=morning` / `day` / `evening` / `night` to preview a phase without
   | `!p` | Perplexity | `!gh` | GitHub | `!npm` | npm |
   | `!b` | Bing | `!r` | Reddit | `!a` | Amazon |
   | `!m` | Maps | `!i` | Images | `!tr` | Translate |
-  | `!x` | X | | | | |
+  | `!x` | X | `!sp` | Spotify | | |
 
 - **Your own bangs:** add them in **Settings → Search → Bangs** with a key, a name and a URL where `{q}` marks the search term, e.g. `!jira` → `https://example.atlassian.net/issues/?jql=text~"{q}"`. A bang with a built-in's key replaces it. Searches with your own bangs never ask for autocomplete, so terms for a private site aren't sent to Google.
 - **Command palette:** type `>` (or press it anywhere on the page) to run a command: `>cyber` switches theme, `>todo buy milk` adds a to-do to Notes, `>pomodoro` starts the timer, `>settings` jumps to a settings tab. `>` alone lists everything.
@@ -192,7 +193,7 @@ The sun (06–21) and moon (21–06) travel left → right, arcing high at mid-p
 </details>
 
 <details>
-<summary><b>UI styles</b> — Amochi, Cloud, Pixel, Terminal, Editorial, Paper, Desktop, Blood</summary>
+<summary><b>UI styles</b> — Amochi, Cloud, Pixel, Terminal, Editorial, Paper, Desktop, Blood, Plate</summary>
 
 <br>
 
@@ -208,14 +209,15 @@ Pick one in **Settings → Look → Style**. Every theme works with every style.
 | **Paper** | The first Editorial, kept: hairline borders on paper, with a soft halo on focus |
 | **Desktop** | A 2017 desktop: flat windows with title bars, a black taskbar and a tray clock |
 | **Blood** | After [blood-lang.org](https://blood-lang.org): frameless slabs, mono type, rough-edged ink stamps and a big clock like a worn wordmark |
+| **Plate** | A printed specimen sheet: one plain typeface, a large clock set flush left with the greeting in ink under it, drawn outlines and round paper labels |
 
 - **Borders** (**Look → Fine-tune**): *Auto*, *White*, *Black* or *Accent* recolours the borders of the search box, panels, widgets and buttons in any style.
-- **Background look:** the canvas follows the style by default: crisp squares (Amochi), round dots (Cloud), chunky pixels at ⅓ resolution (Pixel), ASCII characters with CRT scanlines (Terminal), halftone circles with paper grain (Editorial) engraved lines with grain (Paper) or a fine stipple (Blood). Weather follows it too. You get falling `| / '` rain in Terminal, line-art clouds in Editorial and hatched fog in Paper. To keep one look whatever the style, set **Look → Fine-tune → Background drawn as**.
+- **Background look:** the canvas follows the style by default: crisp squares (Amochi), round dots (Cloud), chunky pixels at ⅓ resolution (Pixel), ASCII characters with CRT scanlines (Terminal), halftone circles with paper grain (Editorial), engraved lines with grain (Paper), a fine stipple (Blood) or fine dashes (Plate). Weather follows it too. You get falling `| / '` rain in Terminal, line-art clouds in Editorial and hatched fog in Paper. To keep one look whatever the style, set **Look → Fine-tune → Background drawn as**.
 
 </details>
 
 <details>
-<summary><b>Backgrounds</b> — 20 styles</summary>
+<summary><b>Backgrounds</b> — 24 styles</summary>
 
 <br>
 
@@ -237,14 +239,20 @@ Pick one in **Settings → Look → Style**. Every theme works with every style.
 | **Ruins** | An old temple in the woods, printed in dots of one theme-coloured ink. *Picture → My wallpaper* prints your own image the same way |
 | **Bay** | A lighthouse over the water in five colours that move from dawn to night. Your live weather brings its clouds, rain, snow, fog and storms. *Colour → Theme* tints it |
 | **Blood** | Liquid circling the search box, merging and pulling apart, simulated live and printed in three tones, in honour of the fluid on [blood-lang.org](https://blood-lang.org). It leans towards the cursor and a click splashes it. *Colour → Theme* takes your theme's colour |
+| **Underpass** | Under a road bridge, dithered in four colours: shade is red, concrete teal, daylight bone. It darkens at night, clouds and traffic pass outside, and the cursor is a torch. *Picture → My wallpaper* prints your own image the same way. *Colour → Theme* tints it |
+| **Courbes** | A height map of mountains seen from space, drifting slowly by: contour lines every 100 m, bolder and numbered every 500 m, over soft shading. The cursor reads the height under it and picks out the line there. *Picture → My wallpaper* maps your own image instead, dark as high. *Colour → Theme* prints it in your theme's colour |
+| **Gravure** | The same mountains in low sunlight, engraved: only the thickness of the lines makes light and shadow. The cursor moves the sun. Takes your own image too |
+| **Aquarelle** | Your own image painted in watercolour, in its own colours or your theme's. The wet edges keep moving slowly |
 | **Overload** | A desktop at dusk with far too many windows open, where a window that hangs breaks the picture around it and now and then everything breaks for a second, then one quiet note. *Ending → Never stops* keeps this one and Overload Hell going without the pause. The effects in both can be switched off, in the warning or under the background picker. Asks before it runs |
 | **Overload Hell** | The same desktop cut up like a fast, broken video edit: RGB split, inversion, datamosh, static, dropped frames and freezes, a new cut every round, then the quiet note. Asks separately, and is not for anyone with photosensitive epilepsy |
 | **Solid** | A two-color gradient of your choosing, stars still twinkle |
 
-Every background is theme- and phase-aware — except the Lamp, which ignores the theme picker like a real lamp would, and Bay and Blood, which keep their own colours unless you ask for the theme's.
+Every background is theme- and phase-aware — except the Lamp, which ignores the theme picker like a real lamp would, and Bay, Blood, Underpass and the three prints, which keep their own colours unless you ask for the theme's.
 **Pointer effects:** grids, dots, dither pixels and particles light up around the cursor and clicks send a ripple through the scene (off under **Look → Motion** or with `prefers-reduced-motion`).
 
 **The page is part of the scene:** rain breaks on the search box, pill and widgets, runs down their faces and leaves the space below them dry. Snow piles up on their edges until you click into the search box, move a widget or brush it off with the cursor. The Lamp lights the panels and throws their shadows, and the sun, moon, aurora, meteors, lightning and your cursor catch their edges. Turn it off under **Look → Motion**.
+
+**Music:** turn on **Look → Motion → Move to the music** (or type `>music`) and the background moves to whatever your computer is playing, from any app. Dots rise like an equaliser in every background, and most add something of their own: the aurora stretches, Retro's road speeds up, Blood jumps on the beat. The browser asks what to share; pick *Entire screen* and turn on *Also share system audio*. Only the sound is used, it is measured on your machine and never recorded or sent. In the extension it keeps going across tabs until you switch it off or close the browser. In both **Overloads** the music runs the show: every beat cuts the picture and throws windows open, the bass shoves them apart and tears the colours, the charts plot the song, the crowd dances, and it goes on until the song stops. Nothing moves with `prefers-reduced-motion`.
 
 </details>
 
@@ -253,7 +261,7 @@ Every background is theme- and phase-aware — except the Lamp, which ignores th
 
 <br>
 
-- **Themes:** Amochi (the default), Normal (plain white and gray, blue accent), Classic, Dark, Bright, Cyberpunk, Violet, Red, Amber, Green, Teal, Blue, Rose, Dusk, Blood (near-black, white and one red ink) — each recolours the planet, glow, sky, grid, stars and the whole interface while the day cycle keeps running. Dark and Blood stay dark and Bright stays light in every phase.
+- **Themes:** Amochi (the default), Normal (plain white and gray, blue accent), Classic, Dark, Bright, Cyberpunk, Violet, Red, Amber, Green, Teal, Blue, Rose, Dusk, Blood (near-black, white and one red ink), Amethyst, Jasper, Turquoise (one ink on warm paper) — each recolours the planet, glow, sky, grid, stars and the whole interface while the day cycle keeps running. Dark and Blood stay dark and Bright and the three paper themes stay light in every phase.
 - **Custom themes:** **+ New** opens a colour editor with accent, second accent, sky, surface and text. Changes show live. You can name, copy or delete each theme, and save as many as you like. Tick *Use my surface & text colours* to override the phase colours for the panels too.
 - **Image theme:** samples your wallpaper's dominant colour (accent, planet) and a second distinct hue (sun, borders); mostly-gray pictures give a neutral monochrome theme.
 - **Wallpapers:** save up to 5 — pick files (images **and videos**), drag & drop or paste a URL — stored locally in IndexedDB, never synced. Used by **Photo**, **Halftone** and **Dither**; the Look tab adds **blur** and **brightness** sliders.
@@ -355,7 +363,8 @@ The gear in the bottom-right opens a panel with six tabs. Everyday choices are o
 | <kbd>Shift</kbd>+<kbd>Enter</kbd> | Open in a background tab |
 | <kbd>Alt</kbd>+<kbd>↑</kbd> / <kbd>↓</kbd> | Switch search engine |
 | <kbd>↑</kbd> / <kbd>↓</kbd> | Move through suggestions |
-| <kbd>Tab</kbd> | Complete a bang |
+| <kbd>Tab</kbd> | Search the suggested site (`youtube` <kbd>Tab</kbd>) |
+| <kbd>Backspace</kbd> at the start | Leave site search |
 | <kbd>></kbd> | Command palette |
 | <kbd>Shift</kbd>+<kbd>Delete</kbd> | Remove a recent search |
 | <kbd>Esc</kbd> | Dismiss suggestions / close panels |
@@ -446,11 +455,15 @@ The default example tracks a specific stop with **real-time arrivals** from the 
 ├── lib.js           # conversions, time zones and the ICS reader (no DOM)
 ├── bay.js           # the lighthouse bay background
 ├── blood.js         # the liquid background
+├── underpass.js     # the dithered road bridge background
+├── prints.js        # Courbes, Gravure and Aquarelle: the shaders, and the heights on the map
+├── terrain.js       # the mountains behind the first two, made by tools/make-terrain.js
 ├── hell.js          # the shader behind Overload Hell
+├── music.js         # listens to the computer's sound; music.html holds it in the extension
 ├── app.js           # backgrounds, day cycle, search, settings, widgets
 ├── background.js    # service worker — "Most used" counts, pomodoro notifications
 ├── icons/           # extension icons
-├── tests/           # tests for lib.js, bay.js, blood.js and hell.js — run with: node --test
+├── tests/           # tests for lib.js, bay.js, blood.js, underpass.js, prints.js, hell.js and music.js — run with: node --test
 ├── manifest.json    # Manifest V3 — makes the folder a load-unpacked extension
 ├── serve.py         # optional dev server with no-cache headers
 ├── THEME.md         # design notes for themes, styles and backgrounds

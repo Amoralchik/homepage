@@ -97,3 +97,19 @@ test('ics: other rules', () => {
   assert.deepEqual(r('20100101T100000Z', 'FREQ=DAILY', '2026-12-22', '2026-12-24'), ['2026-12-22', '2026-12-23']);
   assert.deepEqual(r('20260105T100000Z', 'FREQ=WEEKLY;INTERVAL=2;COUNT=3', '2026-01-01', '2027-01-01'), ['2026-01-05', '2026-01-19', '2026-02-02']);
 });
+
+test('site search', () => {
+  const sites = [
+    { key: 'jira', name: 'Work', url: 'https://example.atlassian.net/issues/?jql={q}' },
+    { key: 'g', name: 'Google', url: 'https://www.google.com/search?q=' },
+    { key: 'yt', name: 'YouTube', url: 'https://www.youtube.com/results?search_query=' },
+    { key: 'so', name: 'Stack Overflow', url: 'https://stackoverflow.com/search?q=' },
+    { key: 'x', name: 'X', alias: ['twitter'], url: 'https://x.com/search?q=' },
+  ];
+  const cases = {
+    yo: 'yt', YouTube: 'yt', yt: 'yt', 'youtube.com': 'yt', 'https://www.youtube.com/': 'yt', so: 'so', 'stack over': 'so',
+    'stackoverflow.c': 'so', twit: 'x', 'x.com': 'x', jira: 'jira', wor: 'jira', 'example.atl': 'jira', go: 'g',
+  };
+  for (const [q, want] of Object.entries(cases)) assert.equal((L.matchSite(q, sites) || {}).key, want, q);
+  for (const q of ['', 'y', 'some', 'youtube cats', 'tube', 'https://', 'www.']) assert.equal(L.matchSite(q, sites), null, q);
+});

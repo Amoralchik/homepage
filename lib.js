@@ -392,7 +392,24 @@ const HomeLib = (() => {
     return out.sort((a, b) => a.start - b.start || (b.allDay - a.allDay) || a.title.localeCompare(b.title));
   }
 
+  /* ---------- site search ---------- */
+
+  // the site a half-typed query points at: "yt", "yout" and "youtube.c" are all
+  // YouTube. sites: [{ key, name, url, alias? }], first match wins; a key beats
+  // a name, a name beats an address.
+  function matchSite(q, sites) {
+    const low = q.trim().toLowerCase();
+    if (low.length < 2) return null;
+    const host = low.replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/$/, '');
+    const hostOf = s => { try { return new URL(s.url).hostname.replace(/^www\./, ''); } catch (e) { return ''; } };
+    return sites.find(s => s.key === low)
+      || sites.find(s => [s.name, ...(s.alias || [])].some(n => n.toLowerCase().startsWith(low)))
+      || (host.length > 1 && sites.find(s => hostOf(s).startsWith(host)))
+      || null;
+  }
+
   return {
+    matchSite,
     wallParts, wallToUtc, findZone, cityOf, dayDiff, convertTime,
     convertUnits, currencyQuery, convertCurrency, parseIcs, expandEvents,
   };

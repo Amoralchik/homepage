@@ -15,11 +15,12 @@ const CONFIG = {
    'pixel' (pixel-art UI: notched pixel borders, stepped motion, pixel fonts),
    'terminal' (a TUI, after opencode), 'editorial' (serif, newspaper rules)
    'paper' (the first editorial: serif in boxed hairline panels), 'desktop'
-   (a flat 2017 desktop: title bars, a black taskbar, a clock in the tray) or
-   'blood' (frameless slabs and rough-edged ink stamps, after blood-lang.org).
+   (a flat 2017 desktop: title bars, a black taskbar, a clock in the tray),
+   'blood' (frameless slabs and rough-edged ink stamps, after blood-lang.org) or
+   'plate' (a printed specimen sheet: one grotesque, one ink, round labels).
    Applied here, before anything renders, so the first paint has the right look. */
 
-const STYLES = ['amochi', 'cloud', 'pixel', 'terminal', 'editorial', 'paper', 'desktop', 'blood'];
+const STYLES = ['amochi', 'cloud', 'pixel', 'terminal', 'editorial', 'paper', 'desktop', 'blood', 'plate'];
 const DEFAULT_STYLE = 'amochi';
 function activeStyle() {
   let v = null;
@@ -171,6 +172,14 @@ const DayCycle = (() => {
    `skies` is the theme's own sky, painted per phase as [top, horizon] plus
    optional [grid dim, grid bright]; hue/sat/lum tint everything else. Themes
    without `skies` (Classic, Image, custom) tint the base phase sky instead. */
+
+// the three print themes: the same warm paper at any hour, and one ink
+const PAPER_SKIES = ink => ({
+  morning: ['#f1efe9', '#efe9df', '#d9d5cc', ink],
+  day: ['#efeeea', '#ebe9e4', '#d6d3cb', ink],
+  evening: ['#ece8e1', '#ebe0d5', '#d2ccc2', ink],
+  night: ['#e6e4df', '#e1dfda', '#cbc8c0', ink],
+});
 
 const THEMES = {
   classic: {
@@ -357,6 +366,28 @@ const THEMES = {
     moonRamp: ['#3d0710', '#7d1122', '#dc1f3a', '#ffb9bf'],
     sunRamp: ['#5c0c1a', '#a81730', '#e8324c', '#ffdcd9'],
     glow: [220, 31, 58],
+  },
+  /* amethyst, jasper, turquoise: ink on paper, for the prints in prints.js */
+  amethyst: {
+    hue: 0, sat: 0.2, lum: 0.6,
+    skies: PAPER_SKIES('#6a40b0'),
+    moonRamp: ['#4a2a80', '#6a40b0', '#9a7cce', '#cfc0ea'],
+    sunRamp: ['#6a40b0', '#9a7cce', '#cfc0ea', '#f3effa'],
+    glow: [106, 64, 176],
+  },
+  jasper: {
+    hue: 0, sat: 0.2, lum: 0.6,
+    skies: PAPER_SKIES('#9b2e25'),
+    moonRamp: ['#6a1d17', '#9b2e25', '#c4685c', '#e6b8ae'],
+    sunRamp: ['#9b2e25', '#c4685c', '#e6b8ae', '#faf0ec'],
+    glow: [155, 46, 37],
+  },
+  turquoise: {
+    hue: 0, sat: 0.2, lum: 0.6,
+    skies: PAPER_SKIES('#16888f'),
+    moonRamp: ['#0a4a55', '#16888f', '#6abcc0', '#b9dfdc'],
+    sunRamp: ['#16888f', '#6abcc0', '#b9dfdc', '#eef8f6'],
+    glow: [22, 136, 143],
   },
   /* image: rebuilt from the wallpaper's own colors by setImageTheme(); these
      classic-like values only show until a wallpaper has been sampled */
@@ -700,7 +731,7 @@ const bgApi = (function background() {
        ink    — halftone circles, with paper grain (Editorial)
        dash   — engraved hairline dashes, with paper grain (Paper)
      Desktop uses the squares too, at the size of a stuck pixel, and Blood a
-     finer halftone, like a stipple print. */
+     finer halftone, like a stipple print. Plate has Paper's dashes, closer together. */
   const BG_STYLES = {
     amochi:    { mark: 'square', pitch: 12, size: 6 },
     cloud:     { mark: 'blob', pitch: 14, size: 8 },
@@ -710,6 +741,7 @@ const bgApi = (function background() {
     paper:     { mark: 'dash', pitch: 12, size: 10, post: 'grain', grain: 0.1 },
     desktop:   { mark: 'square', pitch: 12, size: 2 },
     blood:     { mark: 'ink', pitch: 9, size: 7, post: 'grain', grain: 0.05 },
+    plate:     { mark: 'dash', pitch: 10, size: 9, post: 'grain', grain: 0.05 },
   };
   // Settings → Look → Fine-tune can pin one of these regardless of the UI
   // style ('home:bgLook'); unset / 'auto' follows the style
@@ -776,6 +808,23 @@ const bgApi = (function background() {
       if (d < 26) b += (1 - d / 26) * 0.7 * Math.max(0, 1 - age / 1.4);
     }
     return b;
+  }
+
+  /* Music (Settings → Look → Motion): music.js measures what the computer plays.
+     Every background gets the same dots rising from the ground (drawSpectrum)
+     and most add a move of their own from these. All 0 when nothing plays.
+     In Overload there are no dots: there the music runs the whole scene. */
+  let music = null;
+  let bass = 0, treble = 0; // 0..1
+  let kick = false;         // a beat lands in this frame
+  let musicMs = 0;          // time the bass has added to things that travel
+  let playing = 0;          // ms left until this counts as silence: a gap between songs is not the end
+  function hearMusic(dt) {
+    if (!music || reduced) { bass = treble = playing = 0; kick = false; return; }
+    const lv = music.step(dt);
+    bass = lv.bass; treble = lv.high; kick = lv.kick;
+    playing = Math.max(bass, treble) > 0.12 ? 4000 : Math.max(0, playing - dt);
+    musicMs += dt * bass * 3;
   }
 
   const rgba = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
@@ -1060,6 +1109,7 @@ const bgApi = (function background() {
     pointer.k += (want - pointer.k) * Math.min(1, dt / 180);
     focusBoost += (focusTarget - focusBoost) * Math.min(1, dt / 400);
     if (ripples.length) ripples = ripples.filter(r => t - r.t0 < 1400);
+    hearMusic(dt);
     trackSurfaces();
     clearFx();
 
@@ -1073,13 +1123,42 @@ const bgApi = (function background() {
     if (bgMode === 'scene') drawScene(t);
     else if (bgMode === 'photo' && !modeState.photo) drawScene(t); // no wallpaper yet
     else drawAltMode(t, dt);
-    drawWeather(t, dt);
+    drawSpectrum();
+    if (!(PRINTS.includes(bgMode) && wxFx === 'clouds')) drawWeather(t, dt); // clouds would lie across the print
     const home = bgMode === 'overload-hell' && overloadOk && !reduced && modeState.ov && modeState.ov.age > Hell.LENGTH;
     if (home) drawCrowd(t, modeState.ov.age, modeState.ov.past); // going home behind the note, not over it
     if (isOverload()) drawOverload(t, dt);
-    if (isOverload()) breakPicture(t, bgMode === 'overload-hell' && !home);
+    if (isOverload()) breakPicture(t, dt, bgMode === 'overload-hell' && !home);
     drawFinish();
     drawTouch(t, dt);
+  }
+
+  // the music as columns of the style's marks, bass in the middle. They stand on
+  // the bottom edge, or on the horizon of Retro and the prints, and stay low: a third of the page
+  // may move with the beat, not the whole of it.
+  function drawSpectrum() {
+    if (!music || reduced || isOverload()) return;
+    const retro = bgMode === 'retro';
+    const ground = retro ? Math.floor(H * 0.44 / PITCH) : Math.ceil(H / PITCH);
+    const tall = H * (retro ? 0.2 : 0.32) / PITCH;
+    // the theme's glow, darker on a light sky, or it would not show
+    const glow = (THEMES[themeKey] || THEMES.classic).glow;
+    const col = bgMode === 'blood' ? bloodColor() : PRINTS.includes(bgMode) ? printInk() : pal.light ? glow.map(v => Math.round(v * 0.55)) : glow;
+    const SQ = ST.mark === 'square', half = (PITCH - SIZE) / 2, spr = SQ ? null : spriteFor(col, '#');
+    if (SQ) ctx.fillStyle = rgba(col);
+    else ctx.imageSmoothingEnabled = true;
+    const across = Math.ceil(W / PITCH);
+    for (let c = 0; c < across; c++) {
+      const h = music.levels.at((c + 0.5) / across) * tall;
+      for (let r = 0; r < h; r++) {
+        // faint at the foot, bright at the tip, which fades in as it grows
+        ctx.globalAlpha = (0.12 + 0.5 * (r + 1) / (h + 1)) * Math.min(1, h - r);
+        const x = c * PITCH, y = (ground - 1 - r) * PITCH;
+        if (SQ) ctx.fillRect(x + half, y + half, SIZE, SIZE);
+        else ctx.drawImage(spr, x, y, PITCH, PITCH);
+      }
+    }
+    ctx.globalAlpha = 1;
   }
 
   // the style's finish over everything: CRT scanlines + vignette for
@@ -1192,7 +1271,7 @@ const bgApi = (function background() {
     // twinkling plus-stars and dots
     if (pal.starA > 0.01) {
       for (const s of stars) {
-        const a = (s.base + (1 - s.base) * Math.pow(Math.max(0, Math.sin(t / 1000 * s.w + s.ph)), 3)) * pal.starA;
+        const a = Math.min(1, s.base + (1 - s.base) * Math.pow(Math.max(0, Math.sin(t / 1000 * s.w + s.ph)), 3) + treble * 0.6) * pal.starA;
         if (!SQ) {
           // sprite marks: center + arms (`+`, `-`, `|` in Terminal)
           ctx.globalAlpha = +a.toFixed(3);
@@ -1236,13 +1315,13 @@ const bgApi = (function background() {
     if (pal.sun) {
       const sx = Math.round(sunAt.x * W / PITCH) * PITCH;
       const sy = Math.round(sunAt.y * H / PITCH) * PITCH;
-      drawGlow(sx, sy, sun.size, pal.sunGlow, 0.24);
+      drawGlow(sx, sy, sun.size, pal.sunGlow, 0.24 + bass * 0.24);
       ctx.imageSmoothingEnabled = !!sun.smooth;
       ctx.drawImage(sun.img, sx - sun.size / 2, sy - sun.size / 2, sun.size, sun.size);
     } else if (pal.moon && moon) {
       const mx = Math.round(moonAt.x * W / PITCH) * PITCH;
       const my = Math.round(moonAt.y * H / PITCH) * PITCH;
-      drawGlow(mx, my, moon.size, (THEMES[themeKey] || THEMES.classic).glow, ST.mark === 'blob' ? 0.2 : 0.12);
+      drawGlow(mx, my, moon.size, (THEMES[themeKey] || THEMES.classic).glow, (ST.mark === 'blob' ? 0.2 : 0.12) + bass * 0.22);
       ctx.imageSmoothingEnabled = !!moon.smooth;
       ctx.drawImage(moon.img, mx - moon.size / 2, my - moon.size / 2, moon.size, moon.size);
     }
@@ -1257,7 +1336,7 @@ const bgApi = (function background() {
       case 'lamp': return drawLamp(t, dt);
       case 'noise': return drawNoise(t);
       case 'particles': return drawParticles(t, dt);
-      case 'retro': return drawRetro(t);
+      case 'retro': return drawRetro(t + musicMs); // the road speeds up
       case 'shooting': return drawShooting(t, dt);
       case 'grain': return drawGrain(t, dt);
       case 'halftone':
@@ -1266,6 +1345,10 @@ const bgApi = (function background() {
       case 'ruins': return drawRuins(t);
       case 'bay': return drawBay(t);
       case 'blood': return drawBlood(t);
+      case 'underpass': return drawUnderpass(t);
+      case 'courbes':
+      case 'gravure':
+      case 'aquarelle': return drawPrint(t, dt);
       case 'photo': return drawPhoto(t);
       case 'solid': return drawSolid(t);
       case 'dusk': return drawDusk(t, dt);
@@ -1926,6 +2009,14 @@ const bgApi = (function background() {
         if (!on) { g.fillStyle = P.line; g.fillRect(0, h - 1, w, 1); }
       },
     },
+    plate: { // a sheet with its name in ink
+      font: '"Atkinson Hyperlegible Next", system-ui, sans-serif', bar: 32, r: 12,
+      frame(g, w, h, title, on, P) {
+        ovText(g, title, 14, 22, 14, on ? P.accent : P.dim, w - 28, { w: 500 });
+        g.strokeStyle = on ? P.text : P.line; g.lineWidth = 1.5;
+        g.beginPath(); g.roundRect(0.75, 0.75, w - 1.5, h - 1.5, 12); g.stroke();
+      },
+    },
   };
   const ovLookName = () => Object.keys(BG_STYLES).find(k => BG_STYLES[k] === ST) || 'desktop';
 
@@ -1999,7 +2090,10 @@ const bgApi = (function background() {
 
   function drawOvWindow(w, e) {
     const L = OV_LOOKS[ovPal.look], z = 0.94 + 0.06 * e;
-    const ww = w.w * z, hh = w.h * z, x = w.x + (w.w - ww) / 2, y = w.y + (w.h - hh) / 2;
+    // the bass shoves the windows out from the middle, the nearer ones further
+    const shove = bass * (bgMode === 'overload-hell' ? 0.2 : 0.13) * (0.4 + w.w / 600);
+    const ww = w.w * z, hh = w.h * z;
+    const x = w.x + (w.w - ww) / 2 + (w.x + w.w / 2 - W / 2) * shove, y = w.y + (w.h - hh) / 2 + (w.y + w.h / 2 - H / 2) * shove;
     ctx.globalAlpha = e;
     if (L.shadow === 'hard') {
       ctx.fillStyle = w.on ? ovPal.accent : 'rgba(0,0,0,0.35)';
@@ -2036,11 +2130,14 @@ const bgApi = (function background() {
     const full = hell ? Hell.LENGTH : 42000;
     o.age += dt; // in this round
     o.clock += dt; // since the start
-    if (ovEndless && o.age >= full) { o.past += full; o.age %= full; o.round++; }
+    // while music plays there is no end; when it stops, the pile comes down
+    if (playing) o.danced = true;
+    else if (o.danced) { o.danced = false; if (!ovEndless) o.age = Math.max(o.age, full); }
+    if ((ovEndless || playing) && o.age >= full) { o.past += full; o.age %= full; o.round++; }
     else if (o.age >= full + 16000) { o.past = 0; o.age %= full + 16000; o.round++; }
     const quiet = o.age > full;
     const fast = hell && ovFx.hell; // without its effects Hell keeps Overload's pace
-    if (!hell) burstMaybe(o, quiet || (!ovEndless && o.age > full - 3000));
+    if (!hell && !playing) burstMaybe(o, quiet || (!ovEndless && o.age > full - 3000));
     o.open -= dt;
     const live = o.wins.filter(w => !w.closing);
     if (quiet) {
@@ -2069,6 +2166,7 @@ const bgApi = (function background() {
       if (o.note) { o.note.closing = true; o.note = null; }
       o.fell = false;
       if (modeState.blob) modeState.blob.sit = null;
+      if (kick) for (let n = Math.round(fast ? 2 + bass * 5 : 1 + bass * 3); n > 0; n--) o.wins.push(openOvWindow(ovPick(names))); // a beat throws a handful open
       if (o.open <= 0) {
         const kind = ovPick(names);
         if (o.trails.length < (fast ? 3 : 2) && Math.random() < (fast ? 0.16 : 0.09)) {
@@ -2110,7 +2208,13 @@ const bgApi = (function background() {
       w.k = Math.max(0, Math.min(1, w.k + (w.closing ? -1 : 1) * dt / 260));
       const on = w === front, K = OV_KINDS[w.kind];
       const due = K.tick && t > w.next; // contents move ~4 times a second, staggered
-      if (due) { K.tick(w.s); w.next = t + 200 + Math.random() * 120; }
+      const hears = playing && (w.kind === 'bars' || w.kind === 'line'); // the charts plot the song
+      if (due) {
+        if (!hears) K.tick(w.s);
+        else if (w.kind === 'bars') w.s.v = w.s.v.map((_, i, v) => Math.max(0.04, music.levels.bands[Math.floor(i * 31 / (v.length - 1))]));
+        else { w.s.v.shift(); w.s.v.push(0.05 + 0.9 * bass); }
+        w.next = t + (hears ? 70 : 200 + Math.random() * 120);
+      }
       if (due || recolor || w.on !== on) paintOvWindow(w, on);
       drawOvWindow(w, 1 - (1 - w.k) ** 3);
     }
@@ -2144,13 +2248,20 @@ const bgApi = (function background() {
   }
 
   let breaker = null, broken = false, breakerDead = false; // the shader; null until first needed
-  function breakPicture(t, crowd) {
+  let show = null; // Hell.live(), while music plays
+  function breakPicture(t, dt, crowd) {
     if (!overloadOk) return;
     const o = modeState.ov, age = o ? o.age : 0;
     if (crowd) drawCrowd(t, reduced ? Hell.LENGTH : age, o ? o.past : 0);
-    const at = bgMode === 'overload' ? brokenNow(o)
+    let at = bgMode === 'overload' ? brokenNow(o)
       : !ovFx.hell ? { plain: true } : reduced ? Hell.STILL : Hell.plan(age, o ? o.round : 0, !!(o && o.past));
-    broken = !at.plain;
+    const mild = bgMode === 'overload';
+    if (playing && o && !reduced && (mild ? ovFx.burst : ovFx.hell)) { // the music does the cutting
+      if (!show || show.mild !== mild) show = { mild, ...Hell.live(at.plain ? 0 : at.act, mild) };
+      o.burst = o.hung = null;
+      at = { ...show.step(dt, { kick, bass, treble }), bands: music.levels.bands };
+    } else show = null;
+    broken = !at.plain && !(show && !at.act);
     if (breakerDead || at.plain) return;
     if (breaker && breaker.lost()) breaker = null;
     if (!breaker && !(breaker = Hell.create())) { breakerDead = true; return; }
@@ -2172,10 +2283,11 @@ const bgApi = (function background() {
       const here = Math.min(1, come) - Math.max(0, go), walking = here < 1;
       const x = edge + (spot - edge) * here, z = 0.85 + 0.35 * r(5);
       const h = 14 * z + (reduced ? 0 : Math.sin(t / 1100 + i) * 0.6), legs = 9 * z, step = walking ? Math.sin(t / 90 + i) * 4 : 0;
-      const y = floor + 6 * r(6) - legs - h - Math.abs(step) * 0.6;
+      const dance = playing && !walking ? music.levels.at(0.5 + (i % 9) / 18) * 46 * (0.6 + r(8) * 0.8) : 0; // each to its own part of the sound
+      const y = floor + 6 * r(6) - legs - h - Math.abs(step) * 0.6 - dance;
       ctx.strokeStyle = '#f6f6f4'; ctx.lineWidth = Math.max(2.5, HAIR);
       ctx.beginPath();
-      for (const s of [-1, 1]) { ctx.moveTo(x + s * 3, y + h - 2); ctx.lineTo(x + s * 4 + s * step, floor + 6 * r(6)); }
+      for (const s of [-1, 1]) { ctx.moveTo(x + s * 3, y + h - 2); ctx.lineTo(x + s * 4 + s * step, floor + 6 * r(6) - dance * 0.8); }
       ctx.stroke();
       const look = walking ? (go > 0 ? side : -side) * 0.9 : reduced ? r(7) * 2 - 1 : Math.sin(t / 2600 + i * 2);
       paintBlob(x, floor + 6 * r(6), 17 * z, h, y, look, 0, !reduced && (t + i * 700) % 5200 < 130);
@@ -2274,7 +2386,7 @@ const bgApi = (function background() {
     const half = (PITCH - SIZE) / 2;
     const SQ = ST.mark === 'square';
     for (const s of stars) {
-      const a = (s.base + (1 - s.base) * Math.pow(Math.max(0, Math.sin(t / 1000 * s.w + s.ph)), 3)) * pal.starA * factor;
+      const a = Math.min(1, s.base + (1 - s.base) * Math.pow(Math.max(0, Math.sin(t / 1000 * s.w + s.ph)), 3) + treble * 0.6) * pal.starA * factor;
       if (!SQ) {
         ctx.globalAlpha = +a.toFixed(3);
         // round marks fill their cell: at full size a star reads as a ball
@@ -2338,8 +2450,8 @@ const bgApi = (function background() {
         const { a, fold, ray } = auroraAt(x, i, t);
         if (a < 0.01) continue;
         const hem = H * (0.36 + 0.09 * i + 0.07 * fold);
-        const h = H * (0.34 + 0.08 * ray);
-        ctx.globalAlpha = a;
+        const h = H * (0.34 + 0.08 * ray + (bass || treble ? 0.24 * music.levels.at(x / W) : 0));
+        ctx.globalAlpha = a * (1 + bass * 0.5);
         ctx.drawImage(spr, x, hem - h, step, h);
       }
     });
@@ -2495,8 +2607,9 @@ const bgApi = (function background() {
       ctx.globalAlpha = flick;
       ctx.drawImage(beam, 0, 0, W, H);
       // search-focus warmth: the lamp brightens ~15% while you type
-      if (focusBoost > 0.01) {
-        ctx.globalAlpha = 0.15 * focusBoost;
+      const warm = focusBoost + bass;
+      if (warm > 0.01) {
+        ctx.globalAlpha = Math.min(1, 0.15 * warm);
         ctx.drawImage(beam, 0, 0, W, H);
       }
       ctx.globalAlpha = 1;
@@ -2537,7 +2650,7 @@ const bgApi = (function background() {
     const br = reduced ? 0.5 : 0.5 + 0.5 * Math.sin(t / 5200);
     const lx = W * (0.5 + 0.18 * Math.sin(t / 17000)), ly = H * (0.42 + 0.08 * Math.cos(t / 13000));
     const lg = ctx.createRadialGradient(lx, ly, 0, lx, ly, Math.max(W, H) * 0.6);
-    lg.addColorStop(0, rgba(pal.gridBright, 0.10 + 0.06 * br));
+    lg.addColorStop(0, rgba(pal.gridBright, 0.10 + 0.06 * br + 0.14 * bass));
     lg.addColorStop(1, rgba(pal.gridBright, 0));
     ctx.fillStyle = lg;
     ctx.fillRect(0, 0, W, H);
@@ -2576,7 +2689,7 @@ const bgApi = (function background() {
         p.x += side * (p.sp * 1.6 * dt) / 1000;
       }
     }
-    const LINK = 96;
+    const LINK = 96 + 34 * bass;
     ctx.lineWidth = ST.mark === 'ink' || ST.mark === 'dash' ? 0.6 : HAIR;
     if (ST.mark === 'glyph') ctx.setLineDash([1, 3]);
     for (let i = 0; i < parts.length; i++) {
@@ -2599,7 +2712,7 @@ const bgApi = (function background() {
       }
     }
     ctx.setLineDash([]);
-    for (const p of parts) blot(p.x, p.y, p.r * 2, dust(), p.a, '*');
+    for (const p of parts) blot(p.x, p.y, p.r * 2 * (1 + bass), dust(), Math.min(1, p.a * (1 + bass)), '*');
   }
 
   function drawRetro(t) {
@@ -2614,7 +2727,7 @@ const bgApi = (function background() {
       const ramp = pal.sun ? th.sunRamp : th.moonRamp;
       const R = Math.min(W, H) * 0.17;
       const cx = W / 2, cy = hz - R * 0.28;
-      drawGlow(cx, cy, R * 2.2, pal.sun ? pal.sunGlow : th.glow, pal.sun ? 0.22 : 0.14);
+      drawGlow(cx, cy, R * 2.2, pal.sun ? pal.sunGlow : th.glow, (pal.sun ? 0.22 : 0.14) + bass * 0.24);
       ctx.save();
       ctx.beginPath();
       ctx.rect(0, 0, W, hz);
@@ -2681,9 +2794,9 @@ const bgApi = (function background() {
     // dense starfield backdrop
     for (const s of modeState.shootStars) {
       const tw = 0.35 + 0.65 * Math.abs(Math.sin(t / 1000 * s.w + s.ph));
-      blot(s.x, s.y, s.r, pal.light ? pal.gridBright : pal.star, +(s.a * tw).toFixed(3), s.r > 2 ? '*' : '.');
+      blot(s.x, s.y, s.r, pal.light ? pal.gridBright : pal.star, +Math.min(1, s.a * (tw + treble)).toFixed(3), s.r > 2 ? '*' : '.');
     }
-    if (!modeState.meteor && Math.random() < (dt / 1000) * 0.3) {
+    if (!modeState.meteor && (Math.random() < (dt / 1000) * 0.3 || (kick && Math.random() < 0.4))) {
       const fromLeft = Math.random() < 0.5;
       modeState.meteor = {
         x: W * (0.15 + Math.random() * 0.7),
@@ -2732,7 +2845,7 @@ const bgApi = (function background() {
     }
     ctx.globalCompositeOperation = lightOp();
     modeState.grainCols.forEach((c, i) => {
-      const { x, y, r } = grainBlob(i, t);
+      const blob = grainBlob(i, t), { x, y } = blob, r = blob.r * (1 + 0.3 * bass);
       const g = ctx.createRadialGradient(x, y, 0, x, y, r);
       g.addColorStop(0, rgba(c, pal.light ? 0.5 : 0.3));
       g.addColorStop(1, rgba(c, 0));
@@ -3295,6 +3408,8 @@ const bgApi = (function background() {
 
   // the wallpaper or its filters changed: print it again on the next frame
   function dropRuinsPhoto() {
+    pressPic = {}; // the prints sample it again too
+    underPhoto = null; // and Underpass
     if (ruinsPic === 'photo') modeState.ruinsKey = modeState.ruinsPicKey = null;
   }
 
@@ -3381,6 +3496,10 @@ const bgApi = (function background() {
       b = modeState.blood = { c, g, img, px: new Uint32Array(img.data.buffer), art: Blood.create(), at: -1e9 };
     }
     b.k = rs / cell; // CSS px to picture pixels
+    if (kick) { // a beat nudges the largest mass from a random side
+      const at = b.art.core(), a = Math.random() * Math.PI * 2, far = Math.min(cols, rows) * 0.08;
+      b.art.splash(at.x * cols + Math.cos(a) * far, at.y * rows + Math.sin(a) * far, 0.3);
+    }
     if (reduced || t - b.at >= 30 || t < b.at) {
       b.at = t;
       b.art.paint(b.px, cols, rows, {
@@ -3391,6 +3510,110 @@ const bgApi = (function background() {
     }
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(b.c, 0, 0, cols / b.k, rows / b.k);
+  }
+
+  /* courbes, gravure, aquarelle — printed by prints.js. The first two show highlands
+     from above, drifting slowly by, or the wallpaper as if it were land; aquarelle
+     paints the wallpaper. */
+  const PRINTS = ['courbes', 'gravure', 'aquarelle'];
+  const PRINT_MAX = 4e6; // canvas pixels a print may take; larger ones are scaled up
+  let printInks = 'own'; // 'own': its own colours on paper · 'theme': the theme's glow
+  let printPic = 'form'; // 'form': the highlands · 'photo': the wallpaper
+  let press = null, pressDead = false; // the shaders; null until first needed
+  let highlands = null;  // terrain.js unpacked; undefined while it loads
+  let pressPic = {};     // the wallpaper as 'land' or 'paint', each { w, h, … }, sampled when needed
+  let printLight = null;
+  function printInk() {
+    if (printInks !== 'theme') return Prints.INKS[bgMode];
+    const glow = (THEMES[themeKey] || THEMES.classic).glow, top = Math.max(...glow, 1);
+    const k = pal.light || bgMode === 'aquarelle' ? Math.min(1, 165 / top) : 235 / top; // enough contrast either way
+    return glow.map(c => Math.min(255, Math.round(c * k)));
+  }
+  function loadHighlands() {
+    highlands = undefined;
+    const s = document.createElement('script');
+    s.src = 'terrain.js';
+    s.onload = async () => { highlands = await Prints.unpack(TERRAIN); if (reduced) draw(0); };
+    s.onerror = () => console.warn('prints: terrain.js did not load');
+    document.head.append(s);
+  }
+  // the wallpaper at the page's shape. Aquarelle has a sample until there is one
+  function printPhoto(as) {
+    const k = (as === 'paint' ? 960 : 640) / Math.max(W, H, 1), w = Math.max(2, Math.round(W * k)), h = Math.max(2, Math.round(H * k));
+    const had = pressPic[as];
+    if (had === undefined || (had && (had.w !== w || had.h !== h))) {
+      const d = sampleWallpaper(w, h);
+      pressPic[as] = as === 'paint' ? { w, h, rgba: d || ditherFallback(w, h).map(v => 255 * Math.pow(v / 255, 0.55)) } : d && { w, h, data: Prints.heights(d, w, h) };
+    }
+    return pressPic[as];
+  }
+  // the page over the land: { x, y, size }, in CSS px. Slow, like a satellite
+  function printView(t) {
+    const size = Math.ceil(Math.max(W * 1.1, H * 1.3, 1400) / 40) * 40; // the engraving repeats every 40
+    return { size, x: (t / 1000 * 3) % size, y: (t / 1000 * 1.1) % size };
+  }
+  function drawPrint(t, dt) {
+    const own = printInks !== 'theme', paint = bgMode === 'aquarelle', ink = printInk();
+    if (own || paint) { ctx.fillStyle = rgba(Prints.PAPER); ctx.fillRect(0, 0, W, H); }
+    if (press && press.lost()) press = null;
+    if (!press && !pressDead && !(press = Prints.createPress())) pressDead = true;
+    if (!press) return;
+
+    const k = Math.min(renderScale(), Math.sqrt(PRINT_MAX / (W * H)));
+    const o = { w: Math.max(1, Math.round(W * k)), h: Math.max(1, Math.round(H * k)), unit: k, t: reduced ? 9000 : t, ink, pull: pointer };
+    const photo = !paint && printPic === 'photo' ? printPhoto('land') : null;
+    if (paint) Object.assign(o, { picture: printPhoto('paint'), mono: !own });
+    else {
+      if (!photo && highlands === null) loadHighlands();
+      if (!photo && !highlands) return; // the next frames will have it
+      const h = ((pal.hour ?? 12) - 6 + 24) % 24, across = h < 15 ? h / 15 : (h - 15) / 9;
+      const engraved = bgMode === 'gravure', turn = engraved ? pointer.k : 0; // here the cursor is the sun
+      const aim = (a, b) => a + (Math.max(-1, Math.min(1, b)) - a) * turn;
+      const want = [aim(-0.9 + 1.8 * across, (pointer.x / W - 0.5) * 2.4), aim(0.8, (0.5 - pointer.y / H) * 2.4)];
+      printLight = !printLight || reduced ? want : printLight.map((v, i) => v + (want[i] - v) * (1 - Math.exp(-dt / 200)));
+      Object.assign(o, {
+        land: photo || highlands, photo: !!photo, engraved, negative: !own && !pal.light, bass, light: Prints.lightFrom(...printLight),
+        view: photo ? null : printView(o.t), levels: photo ? undefined : [highlands.min / Prints.STEP, highlands.max / Prints.STEP],
+      });
+    }
+    press.paint(o);
+    ctx.imageSmoothingEnabled = !ST.scale;
+    ctx.drawImage(press.canvas, 0, 0, W, H);
+    if (bgMode === 'courbes' && !photo) drawHeights(o.view, ink, own ? Prints.PAPER : pal.skyTop);
+  }
+  // the numbers on the map, and the height under the cursor
+  function drawHeights(view, ink, halo) {
+    const metres = m => String(m).replace(/\B(?=(\d{3})+$)/g, ' ');
+    const write = (text, x, y, angle, size, alpha) => {
+      ctx.save();
+      ctx.translate(x, y);
+      if (angle) ctx.rotate(angle);
+      ctx.globalAlpha = alpha;
+      ctx.font = `600 ${size}px "Atkinson Hyperlegible Next", system-ui, sans-serif`;
+      ctx.lineWidth = 4;
+      ctx.strokeText(text, 0, 0);
+      ctx.fillText(text, 0, 0);
+      ctx.restore();
+    };
+    ctx.save();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = rgba(halo); ctx.fillStyle = rgba(ink);
+    for (const l of highlands.labels) {
+      for (let x = ((l.x * view.size - view.x) % view.size + view.size) % view.size - view.size; x < W + 30; x += view.size) {
+        for (let y = ((l.y * view.size - view.y) % view.size + view.size) % view.size - view.size; y < H + 30; y += view.size) {
+          if (x < -30 || y < -30) continue;
+          if (pointer.k > 0.02 && Math.hypot(x - pointer.x, y - pointer.y + 24) < 45) continue; // room for the cursor's own
+          if (Math.hypot((x / W - 0.5) / 0.34, (y / H - 0.42) / 0.26) < 1) continue; // quiet behind the clock
+          if (l.peak) { ctx.beginPath(); ctx.moveTo(x, y - 4); ctx.lineTo(x + 4, y + 3); ctx.lineTo(x - 4, y + 3); ctx.closePath(); ctx.fill(); }
+          write(metres(l.m), x, l.peak ? y + 12 : y, l.angle, l.peak ? 11 : 9.5, 1);
+        }
+      }
+    }
+    if (pointer.k > 0.02) {
+      const m = Prints.heightAt(highlands, (pointer.x + view.x) / view.size, (pointer.y + view.y) / view.size) * (highlands.max - highlands.min) + highlands.min;
+      write(metres(Math.round(m / 10) * 10) + ' m', pointer.x, pointer.y - 24, 0, 15, pointer.k);
+    }
+    ctx.restore();
   }
 
   // plain halftone tints dots with the theme; the colour one keeps the photo's
@@ -3981,6 +4204,45 @@ const bgApi = (function background() {
   }
 
   // where the light comes from in this scene. reach: how far it carries;
+  /* underpass — under a road bridge, drawn by underpass.js in four dithered colours.
+     Day and night follow the clock, clouds shade it, and the cursor is a torch. */
+  const UNDER_CELL = 3; // CSS px per pixel; larger on very wide screens
+  let underInk = 'own'; // 'own': red and teal · 'theme': tinted
+  let underPic = 'place'; // 'place': the bridge · 'photo': the wallpaper, or the bridge until there is one
+  let underPhoto = null; // the wallpaper's tones: { w, h, v }
+  function drawUnderpass(t) {
+    const rs = canvas.width / W; // not renderScale(): it can change before the canvas does
+    const cell = Math.max(1, Math.round(UNDER_CELL * rs), Math.ceil(canvas.width / 900));
+    const cols = Math.ceil(canvas.width / cell), rows = Math.ceil(canvas.height / cell);
+    if (!cols || !rows) return;
+    let b = modeState.underpass;
+    if (!b || b.c.width !== cols || b.c.height !== rows) {
+      const c = document.createElement('canvas');
+      c.width = cols; c.height = rows;
+      const g = c.getContext('2d'), img = g.createImageData(cols, rows);
+      b = modeState.underpass = { c, g, img, px: new Uint32Array(img.data.buffer), art: Underpass.create(), at: -1e9 };
+    }
+    const k = rs / cell; // CSS px to picture pixels
+    if (underPic === 'photo' && (!underPhoto || underPhoto.w !== cols || underPhoto.h !== rows)) {
+      const d = sampleWallpaper(cols, rows);
+      underPhoto = { w: cols, h: rows, v: d && Underpass.tones(d, filters.bright) };
+      b.at = -1e9;
+    }
+    // slow light needs few frames, the torch more
+    if (reduced || t - b.at >= (pointer.k > 0.01 ? 30 : 80) || t < b.at) {
+      b.at = t;
+      const th = THEMES[themeKey] || THEMES.classic;
+      b.art.paint(b.px, cols, rows, {
+        t, still: reduced, day: Bay.sky(pal.hour ?? 12).day,
+        ramp: underInk === 'theme' ? Underpass.RAMP.map(c => tintRGB(c, th)) : null,
+        torch: { x: pointer.x * k, y: pointer.y * k, k: pointer.k }, photo: underPic === 'photo' ? underPhoto.v : null,
+      });
+      b.g.putImageData(b.img, 0, 0);
+    }
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(b.c, 0, 0, cols / k, rows / k);
+  }
+
   // near: a small light that makes a pool instead of washing a whole side
   function lightsNow(t) {
     const L = [];
@@ -4011,6 +4273,8 @@ const bgApi = (function background() {
     } else if (bgMode === 'blood' && modeState.blood) {
       const c = modeState.blood.art.core();
       L.push({ x: c.x * W, y: c.y * H, c: bloodColor(), k: 0.5, reach: Math.min(W, H) * 0.6, near: true });
+    } else if (bgMode === 'underpass' && !(underPic === 'photo' && underPhoto && underPhoto.v)) { // daylight from the open side
+      L.push({ x: 0, y: H * 0.4, c: Underpass.RAMP[3], k: 0.3 + 0.4 * Bay.sky(pal.hour ?? 12).day, reach: far * 0.7 });
     } else if (bgMode === 'noise') {
       L.push({ x: W * (0.5 + 0.18 * Math.sin(t / 17000)), y: H * (0.42 + 0.08 * Math.cos(t / 13000)), c: pal.gridBright, k: 0.35, reach: far * 0.5, near: true });
     }
@@ -4243,13 +4507,14 @@ const bgApi = (function background() {
 
   // Everything here drifts slowly, so ~60 fps is plenty: on a 120-240 Hz
   // screen draw every 2nd-4th refresh, an even divisor so motion stays regular.
+  // The prints are fine lines in motion, where 120 shows.
   let raf = null, last = 0, prevTick = 0, tickMs = 16.7, skipped = 0;
   function frame(now) {
     raf = requestAnimationFrame(frame);
     const tick = now - prevTick;
     prevTick = now;
     if (tick > 2 && tick < 40) tickMs += (tick - tickMs) * 0.05;
-    if (++skipped < Math.round(1000 / tickMs / 60)) return;
+    if (++skipped < Math.round(1000 / tickMs / (PRINTS.includes(bgMode) ? 120 : 60))) return;
     skipped = 0;
     const dt = Math.max(0, Math.min(now - last, 100)); // a frame's time can precede start()
     last = now;
@@ -4357,6 +4622,7 @@ const bgApi = (function background() {
       ovPalAt = -1e9; // Hell has its own window colors
       broken = false;
       if (breaker && !isOverload()) { breaker.free(); breaker = null; }
+      if (press && !PRINTS.includes(mode)) { press.free(); press = null; }
       syncVideoPlayback();
       buildModeExtras();
       if (reduced) draw(0);
@@ -4409,6 +4675,8 @@ const bgApi = (function background() {
       if (b) solidB = b;
       if (reduced) draw(0);
     },
+    // a listening page from music.js, or null
+    setMusic(m) { music = m; },
     // cursor glow + click ripples (persisted on/off from settings)
     setPointer(enabled) { pointer.enabled = !!enabled; },
     ripple(x, y) {
@@ -4436,6 +4704,14 @@ const bgApi = (function background() {
     setBayInk(v) { bayInk = v; if (modeState.bay) modeState.bay.at = -1e9; if (reduced) draw(0); },
     // Blood's colour: 'blood' or 'theme'
     setBloodInk(v) { bloodInk = v; if (modeState.blood) modeState.blood.at = -1e9; if (reduced) draw(0); },
+    // Underpass's colours: 'own' or 'theme'
+    setUnderInk(v) { underInk = v; if (modeState.underpass) modeState.underpass.at = -1e9; if (reduced) draw(0); },
+    // what Underpass shows: 'place' or 'photo'
+    setUnderPic(v) { underPic = v; if (modeState.underpass) modeState.underpass.at = -1e9; if (reduced) draw(0); },
+    // the prints' ink: 'own' or 'theme'
+    setPrintInk(v) { printInks = v; if (reduced) draw(0); },
+    // what Courbes and Gravure show: 'form' (the highlands) or 'photo'
+    setPrintPic(v) { printPic = v; if (reduced) draw(0); },
     // Overload is mid-glitch: not the moment to judge what is behind the clock
     broken: () => broken,
     // the Overload warning was accepted: let its windows open
@@ -4932,15 +5208,20 @@ const bgApi = (function background() {
 
   // background style
   const bgSelect = document.getElementById('bg-select');
-  const VALID_BGS = ['scene', 'aurora', 'grid', 'lamp', 'noise', 'particles', 'retro', 'shooting', 'grain', 'halftone', 'halftone-color', 'dither', 'photo', 'solid', 'dusk', 'overload', 'overload-hell', 'ruins', 'bay', 'blood'];
+  const VALID_BGS = ['scene', 'aurora', 'grid', 'lamp', 'noise', 'particles', 'retro', 'shooting', 'grain', 'halftone', 'halftone-color', 'dither', 'photo', 'solid', 'dusk', 'overload', 'overload-hell', 'ruins', 'bay', 'blood', 'underpass', 'courbes', 'gravure', 'aquarelle'];
+  const PRINT_BGS = ['courbes', 'gravure', 'aquarelle'];
   const WALL_BGS = ['halftone', 'halftone-color', 'dither', 'photo']; // modes that draw the wallpaper
   // Overload can sit on the wallpaper too (Background → Behind)
   const ovBackdrop = () => (loadStored('home:ovBack') === 'photo' ? 'photo' : 'dusk');
   // Ruins can print the wallpaper instead of its temple (Background → Picture)
   const ruinsPicture = () => (loadStored('home:ruinsPic') === 'photo' ? 'photo' : 'ruins');
+  // so can Courbes and Gravure, instead of their highlands. Aquarelle always does
+  const printPicture = () => (loadStored('home:printPic') === 'photo' ? 'photo' : 'form');
+  // and Underpass, instead of its bridge
+  const underPicture = () => (loadStored('home:underPic') === 'photo' ? 'photo' : 'place');
   const onOverload = () => currentBg().startsWith('overload');
   const usesWall = () => WALL_BGS.includes(currentBg()) || (onOverload() && ovBackdrop() === 'photo')
-    || (currentBg() === 'ruins' && ruinsPicture() === 'photo');
+    || (currentBg() === 'ruins' && ruinsPicture() === 'photo') || (currentBg() === 'underpass' && underPicture() === 'photo') || currentBg() === 'aquarelle' || (PRINT_BGS.includes(currentBg()) && printPicture() === 'photo');
   function currentBg() {
     const b = loadStored('home:bg');
     return VALID_BGS.includes(b) ? b : 'scene';
@@ -5024,6 +5305,48 @@ const bgApi = (function background() {
     renderBgOpts();
   });
   bgApi.setBloodInk(bloodInk());
+  // Underpass is red and teal unless told to take the theme's tint
+  const underInkOpts = document.getElementById('under-ink-opts');
+  const underInk = () => (loadStored('home:underInk') === 'theme' ? 'theme' : 'own');
+  underInkOpts.addEventListener('click', e => {
+    const b = e.target.closest('button[data-ink]');
+    if (!b) return;
+    store('home:underInk', b.dataset.ink);
+    bgApi.setUnderInk(b.dataset.ink);
+    renderBgOpts();
+  });
+  bgApi.setUnderInk(underInk());
+  const underPicOpts = document.getElementById('under-pic-opts');
+  underPicOpts.addEventListener('click', e => {
+    const b = e.target.closest('button[data-pic]');
+    if (!b) return;
+    store('home:underPic', b.dataset.pic);
+    bgApi.setUnderPic(b.dataset.pic);
+    renderBgOpts();
+    if (b.dataset.pic === 'photo' && !hasWallpaper) setWallModal(true); // nothing to show yet
+  });
+  bgApi.setUnderPic(underPicture());
+  // the prints keep their own ink and paper unless told to take the theme's
+  const printInkOpts = document.getElementById('print-ink-opts');
+  const printInk = () => (loadStored('home:printInk') === 'theme' ? 'theme' : 'own');
+  printInkOpts.addEventListener('click', e => {
+    const b = e.target.closest('button[data-ink]');
+    if (!b) return;
+    store('home:printInk', b.dataset.ink);
+    bgApi.setPrintInk(b.dataset.ink);
+    renderBgOpts();
+  });
+  bgApi.setPrintInk(printInk());
+  const printPicOpts = document.getElementById('print-pic-opts');
+  printPicOpts.addEventListener('click', e => {
+    const b = e.target.closest('button[data-pic]');
+    if (!b) return;
+    store('home:printPic', b.dataset.pic);
+    bgApi.setPrintPic(b.dataset.pic);
+    renderBgOpts();
+    if (b.dataset.pic === 'photo' && !hasWallpaper) setWallModal(true); // nothing to show yet
+  });
+  bgApi.setPrintPic(printPicture());
   function renderBgOpts() {
     const cur = currentBg();
     bgSelect.value = cur;
@@ -5046,6 +5369,15 @@ const bgApi = (function background() {
     for (const b of bayInkOpts.children) markOn(b, b.dataset.ink === bayInk());
     document.getElementById('blood-ink-row').hidden = cur !== 'blood';
     for (const b of bloodInkOpts.children) markOn(b, b.dataset.ink === bloodInk());
+    document.getElementById('under-pic-row').hidden = cur !== 'underpass';
+    for (const b of underPicOpts.children) markOn(b, b.dataset.pic === underPicture());
+    document.getElementById('under-ink-row').hidden = cur !== 'underpass';
+    for (const b of underInkOpts.children) markOn(b, b.dataset.ink === underInk());
+    document.getElementById('print-ink-row').hidden = !PRINT_BGS.includes(cur);
+    for (const b of printInkOpts.children) markOn(b, b.dataset.ink === printInk());
+    printInkOpts.firstElementChild.textContent = cur === 'aquarelle' ? 'Its own colours' : 'Ink on paper';
+    document.getElementById('print-pic-row').hidden = !PRINT_BGS.includes(cur) || cur === 'aquarelle';
+    for (const b of printPicOpts.children) markOn(b, b.dataset.pic === printPicture());
     document.getElementById('bg-blur-row').hidden = !wallKnobs;
     document.getElementById('bg-bright-row').hidden = !wallKnobs;
   }
@@ -5059,7 +5391,7 @@ const bgApi = (function background() {
 
   // Overload asks before it runs. The answer is kept outside the 'home:' keys
   // on purpose: a synced, imported or shared setup must ask on each device.
-  const ovKey = () => (currentBg() === 'overload-hell' ? 'overload-hell:ok' : 'overload:ok2'); // 2: it got harsher, so it asks again
+  const ovKey = () => (currentBg() === 'overload-hell' ? 'overload-hell:ok' : 'overload:ok3'); // 3: it got harsher, so it asks again
   function ovSaid(v) {
     try { if (v) localStorage.setItem(ovKey(), v); return localStorage.getItem(ovKey()); } catch (e) { return v || null; }
   }
@@ -5101,8 +5433,8 @@ const bgApi = (function background() {
   renderBgOpts();
   // Changed in another tab. That tab asks about Overload; this one holds it
   // back until the answer is in, and drops a question that got answered there.
-  onKeyChange(['home:bg', 'home:ovBack', 'home:ovEnd', 'home:ruinsPic', 'home:bayInk', 'home:bloodInk',
-    ...Object.values(OV_FX).map(fx => fx.key), 'overload:ok2', 'overload-hell:ok'], () => {
+  onKeyChange(['home:bg', 'home:ovBack', 'home:ovEnd', 'home:ruinsPic', 'home:bayInk', 'home:bloodInk', 'home:underInk', 'home:underPic', 'home:printInk', 'home:printPic',
+    ...Object.values(OV_FX).map(fx => fx.key), 'overload:ok3', 'overload-hell:ok'], () => {
     const ok = !onOverload() || ovAllowed();
     bgApi.setOverload(onOverload() && ok);
     applyFx();
@@ -5111,6 +5443,10 @@ const bgApi = (function background() {
     bgApi.setRuinsPic(ruinsPicture());
     bgApi.setBayInk(bayInk());
     bgApi.setBloodInk(bloodInk());
+    bgApi.setUnderInk(underInk());
+    bgApi.setUnderPic(underPicture());
+    bgApi.setPrintInk(printInk());
+    bgApi.setPrintPic(printPicture());
     bgApi.setMode(currentBg());
     renderBgOpts();
     const dlg = document.getElementById('ov-warn');
@@ -5143,6 +5479,25 @@ const bgApi = (function background() {
   bindSwitch('motion-on', 'home:motion', on => bgApi.setPointer(on));
   // rain, snow and light land on the search box, pill and widgets
   bindSwitch('touch-on', 'home:touch', on => bgApi.setTouch(on));
+  /* What the computer plays moves the background. Not a stored setting: the
+     browser asks what to share each time it starts, so the switch shows whether
+     sound is coming in right now, in every tab. */
+  const musicSwitch = document.getElementById('music-on');
+  const musicNote = document.getElementById('music-note');
+  const MUSIC_WHY = {
+    silent: 'No sound was shared. Try again, pick Entire screen and turn on “Also share system audio”.',
+    failed: 'This browser can’t share the computer’s sound.',
+  };
+  const musicHint = musicNote.textContent;
+  const music = Music.connect(({ on, why }) => {
+    musicSwitch.checked = on;
+    musicNote.textContent = (on ? 'Listening. Overload is the one to try.' : MUSIC_WHY[why]) || musicHint;
+    bgApi.setMusic(on || music.levels.bands.some(v => v > 0) ? music : null);
+    if (settingsEl.contains(musicSwitch)) sumGroups();
+  });
+  musicSwitch.addEventListener('change', () => {
+    if (musicSwitch.checked) music.start(); else music.stop();
+  });
   // a click on empty background sends a ripple through the scene
   document.querySelector('.page').addEventListener('pointerdown', e => {
     if (e.target.closest('.center-wrap')) return;
@@ -6501,7 +6856,7 @@ const bgApi = (function background() {
     font: () => (inSet('set-font').value === '__custom' && inSet('set-font-custom').value.trim()) || picked('set-font'),
     motion: () => {
       const n = ['anim-on', 'motion-on', 'touch-on'].filter(id => inSet(id).checked).length;
-      return n === 3 ? 'On' : n ? `${n} of 3 on` : 'Off';
+      return (n === 3 ? 'On' : n ? `${n} of 3 on` : 'Off') + (inSet('music-on').checked ? ' · Music' : '');
     },
     clock: () => [chosen('clock-size-opts'), inSet('clock-size-opts').querySelector('[data-csize="big"].active')
       && chosen('clock-face-opts') === 'Analog' ? 'Analog' : chosen('clock-opts')].join(' · '),
@@ -7824,23 +8179,31 @@ const bgApi = (function background() {
   // bangs: "!yt cats" (or "cats !yt") searches another site without touching
   // the default engine. g / d / p mirror the provider dropdown.
   const BANGS = [
-    { key: 'g',   name: 'Google',         url: 'https://www.google.com/search?q=' },
-    { key: 'd',   name: 'DuckDuckGo',     url: 'https://duckduckgo.com/?q=', alias: ['ddg'], suggest: 'ddg' },
-    { key: 'p',   name: 'Perplexity',     url: 'https://www.perplexity.ai/search?q=' },
-    { key: 'b',   name: 'Bing',           url: 'https://www.bing.com/search?q=' },
-    { key: 'yt',  name: 'YouTube',        url: 'https://www.youtube.com/results?search_query=' },
-    { key: 'w',   name: 'Wikipedia',      url: 'https://en.wikipedia.org/w/index.php?search=' },
-    { key: 'gh',  name: 'GitHub',         url: 'https://github.com/search?q=' },
-    { key: 'r',   name: 'Reddit',         url: 'https://www.reddit.com/search/?q=' },
-    { key: 'm',   name: 'Maps',           url: 'https://www.google.com/maps/search/' },
-    { key: 'i',   name: 'Images',         url: 'https://www.google.com/search?tbm=isch&q=' },
-    { key: 'so',  name: 'Stack Overflow', url: 'https://stackoverflow.com/search?q=' },
-    { key: 'mdn', name: 'MDN',            url: 'https://developer.mozilla.org/en-US/search?q=' },
-    { key: 'npm', name: 'npm',            url: 'https://www.npmjs.com/search?q=' },
-    { key: 'a',   name: 'Amazon',         url: 'https://www.amazon.com/s?k=' },
-    { key: 'tr',  name: 'Translate',      url: 'https://translate.google.com/?sl=auto&tl=en&text=' },
-    { key: 'x',   name: 'X',              url: 'https://x.com/search?q=' },
+    { key: 'g',   name: 'Google',         url: 'https://www.google.com/search?q=', color: '#1a66d2' },
+    { key: 'd',   name: 'DuckDuckGo',     url: 'https://duckduckgo.com/?q=', alias: ['ddg'], suggest: 'ddg', color: '#c2410c' },
+    { key: 'p',   name: 'Perplexity',     url: 'https://www.perplexity.ai/search?q=', color: '#1a7480' },
+    { key: 'b',   name: 'Bing',           url: 'https://www.bing.com/search?q=', color: '#0b6a75' },
+    { key: 'yt',  name: 'YouTube',        url: 'https://www.youtube.com/results?search_query=', color: '#e00023' },
+    { key: 'w',   name: 'Wikipedia',      url: 'https://en.wikipedia.org/w/index.php?search=', color: '#54595d' },
+    { key: 'gh',  name: 'GitHub',         url: 'https://github.com/search?q=', color: '#24292f' },
+    { key: 'r',   name: 'Reddit',         url: 'https://www.reddit.com/search/?q=', color: '#cf3a00' },
+    { key: 'm',   name: 'Maps',           url: 'https://www.google.com/maps/search/', color: '#137a3c' },
+    { key: 'i',   name: 'Images',         url: 'https://www.google.com/search?tbm=isch&q=', color: '#1a66d2' },
+    { key: 'so',  name: 'Stack Overflow', url: 'https://stackoverflow.com/search?q=', color: '#b85a06' },
+    { key: 'mdn', name: 'MDN',            url: 'https://developer.mozilla.org/en-US/search?q=', color: '#3b4fd8' },
+    { key: 'npm', name: 'npm',            url: 'https://www.npmjs.com/search?q=', color: '#c12127' },
+    { key: 'a',   name: 'Amazon',         url: 'https://www.amazon.com/s?k=', color: '#a35200' },
+    { key: 'tr',  name: 'Translate',      url: 'https://translate.google.com/?sl=auto&tl=en&text=', color: '#1a66d2' },
+    { key: 'x',   name: 'X',              url: 'https://x.com/search?q=', alias: ['twitter'], color: '#0f1419' },
+    { key: 'sp',  name: 'Spotify',        url: 'https://open.spotify.com/search/', color: '#127a37' },
   ];
+  // site search: Tab turns "yout" into a YouTube pill in the box, and what you
+  // type next searches there. It's a bang underneath: fullQuery() puts the
+  // "!yt " back, so history, suggestions and Enter treat both the same.
+  let site = null;
+  const fullQuery = (raw = input.value) => (site ? `!${site.key} ${raw.trim()}` : raw).trim();
+  // what a full query looks like next to the pill
+  const besidePill = q => (site && q.startsWith(`!${site.key} `) ? q.slice(site.key.length + 2) : q);
   const PROVIDER_BANG = { google: 'g', ddg: 'd', perplexity: 'p' };
 
   const bangLetter = b => b.letter || b.name[0].toUpperCase();
@@ -7936,10 +8299,10 @@ const bgApi = (function background() {
     saveHistory(list);
   }
   function forget(q) { saveHistory(loadHistory().filter(x => x.q !== q)); }
-  function historyMatches(q, n) {
+  function historyMatches(q, n, prefix = '') {
     if (!historyOn()) return [];
     const low = q.toLowerCase();
-    const list = loadHistory().map(x => x.q).filter(s => s.toLowerCase() !== low);
+    const list = loadHistory().map(x => x.q).filter(s => s.toLowerCase() !== low && s.startsWith(prefix));
     const pre = list.filter(s => s.toLowerCase().startsWith(low));
     const mid = list.filter(s => !s.toLowerCase().startsWith(low) && s.toLowerCase().includes(low));
     return [...pre, ...mid].slice(0, n);
@@ -8019,7 +8382,13 @@ const bgApi = (function background() {
         listEl.appendChild(row);
       }
     }
-    function refresh() { render(); renderBangSheet(); renderProvider(); }
+    function refresh() {
+      if (site) { // edited or removed while its pill is in the box
+        const b = findBang(site.key);
+        if (b) setSite(b, input.value); else clearSite();
+      }
+      render(); renderBangSheet(); renderProvider();
+    }
     function add() {
       const key = keyIn.value.trim().replace(/^!/, '').toLowerCase();
       const url = urlIn.value.trim() && bangTemplate(urlIn.value);
@@ -8067,8 +8436,9 @@ const bgApi = (function background() {
 
   function renderProvider() {
     // a bang typed in the box temporarily takes over the chip
-    const cmd = isCmd(input.value.trim());
-    const bang = cmd ? null : parseBang(input.value.trim());
+    const q = fullQuery();
+    const cmd = isCmd(q);
+    const bang = cmd ? null : parseBang(q);
     btn.classList.toggle('bang-on', cmd || !!bang);
     ico.textContent = cmd ? '>' : bang ? bangLetter(bang.b) : provider.letter;
     nameEl.textContent = cmd ? 'Command' : bang ? bang.b.name : provider.name;
@@ -8085,6 +8455,7 @@ const bgApi = (function background() {
     renderProvider();
     close();
     if (refocus) {
+      clearSite(); // picking an engine means searching with it
       input.focus();
       if (input.value.trim()) onInput(); // re-ask the new engine for suggestions
     }
@@ -8163,6 +8534,7 @@ const bgApi = (function background() {
     if (api && api.tabs.create) api.tabs.create({ url, active: mode !== 'bg' });
     else window.open(url, '_blank', 'noopener');
     input.value = '';
+    clearSite();
     updatePhVisibility();
     renderProvider();
   }
@@ -8191,7 +8563,7 @@ const bgApi = (function background() {
   }
 
   function submit(mode) {
-    const q = input.value.trim();
+    const q = fullQuery();
     if (!q) { input.focus(); return; }
     if (isCmd(q)) {
       // reopen the list if it was dismissed; run only what's highlighted
@@ -8216,6 +8588,7 @@ const bgApi = (function background() {
 
   const PLACEHOLDERS = [
     'Search the web…',
+    "Type 'youtube' and press Tab to search there",
     "Try '!yt lofi beats'",
     "Type '>' to run a command",
     'Paste a link — Enter opens it',
@@ -8230,7 +8603,7 @@ const bgApi = (function background() {
   let phIdx = 0, phBusy = false;
 
   function phApply() {
-    phEl.textContent = PLACEHOLDERS[phIdx];
+    phEl.textContent = site ? 'Enter search terms' : PLACEHOLDERS[phIdx];
   }
 
   function updatePhVisibility() {
@@ -8263,7 +8636,7 @@ const bgApi = (function background() {
   }
 
   function phTick() {
-    if (input.value === '' && !phBusy && !stillness.on) phNext();
+    if (input.value === '' && !site && !phBusy && !stillness.on) phNext();
     setTimeout(phTick, 3500);
   }
 
@@ -8440,7 +8813,7 @@ const bgApi = (function background() {
 
   // rows: { type, text, fill (echoed into the box on ↑/↓), run(mode), ... }
   //   head (label, not selectable) · calc · bang · bangpick · url · tab ·
-  //   mark (bookmark) · history · sug (remote suggestion) · cmd (palette)
+  //   site (Tab to search there) · mark (bookmark) · history · sug (remote suggestion) · cmd (palette)
   let rows = [], active = -1, baseQuery = '', reqId = 0, suggestTimer = 0;
   let extras = { q: '', remote: [], tabs: [], marks: [] };
   const suggestCache = new Map();
@@ -8468,6 +8841,75 @@ const bgApi = (function background() {
       closeSuggestions();
     }
   }
+
+  /* ---------- site search: the pill in the search box ---------- */
+
+  const pill = document.getElementById('site-pill');
+
+  // `term` is what stays in the box next to the pill
+  function setSite(b, term = '') {
+    site = b;
+    pill.textContent = b.name;
+    pill.setAttribute('aria-label', `Stop searching ${b.name}`);
+    pill.hidden = false;
+    // your own bangs have no brand color: they follow the theme's accent
+    if (b.color) searchEl.style.setProperty('--site', b.color);
+    else searchEl.style.removeProperty('--site');
+    searchEl.classList.toggle('site-own', !b.color);
+    searchEl.classList.add('has-site');
+    searchEl.style.setProperty('--site-w', pill.offsetWidth + 'px');
+    input.setAttribute('aria-label', `Search ${b.name}`);
+    input.value = term;
+    extras = { q: '', remote: [], tabs: [], marks: [] }; // those were for the text before
+    updatePhVisibility();
+    renderProvider();
+  }
+  function clearSite() {
+    if (!site) return;
+    site = null;
+    reqId++; // suggestions still on their way were for that site
+    extras = { q: '', remote: [], tabs: [], marks: [] };
+    pill.hidden = true;
+    searchEl.classList.remove('has-site', 'site-own');
+    input.setAttribute('aria-label', 'Search the web');
+    updatePhVisibility();
+    renderProvider();
+  }
+  function enterSite(b) {
+    setSite(b);
+    say(`Searching ${b.name}`);
+    input.focus();
+    onInput();
+  }
+  function leaveSite() {
+    clearSite();
+    say('Searching the web');
+    input.focus();
+    onInput();
+  }
+  // a bang typed by hand becomes the pill at the space after it: "!yt " or
+  // "cats !yt ". Not before the space: "!w" may still grow into "!wikipedia"
+  function pillFromText() {
+    const raw = input.value;
+    if (isCmd(raw.trim())) return;
+    let m = raw.match(/^\s*!(\S+)\s+/);
+    let b = m && findBang(m[1].toLowerCase());
+    let term = b ? raw.slice(m[0].length) : '';
+    // typed in front of existing text, the caret stays in front of it
+    let caret = b ? Math.max(0, input.selectionStart - m[0].length) : 0;
+    if (!b) {
+      m = raw.match(/^([\s\S]*\S)\s+!(\S+)\s+$/);
+      b = m && findBang(m[2].toLowerCase());
+      if (!b) return;
+      term = m[1];
+      caret = term.length;
+    }
+    setSite(b, term);
+    input.setSelectionRange(caret, caret);
+    say(`Searching ${b.name}`);
+  }
+  pill.addEventListener('mousedown', e => e.preventDefault()); // keep input focus
+  pill.addEventListener('click', leaveSite);
 
   /* ---------- command palette: ">" in the search box ---------- */
 
@@ -8502,6 +8944,7 @@ const bgApi = (function background() {
   }
 
   function fillCmd(text) {
+    clearSite();
     input.value = text;
     input.focus();
     onInput();
@@ -8523,6 +8966,10 @@ const bgApi = (function background() {
     ['Ruins picture', 'ruins-pic-opts', undefined, 'dots wallpaper'],
     ['Bay colour', 'bay-ink-opts', undefined, 'lighthouse theme'],
     ['Blood colour', 'blood-ink-opts', undefined, 'liquid fluid theme'],
+    ['Underpass picture', 'under-pic-opts', undefined, 'dither wallpaper photo own image'],
+    ['Underpass colour', 'under-ink-opts', undefined, 'dither red teal bridge theme'],
+    ['Print picture', 'print-pic-opts', undefined, 'courbes gravure aquarelle wallpaper photo own image'],
+    ['Print colour', 'print-ink-opts', undefined, 'courbes gravure aquarelle ink paper theme'],
     ['Weather', 'wx-sky-opts', undefined, 'sky'],
     ['Weather', 'wx-units-opts', undefined, 'units temperature'],
   ];
@@ -8532,6 +8979,7 @@ const bgApi = (function background() {
     ['Background animation', 'anim-on', 'motion pause stop still animate'],
     ['Pointer glow', 'motion-on', 'motion effects'],
     ['Weather and light on panels', 'touch-on', 'rain snow shadow react'],
+    ['Move to the music', 'music-on', 'sound audio spotify beat react visualizer equalizer'],
     ['Overload: glitches', 'ov-glitch-on', 'effects flashing hanging windows'],
     ['Overload: bursts of Hell', 'ov-burst-on', 'effects flashing glitch'],
     ['Overload Hell: effects', 'ov-hell-on', 'glitch flashing cuts'],
@@ -8577,7 +9025,7 @@ const bgApi = (function background() {
     for (const o of bgSelect.options) {
       add('Background', o.textContent.trim(), () => {
         setBg(o.value);
-        if (o.value === 'photo' && !hasWallpaper) setWallModal(true); // nothing to show yet
+        if ((o.value === 'photo' || o.value === 'aquarelle') && !hasWallpaper) setWallModal(true); // nothing to show yet
       }, o.value === currentBg() ? 'current' : '');
     }
     for (const b of showOpts.querySelectorAll('button')) {
@@ -8668,14 +9116,14 @@ const bgApi = (function background() {
     }
 
     // "!" + a partial key → pick a bang
-    const bm = q.match(/^!(\S*)$/);
+    const bm = !site && q.match(/^!(\S*)$/);
     if (bm) {
       const k = bm[1].toLowerCase();
       const list = allBangs().filter(b => b.key.startsWith(k) || (b.alias || []).some(a => a.startsWith(k)) || b.name.toLowerCase().startsWith(k));
       for (const b of list.slice(0, 8)) {
         out.push({
           type: 'bangpick', b, text: b.name, fill: `!${b.key} `,
-          run: () => { input.value = `!${b.key} `; onInput(); },
+          run: () => enterSite(b),
         });
       }
       if (out.length) return out;
@@ -8685,8 +9133,11 @@ const bgApi = (function background() {
     const term = bang ? bang.q : q;
     const calc = bang ? null : tryCalc(q) || tryConvert(q);
     if (calc) out.push({ type: 'calc', calc, text: `${calc.expr} = ${calc.value}`, fill: `${calc.expr} = ${calc.value}`, run: () => copyCalc(calc) });
-    if (bang) out.push({ type: 'bang', b: bang.b, text: term, fill: q, run: m => go(q, m) });
+    if (bang) out.push({ type: 'bang', b: bang.b, text: term, fill: q, pre: !!site, run: m => go(q, m) });
     else if (looksLikeUrl(q)) out.push({ type: 'url', text: normalizeUrl(q), fill: q, run: m => go(q, m) });
+
+    const near = bang ? null : HomeLib.matchSite(q, allBangs());
+    if (near) out.push({ type: 'site', b: near, text: `Search ${near.name}`, fill: q, run: () => enterSite(near) });
 
     const seenUrls = new Set();
     for (const t of ex.tabs || []) {
@@ -8699,7 +9150,8 @@ const bgApi = (function background() {
     }
 
     const seen = new Set();
-    for (const h of historyMatches(q, 3)) {
+    // next to a pill: only what was searched on that site
+    for (const h of historyMatches(site ? q + (term ? '' : ' ') : q, 3, site ? `!${site.key} ` : '')) {
       seen.add(h.toLowerCase());
       out.push({ type: 'history', text: h, fill: h, run: m => go(h, m) });
     }
@@ -8727,18 +9179,19 @@ const bgApi = (function background() {
     const hit = x => (x.title || '').toLowerCase().includes(low) || x.url.toLowerCase().includes(low);
     return {
       q: null,
-      remote: cached || extras.remote.filter(s => s.toLowerCase().startsWith(term)),
+      remote: !term ? [] : cached || extras.remote.filter(s => s.toLowerCase().startsWith(term)),
       tabs: bang ? [] : extras.tabs.filter(hit),
       marks: bang ? [] : extras.marks.filter(hit),
     };
   }
 
-  function onInput() {
+  function onInput(e) {
+    if (!(e && e.isComposing)) pillFromText();
     updatePhVisibility();
     renderProvider();
     clearTimeout(suggestTimer);
     baseQuery = input.value;
-    const q = input.value.trim();
+    const q = fullQuery();
     if (!q) { closeSuggestions(); return; }
     show(compose(q, isCmd(q) ? {} : extrasFor(q)));
     if (isCmd(q)) { reqId++; return; } // commands never leave the page
@@ -8749,13 +9202,13 @@ const bgApi = (function background() {
     const id = ++reqId;
     const bang = parseBang(q);
     const term = bang ? bang.q : q;
-    const picking = /^!\S*$/.test(q);
+    const picking = !site && /^!\S*$/.test(q);
     const [remote, tabs, marks] = await Promise.all([
       suggestOn() && !picking && term.length >= 2 ? remoteSuggestions(term, bang ? (bang.b.suggest || 'google') : (provider.suggest || 'google')) : [],
       bang || picking ? [] : matchTabs(q),
       bang || picking ? [] : matchBookmarks(q),
     ]);
-    if (id !== reqId || input.value.trim() !== q) return; // superseded
+    if (id !== reqId || fullQuery() !== q) return; // superseded
     extras = { q, remote, tabs, marks };
     show(compose(q, extras));
   }
@@ -8932,6 +9385,7 @@ const bgApi = (function background() {
         const chip = document.createElement('span');
         chip.className = 'provider-ico';
         chip.textContent = bangLetter(row.b);
+        if (row.b.color) { chip.style.background = row.b.color; chip.style.color = '#fff'; }
         const t = document.createElement('span');
         t.className = 's-text';
         if (row.type === 'bangpick') {
@@ -8944,6 +9398,12 @@ const bgApi = (function background() {
           t.appendChild(d);
         }
         item.append(chip, t, tagEl('!' + row.b.key));
+      } else if (row.type === 'site') {
+        const chip = document.createElement('span');
+        chip.className = 'provider-ico';
+        chip.textContent = bangLetter(row.b);
+        if (row.b.color) { chip.style.background = row.b.color; chip.style.color = '#fff'; }
+        item.append(chip, textEl(row.text), tagEl('Tab'));
       } else if (row.type === 'tab' || row.type === 'mark') {
         const t = document.createElement('span');
         t.className = 's-text';
@@ -8959,7 +9419,7 @@ const bgApi = (function background() {
         if (row.tag) item.appendChild(tagEl(row.tag));
       } else if (row.type === 'history') {
         item.innerHTML = CLOCK;
-        item.appendChild(textEl(row.text, typed));
+        item.appendChild(textEl(besidePill(row.text), typed));
         const del = document.createElement('button');
         del.type = 'button';
         del.className = 's-del';
@@ -8989,7 +9449,7 @@ const bgApi = (function background() {
     const row = rows[i];
     if (!row || row.type !== 'history') return;
     forget(row.text);
-    const q = baseQuery.trim();
+    const q = fullQuery(baseQuery);
     show(compose(q, extrasFor(q)));
     input.value = baseQuery;
   }
@@ -9011,7 +9471,7 @@ const bgApi = (function background() {
     if (dir > 0) p = p >= sel.length - 1 ? -1 : p + 1;
     else p = p <= -1 ? sel.length - 1 : p - 1;
     active = p < 0 ? -1 : sel[p];
-    input.value = active < 0 ? baseQuery : rows[active].fill;
+    input.value = active < 0 ? baseQuery : besidePill(rows[active].fill);
     const el = suggestEl.querySelector(`[data-i="${active}"]`);
     if (el) el.scrollIntoView({ block: 'nearest' });
     const len = input.value.length;
@@ -9055,7 +9515,7 @@ const bgApi = (function background() {
   // recent searches appear when you click into (or ↓ in) an empty box — not
   // on the automatic focus of a fresh tab, which would be noisy
   input.addEventListener('mousedown', () => {
-    if (input.value === '' && !suggestOpenState()) setTimeout(() => { baseQuery = ''; show(compose('')); }, 0);
+    if (input.value === '' && !suggestOpenState()) setTimeout(() => { baseQuery = ''; show(compose(fullQuery(''))); }, 0);
   });
   input.addEventListener('focus', () => bgApi.setFocus(true));
   input.addEventListener('blur', () => bgApi.setFocus(false));
@@ -9073,10 +9533,16 @@ const bgApi = (function background() {
       setProvider(list[(i + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length]);
       return;
     }
+    // Backspace at the start of the box takes the pill away, the text stays
+    if (site && e.key === 'Backspace' && !input.selectionStart && !input.selectionEnd) {
+      e.preventDefault();
+      leaveSite();
+      return;
+    }
     if (!suggestOpenState() && e.key === 'ArrowDown') {
       e.preventDefault();
       baseQuery = input.value;
-      const q = input.value.trim();
+      const q = fullQuery();
       show(compose(q, q ? extrasFor(q) : {}));
       return;
     }
@@ -9088,10 +9554,16 @@ const bgApi = (function background() {
         removeHistoryRow(active);
         return;
       }
-      if (e.key === 'Tab' && !e.shiftKey && active >= 0 && rows[active].type === 'bangpick') {
-        e.preventDefault(); // Tab completes a bang, like a shell
-        rows[active].run();
-        return;
+      if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
+        // Tab goes into the site on offer; with a different row picked it's a normal Tab
+        const typedKey = input.value.trim().slice(1).toLowerCase();
+        const row = active >= 0 ? rows[active]
+          : rows.find(r => r.type === 'bangpick' && r.b.key === typedKey) || rows.find(r => r.type === 'site' || r.type === 'bangpick');
+        if (row && (row.type === 'site' || row.type === 'bangpick')) {
+          e.preventDefault();
+          row.run();
+          return;
+        }
       }
       if (e.key === 'Enter' && active >= 0) {
         e.preventDefault();
@@ -9107,7 +9579,7 @@ const bgApi = (function background() {
     if (e.key === 'Enter') { e.preventDefault(); submit(keyMode(e)); }
     if (e.key === 'Escape') {
       if (isOpen()) close();
-      else if (input.value) { input.value = ''; closeSuggestions(); updatePhVisibility(); renderProvider(); }
+      else if (input.value || site) { input.value = ''; clearSite(); closeSuggestions(); updatePhVisibility(); renderProvider(); }
       else input.blur();
     }
   });
@@ -11177,7 +11649,7 @@ const bgApi = (function background() {
     function maybeReload() {
       if (!reloadDue) return;
       const a = document.activeElement;
-      const calm = input.value === '' && (a === input || !isTypingTarget(a))
+      const calm = input.value === '' && !site && (a === input || !isTypingTarget(a))
         && !settingsEl.classList.contains('open') && !wallModal.classList.contains('open')
         && document.getElementById('help-overlay').hidden && !document.querySelector('.wg-form:not([hidden]) input:focus');
       if (calm) location.reload();
@@ -11443,10 +11915,17 @@ const bgApi = (function background() {
         'home:style': 'blood', 'home:styleV': '2', 'home:theme': 'blood', 'home:phase': 'auto',
         'home:bg': 'blood', 'home:bloodInk': 'blood', 'home:bgLook': 'auto', 'home:frame': 'auto',
       },
+      underpass: {
+        'home:theme': 'red', 'home:phase': 'auto', 'home:bg': 'underpass', 'home:underInk': 'own', 'home:underPic': 'place', 'home:bgLook': 'auto',
+      },
       logon: {
         'home:style': 'desktop', 'home:styleV': '2', 'home:theme': 'dusk', 'home:phase': 'evening',
         'home:bg': 'dusk', 'home:bgLook': 'auto', 'home:frame': 'auto',
       },
+    };
+    for (const [bg, theme] of [['courbes', 'amethyst'], ['gravure', 'jasper'], ['aquarelle', 'turquoise']]) STARTERS[bg] = {
+      'home:style': 'plate', 'home:styleV': '2', 'home:theme': theme, 'home:phase': 'auto',
+      'home:bg': bg, 'home:printInk': 'own', 'home:printPic': 'form', 'home:bgLook': 'auto', 'home:frame': 'auto',
     };
     document.getElementById('profile-opts').addEventListener('click', async e => {
       const b = e.target.closest('button[data-profile]');

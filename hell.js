@@ -140,6 +140,59 @@ const Hell = (() => {
     }
     return hits;
   }
+  /* The same editor with music for a clock: a beat is a cut, a hi-hat only
+     a jolt (torn slices jump), a drop the full mess, a calm part nearly whole again. Whatever the
+     music does, two looks are at least CUT_GAP apart: with quick cuts in the same
+     light, as edit() makes them, it measured over the flash limit. A beat that
+     comes too soon jolts as well: that moves the picture, it does not relight it.
+     `mild` (plain Overload) is whole more often.
+     from: the look on screen when the music took over. */
+  const CUT_GAP = 440; // ms
+  function live(from = 0, mild = false, rnd = Math.random) {
+    const pick = a => a[Math.floor(rnd() * a.length)];
+    let clock = 0, jolted = 0, heat = 0, usual = 0, calm = 0, shot = null;
+    const cut = (act, o) => {
+      const kin = ACTS.map((_, i) => i).filter(i => i && i !== act && bright(i) === bright(act));
+      shot = { at: clock, act, other: pick(kin), seed: Math.floor(rnd() * 1e6), fps: 60, slip: 0, rip: 0, noise: 0, zoom: 0, roll: 0, tile: 1, jolt: 0, ...o };
+      jolted = clock;
+    };
+    cut(from);
+    return {
+      // sound: { kick, bass, treble }, once per frame
+      step(dt, { kick, bass, treble }) {
+        clock += dt;
+        const loud = Math.max(bass, treble), age = clock - shot.at;
+        heat += (loud - heat) * (1 - Math.exp(-dt / 1500));
+        const hat = treble > 0.15 && treble > usual * 1.3;
+        usual += (treble - usual) * (1 - Math.exp(-dt / 300));
+        const drop = kick && calm > 2500;
+        calm = bass < 0.2 ? calm + dt : kick ? 0 : calm;
+        const free = age >= CUT_GAP;
+        if (loud < 0.05) { // silence: whole again
+          if (shot.act && age >= BEAT * 2) cut(0);
+        } else if (free && (kick || age > BEAT * 5)) {
+          const hot = drop ? 1 : Math.min(1, heat * 1.4);
+          const whole = !drop && rnd() < (mild ? 0.5 : 0.3) * (1 - hot) + (mild ? 0.15 : 0);
+          const pool = [1, 2, 3, 4, 5, 6, 7, 3, 7].filter(a => a !== shot.act);
+          cut(whole ? 0 : pick(pool), {
+            slip: rnd() < 0.35 + hot * 0.45 ? 0.3 + rnd() * 0.7 : 0,
+            rip: !whole && rnd() < 0.2 + hot * 0.4 ? 0.12 + rnd() * 0.25 : 0,
+            noise: whole ? 0.1 : 0.2 + rnd() * 0.3 + hot * rnd() * 0.4,
+            zoom: shot.zoom ? 0 : 0.12 + bass * 0.4 + (drop ? 0.3 : 0), // in on one cut, out on the next
+            roll: rnd() < 0.12 ? rnd() : 0, tile: rnd() < (drop ? 0.5 : 0.09) ? pick([2, 2, 3]) : 1,
+          });
+        } else if ((kick || hat) && clock - jolted >= BEAT / 2) {
+          jolted = clock;
+          shot.jolt++;
+          shot.slip = Math.max(shot.slip, 0.5 + rnd() * 0.5);
+        }
+        // held: the zoom stays until the next cut and slices only move on a jolt. A
+        // punch that eases back is two changes a beat: measured, far over the limit
+        return { ...shot, since: clock - shot.at, bass, held: true };
+      },
+    };
+  }
+
   const during = (hits, since) => {
     const h = hits.find(x => since >= x.at && since < x.at + x.ms);
     return h ? { ...h, since: since - h.at } : { plain: true };
@@ -165,6 +218,7 @@ uniform int beatlet; // counts up inside a shot: the slices jump with it
 uniform int frame;   // new for every picture drawn
 uniform int other, tile;
 uniform float slip, rip, grit, zoom, roll;
+uniform float bass, bands[32]; // the music, 0 without any
 out vec4 color;
 vec2 spot; // this pixel, before anything moved it
 
@@ -204,7 +258,7 @@ vec3 bleed(vec2 c) {
   c = tear(c, 1.0);
   ivec2 b = ivec2(c / vec2(72.0, 36.0));
   if (hash(b, held(b, 3.0)) < 0.16) c.x = mix((float(b.x) + 0.5) * 72.0, c.x, 0.12); // dragged sideways
-  vec2 d = vec2(13.0 + 5.0 * sin(time * 0.7), 4.0 * sin(time * 0.43));
+  vec2 d = vec2(13.0 + 5.0 * sin(time * 0.7), 4.0 * sin(time * 0.43)) * (1.0 + 2.5 * bass);
   vec3 col = apart(c, d);
   col += 0.3 * abs(at(c + d * 2.2) - at(c - d * 2.2)) * vec3(1.0, 0.35, 1.0); // the echo of an edge
   float l = luma(col);
@@ -221,7 +275,7 @@ vec3 split(vec2 c) {
   c = tear(c, 1.0);
   ivec2 b = ivec2(c / vec2(120.0, 17.0));
   if (hash(b, held(b, 2.0)) < 0.035) c += (vec2(hash(ivec2(c.x / 9.0, c.y / 2.0), 3), hash(ivec2(c.y / 2.0, 0), 4)) - 0.5) * vec2(40.0, 14.0);
-  vec2 d = vec2(17.0 + 5.0 * sin(time * 0.6), 0.0);
+  vec2 d = vec2(17.0 + 5.0 * sin(time * 0.6), 0.0) * (1.0 + 2.5 * bass);
   vec3 col = smoothstep(0.02, 0.95, 1.0 - apart(c, d));
   float dark = 1.0 - smoothstep(0.05, 0.4, luma(col));
   // thin green outlines and columns of coloured light, only in the dark parts
@@ -234,7 +288,7 @@ vec3 split(vec2 c) {
 
 vec3 burn(vec2 c) {
   c = tear(c, 0.6);
-  vec2 d = vec2(8.0 + 4.0 * sin(time * 0.5), 0.0);
+  vec2 d = vec2(8.0 + 4.0 * sin(time * 0.5), 0.0) * (1.0 + 2.5 * bass);
   vec3 col = apart(c, d);
   float l = luma(col);
   col = (l + (col - l) * 2.2) * 2.1 + 0.16; // far too much light
@@ -287,7 +341,7 @@ vec3 mosh(vec2 c) {
   col += e * vec3(0.6, -0.45, 0.55);
   // most blocks go on moving what was already on screen instead of the new picture
   if (r > 0.3) {
-    vec2 mv = (vec2(hash(b, s + 8), hash(b, s + 9)) - 0.5) * vec2(5.0, 2.0);
+    vec2 mv = (vec2(hash(b, s + 8), hash(b, s + 9)) - 0.5) * vec2(5.0, 2.0) * (1.0 + 6.0 * bass);
     col = mix(col, before(spot - mv), 0.9);
   }
   float low = smoothstep(res.y * 0.9, res.y, c.y);
@@ -320,6 +374,11 @@ void main() {
   // a punch towards some point near the middle
   vec2 eye = res * (0.5 + 0.4 * (vec2(hash(ivec2(1, 0), seed), hash(ivec2(2, 0), seed)) - 0.5));
   c = (c - eye) / (1.0 + zoom) + eye;
+  // the music itself: the picture swells with the bass, and its lines are
+  // thrown aside as an equaliser on its side, bass in the middle
+  c = (c - res * 0.5) / (1.0 + 0.09 * bass) + res * 0.5;
+  float row = floor(spot.y / 5.0) * 5.0;
+  c.x += bands[int(min(31.0, abs(row / res.y * 2.0 - 1.0) * 32.0))] * 60.0 * sin(row / 31.0 + time * 1.6);
   c.y = mod(c.y + roll * res.y, res.y); // lost vertical hold
   // slices of uneven height torn sideways, wrapping round the edge
   float h = res.y / (5.0 + 9.0 * hash(ivec2(3, 0), seed));
@@ -362,7 +421,8 @@ void main() {
     gl.useProgram(prog);
     const u = n => gl.getUniformLocation(prog, n);
     const INTS = ['other', 'tile', 'seed'], FLOATS = ['slip', 'rip', 'roll'];
-    const U = Object.fromEntries(['src', 'prev', 'res', 'scale', 'time', 'zoom', 'beatlet', 'frame', 'base', 'grit', 'area', ...INTS, ...FLOATS].map(n => [n, u(n)]));
+    const U = Object.fromEntries(['src', 'prev', 'res', 'scale', 'time', 'zoom', 'beatlet', 'frame', 'base', 'grit', 'area', 'bass', 'bands', ...INTS, ...FLOATS].map(n => [n, u(n)]));
+    const SILENT = new Float32Array(32);
     let shown = null, frame = 0;
     const tex = [0, 1].map(i => {
       const t = gl.createTexture();
@@ -404,9 +464,11 @@ void main() {
         for (const n of FLOATS) gl.uniform1f(U[n], shot[n]);
         gl.uniform1i(U.base, shot.act);
         gl.uniform1f(U.grit, shot.noise);
+        gl.uniform1f(U.bass, shot.bass || 0);
+        gl.uniform1fv(U.bands, shot.bands || SILENT);
         gl.uniform4f(U.area, ...(shot.area || [0, 0, 0, 0]));
-        gl.uniform1f(U.zoom, shot.zoom * Math.exp(-shot.since / 110));
-        gl.uniform1i(U.beatlet, Math.floor(shot.since / (BEAT / 2)));
+        gl.uniform1f(U.zoom, shot.held ? shot.zoom : shot.zoom * Math.exp(-shot.since / 110));
+        gl.uniform1i(U.beatlet, shot.held ? shot.jolt : Math.floor(shot.since / (BEAT / 2)));
         gl.uniform1i(U.frame, frame = (frame + 1) % 100000);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         // keep this picture: mosh drags it along in the next one
@@ -416,7 +478,7 @@ void main() {
     };
   }
 
-  return { ACTS, BEAT, HEAL, LENGTH, STILL, bright, edit, plan, glitch, burst, during, create };
+  return { ACTS, BEAT, HEAL, LENGTH, STILL, bright, edit, plan, glitch, burst, during, live, CUT_GAP, create };
 })();
 
 if (typeof module !== 'undefined') module.exports = Hell;
